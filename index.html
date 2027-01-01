@@ -109,6 +109,12 @@
         </div>
       </section>
 
+      <section class="activity-panel" id="activityPanel" hidden aria-label="سجل نشاط الحساب">
+        <div class="section-heading"><div><h2>سجل النشاط</h2><p>متابعة آخر عمليات إنشاء المشاريع وتعديلها وحذفها في حسابك.</p></div><button class="btn btn-ghost" id="refreshActivityBtn" type="button">تحديث السجل</button></div>
+        <p class="activity-feedback" id="activityFeedback" role="status" aria-live="polite"></p>
+        <div class="activity-list" id="activityList"><p class="activity-empty">جارٍ تحميل سجل النشاط...</p></div>
+      </section>
+
       <section class="deadline-section">
         <div class="section-heading"><div><h2>تنبيهات المواعيد</h2><p>المشاريع المتأخرة والمواعيد القريبة خلال الأيام السبعة القادمة.</p></div><span class="project-total" id="deadlineCount">0 تنبيه</span></div>
         <div id="deadlineList" class="deadline-list"><div class="deadline-empty">لا توجد مواعيد عاجلة حالياً.</div></div>
