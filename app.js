@@ -52,6 +52,7 @@
     $("syncNowBtn").disabled=!authUser || !cloudReady || !navigator.onLine;
     $("accountPanel").hidden=!authUser;
     $("activityPanel").hidden=!authUser;
+    $("mySecurityPanel").hidden=!authUser;
     if(authUser){
       $("profileEmail").value=authUser.email||"";
       setAuthStatus("تم تسجيل الدخول: "+authUser.email+" — مزامنة المشاريع مفعّلة.");
@@ -75,6 +76,7 @@
     $("userSupportPanel").hidden=!authUser||isAdmin;
     $("accountRole").textContent=isAdmin?"مدير":"مستخدم";
     $("adminPanel").hidden=!isAdmin;
+    if(!isAdmin)loadMySecuritySessions().catch(e=>{$("mySecuritySessionsFeedback").textContent="تعذر تحميل الجلسات: "+e.message;});
     if(isAdmin){
       loadAdminUsers().catch(e=>setAdminFeedback("تعذر تحميل المستخدمين: "+e.message,true));
       loadAdminDashboard().catch(e=>setAdminDashboardFeedback("تعذر تحميل الملخص: "+e.message,true));
@@ -83,6 +85,7 @@
       loadAdminPlanPricing().catch(e=>setPlanPricingFeedback("تعذر تحميل الأسعار: "+e.message,true));
       loadAdminPayments().catch(e=>setAdminPaymentsFeedback("تعذر تحميل المدفوعات: "+e.message,true));
       loadSupportTickets().catch(e=>supportFeedback("adminSupportFeedback","تعذر تحميل التذاكر: "+e.message,true));
+      loadAdminSecurityOverview().catch(e=>{$("adminSecurityFeedback").textContent="تعذر تحميل مركز الأمان: "+e.message;});
     }
     loadAccountActivity().catch(e=>setActivityFeedback("تعذر تحميل سجل النشاط: "+e.message,true));
   }
@@ -667,6 +670,45 @@
     supportFeedback("adminSupportFeedback","تم تحديث التذكرة؛ سيصل إشعار لصاحبها عند تغير الحالة.");
   }
 
+
+  function securityDeviceLabel(ua=""){
+    const s=String(ua);
+    const os=/Android/i.test(s)?"Android":/iPhone|iPad|iPod/i.test(s)?"iOS":/Windows/i.test(s)?"Windows":/Mac OS/i.test(s)?"macOS":/Linux/i.test(s)?"Linux":"جهاز غير محدد";
+    const browser=/Edg\//i.test(s)?"Edge":/Firefox\//i.test(s)?"Firefox":/Chrome\//i.test(s)?"Chrome":/Safari\//i.test(s)?"Safari":"متصفح غير محدد";
+    return os+" · "+browser;
+  }
+  function securityDate(v){return v?new Date(v).toLocaleString("ar-DZ",{dateStyle:"medium",timeStyle:"short"}):"غير متاح";}
+  async function loadMySecuritySessions(){
+    if(!authUser||!supabaseClient)return;
+    const {data,error}=await supabaseClient.rpc("list_my_security_sessions");
+    if(error)throw error;
+    const rows=Array.isArray(data)?data:[];
+    $("mySecuritySessionsList").innerHTML=rows.length?rows.map(s=>'<article class="security-session-card"><div class="security-session-top"><b>'+escapeHTML(securityDeviceLabel(s.user_agent))+'</b><span class="security-session-badge '+(s.is_current?"current":"")+'">'+(s.is_current?"الجلسة الحالية":"جلسة أخرى")+'</span></div><p>آخر تحديث: '+escapeHTML(securityDate(s.refreshed_at||s.updated_at))+'</p><p>عنوان الشبكة: '+escapeHTML(s.ip_address||"غير متاح")+'</p><small>معرّف الجلسة: …'+escapeHTML(String(s.session_id).slice(-8))+'</small></article>').join(""):'<p class="activity-empty">لا توجد جلسات مسجلة حالياً.</p>';
+    $("mySecuritySessionsFeedback").textContent="عدد الجلسات المسجلة: "+rows.length;
+  }
+  async function revokeOtherSecuritySessions(){
+    if(!authUser)return;
+    const b=$("revokeOtherSessionsBtn");b.disabled=true;
+    try{
+      const {error}=await supabaseClient.auth.signOut({scope:"others"});
+      if(error)throw error;
+      await loadMySecuritySessions();
+      $("mySecuritySessionsFeedback").textContent="تم طلب إنهاء الجلسات الأخرى. قد تظل رموز الوصول الحالية صالحة حتى انتهاء صلاحيتها.";
+    }finally{b.disabled=false;}
+  }
+  async function loadAdminSecurityOverview(){
+    const {data,error}=await supabaseClient.rpc("admin_security_overview");
+    if(error)throw error;
+    const result=data||{},sessions=Array.isArray(result.sessions)?result.sessions:[];
+    const events=Array.isArray(result.auth_events)?result.auth_events:[];
+    $("adminSecuritySessionCount").textContent=String(result.session_count??sessions.length);
+    $("adminSecurityFailedCount").textContent=String(events.filter(e=>e.outcome==="failed").length);
+    $("adminSecurityAuditCount").textContent=String(result.audit_log_rows??0);
+    $("adminSecuritySessionsList").innerHTML=sessions.length?sessions.map(s=>'<article class="security-session-card"><div class="security-session-top"><b>'+escapeHTML(s.email||"حساب غير معروف")+'</b><span class="security-session-badge">'+escapeHTML(s.role||"user")+'</span></div><p>'+escapeHTML(s.full_name||"بدون اسم")+' · '+escapeHTML(securityDeviceLabel(s.user_agent))+'</p><p>آخر تحديث: '+escapeHTML(securityDate(s.refreshed_at||s.updated_at))+' · IP: '+escapeHTML(s.ip_address||"غير متاح")+'</p><small>معرّف الحساب: '+escapeHTML(String(s.user_id).slice(0,8))+'… · الجلسة: …'+escapeHTML(String(s.session_id).slice(-8))+'</small></article>').join(""):'<p class="activity-empty">لا توجد سجلات جلسات في الوقت الحالي.</p>';
+    $("adminSecurityEventsList").innerHTML=events.length?events.map(e=>'<article class="security-event-row"><div><b>'+escapeHTML(e.actor_email||e.actor_id||"حدث مصادقة")+'</b><small>'+escapeHTML(e.action||"auth_event")+' · '+escapeHTML(securityDate(e.created_at))+'</small></div><span class="security-session-badge '+(e.outcome==="failed"?"security-failed":"")+'">'+(e.outcome==="failed"?"فشل مسجل":e.outcome==="attempt"?"محاولة":"حدث")+'</span></article>').join(""):'<p class="activity-empty">لا توجد أحداث مصادقة محفوظة في قاعدة البيانات.</p>';
+    $("adminSecurityFeedback").textContent=result.audit_log_rows?"تم تحميل بيانات الجلسات وسجل Auth.":"سجل Auth في قاعدة البيانات فارغ؛ فعّل تخزين سجلات المصادقة في Supabase لعرض الأحداث هنا.";
+  }
+
   async function initializeCloud(){
     const cfg=window.SUPABASE_CONFIG;
     if(!window.supabase || !cfg || !cfg.url || !cfg.publishableKey){setAuthStatus("إعداد Supabase غير مكتمل. تحقق من ملف supabase-config.js.",true);return;}
@@ -990,6 +1032,9 @@
   $("refreshAdminActivityBtn").addEventListener("click",()=>loadAdminActivityHistory().catch(e=>setAdminActivityFeedback(e.message,true)));
   $("refreshAdminAccountEventsBtn").addEventListener("click",()=>loadAdminAccountEvents().catch(e=>setAdminFeedback("تعذر تحديث سجل القرارات: "+e.message,true)));
   $("refreshNotificationsBtn").addEventListener("click",()=>loadNotifications().catch(e=>setNotificationFeedback("تعذر تحديث الإشعارات: "+e.message,true)));
+  $("revokeOtherSessionsBtn").addEventListener("click",()=>revokeOtherSecuritySessions().catch(e=>{$("mySecuritySessionsFeedback").textContent="تعذر إنهاء الجلسات الأخرى: "+e.message;}));
+  $("refreshMySecuritySessionsBtn").addEventListener("click",()=>loadMySecuritySessions().catch(e=>{$("mySecuritySessionsFeedback").textContent=e.message;}));
+  $("refreshAdminSecurityBtn").addEventListener("click",()=>loadAdminSecurityOverview().catch(e=>{$("adminSecurityFeedback").textContent=e.message;}));
   $("createSupportTicketBtn").addEventListener("click",()=>createSupportTicket().catch(e=>supportFeedback("userSupportFeedback","تعذر إنشاء التذكرة: "+e.message,true)));
   $("refreshUserSupportBtn").addEventListener("click",()=>loadSupportTickets().catch(e=>supportFeedback("userSupportFeedback",e.message,true)));
   $("refreshAdminSupportBtn").addEventListener("click",()=>loadSupportTickets().catch(e=>supportFeedback("adminSupportFeedback",e.message,true)));
