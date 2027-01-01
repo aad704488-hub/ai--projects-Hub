@@ -28,12 +28,19 @@ for update to authenticated
 using(user_id=(select auth.uid()) and (select private.account_is_active((select auth.uid()))))
 with check(user_id=(select auth.uid()) and (select private.account_is_active((select auth.uid()))));
 
-create or replace function public.admin_send_notification(p_target_user_id uuid,p_title text,p_body text,p_category text default 'announcement')
-returns integer language plpgsql security definer set search_path = ''
+create or replace function private.admin_send_notification_impl(
+  p_target_user_id uuid,p_title text,p_body text,p_category text default 'announcement'
+)
+returns integer
+language plpgsql
+security definer
+set search_path = ''
 as $$
 declare v_count integer;
 begin
-  if auth.uid() is null or not exists(select 1 from public.profiles p where p.id=auth.uid() and p.role='admin') then
+  if auth.uid() is null or not exists(
+    select 1 from public.profiles p where p.id=auth.uid() and p.role='admin'
+  ) then
     raise exception 'Administrator access required' using errcode='42501';
   end if;
   if length(trim(coalesce(p_title,''))) not between 1 and 120
@@ -58,6 +65,19 @@ begin
   end if;
   return v_count;
 end;
+$$;
+revoke all on function private.admin_send_notification_impl(uuid,text,text,text) from public,anon;
+grant execute on function private.admin_send_notification_impl(uuid,text,text,text) to authenticated;
+
+create or replace function public.admin_send_notification(
+  p_target_user_id uuid,p_title text,p_body text,p_category text default 'announcement'
+)
+returns integer
+language sql
+security invoker
+set search_path = ''
+as $$
+  select private.admin_send_notification_impl(p_target_user_id,p_title,p_body,p_category);
 $$;
 revoke all on function public.admin_send_notification(uuid,text,text,text) from public,anon;
 grant execute on function public.admin_send_notification(uuid,text,text,text) to authenticated;
