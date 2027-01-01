@@ -258,3 +258,14 @@ input,select,textarea{max-width:100%}
 .admin-plan-request-actions>div{display:flex;gap:6px;flex-wrap:wrap}
 .admin-plan-request-actions button{font-size:10px;padding:7px 10px}
 @media(max-width:650px){.admin-requests-heading{align-items:flex-start;flex-direction:column}.admin-plan-request{grid-template-columns:1fr}.admin-plan-request-actions>div button{flex:1}}
+
+/* Plan pricing controls */
+.admin-plan-pricing{display:grid;gap:8px;margin-top:12px}
+.admin-plan-price-row{display:grid;grid-template-columns:minmax(100px,1fr) minmax(90px,.8fr) minmax(90px,.8fr) auto;align-items:end;gap:9px;padding:10px;border:1px solid #e9edf4;border-radius:9px;background:#fff}
+.admin-plan-price-row>div{display:grid;gap:4px;padding-bottom:8px}
+.admin-plan-price-row b{font-size:12px;color:#344057}
+.admin-plan-price-row small{font-size:10px;color:#8993a3}
+.admin-plan-price-row label{display:grid;gap:4px;color:#788498;font-size:10px}
+.admin-plan-price-row input{width:100%;min-width:0;padding:7px;border:1px solid #dfe4ec;border-radius:7px;font-size:11px}
+.admin-plan-price-row button{font-size:10px;padding:8px 11px}
+@media(max-width:620px){.admin-plan-price-row{grid-template-columns:1fr 1fr}.admin-plan-price-row>div{grid-column:1/-1}.admin-plan-price-row button{grid-column:1/-1}}
