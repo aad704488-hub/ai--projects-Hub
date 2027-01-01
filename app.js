@@ -8,6 +8,7 @@
   const $ = id => document.getElementById(id);
   let projects = loadProjects();
   let deletedProjects = loadDeletedProjects();
+  let syncConflicts = loadSyncConflicts();
   let currentView = "all";
   let draftTasks = [];
   let authUser = null;
@@ -40,16 +41,22 @@
     catch { return []; }
   }
   function saveDeletedProjects(){ localStorage.setItem(deletedStorageKey(),JSON.stringify(deletedProjects)); }
+  function conflictStorageKey(){return storageKey+":sync-conflicts";}
+  function loadSyncConflicts(){try{const v=JSON.parse(localStorage.getItem(conflictStorageKey())||"[]");return Array.isArray(v)?v:[];}catch{return [];}}
+  function saveSyncConflicts(){localStorage.setItem(conflictStorageKey(),JSON.stringify(syncConflicts));}
+  function recordSyncConflict(localProject,row,reason){if(!localProject||!row?.data)return;const id=String(localProject.id),entry={id,local:{...localProject},cloud:{...row.data},cloudRowId:row.id,cloudVersion:Number(row.version),reason:String(reason||"تعارض إصدار")};const old=syncConflicts.find(x=>x.id===id);if(old)Object.assign(old,entry);else syncConflicts.push(entry);saveSyncConflicts();renderSyncConflicts();}
   function switchStorageScope(user){
     storageKey = user ? KEY + ":user:" + user.id : KEY + ":guest";
     window.AIHUB_STORAGE_KEY = storageKey;
     projects = loadProjects();
     deletedProjects = loadDeletedProjects();
+    syncConflicts = loadSyncConflicts();
     render();
   }
   function persist(){
     localStorage.setItem(storageKey, JSON.stringify(projects));
     saveDeletedProjects();
+    saveSyncConflicts();
     if(authUser && cloudReady) syncAllProjects().catch(error=>{
       const quotaError=String(error.message||"").includes("PROJECT_QUOTA_EXCEEDED");
       const conflictError=error.code==="SYNC_CONFLICT"||String(error.message||"").includes("SYNC_CONFLICT");
@@ -540,7 +547,8 @@
   async function syncOneProject(project, owner=authUser){
     if(!owner||!supabaseClient||!authUser||authUser.id!==owner.id)return;
     if(deletedProjects.some(item=>item.id===project.id))return;
-    const {data:rows,error:findError}=await supabaseClient.from("projects").select("id,version,deleted_at").eq("user_id",owner.id).filter("data->>id","eq",String(project.id)).limit(1);
+    if(syncConflicts.some(item=>item.id===project.id))return;
+    const {data:rows,error:findError}=await supabaseClient.from("projects").select("id,data,version,deleted_at").eq("user_id",owner.id).filter("data->>id","eq",String(project.id)).limit(1);
     if(findError)throw findError;
     if(!authUser||authUser.id!==owner.id)return;
     const cloudData={...project};delete cloudData._cloudVersion;
@@ -548,10 +556,10 @@
       const row=rows[0];
       if(row.deleted_at){const e=new Error("SYNC_CONFLICT: المشروع موجود في سلة المحذوفات السحابية.");e.code="SYNC_CONFLICT";throw e;}
       const current=Number(row.version),expected=Number(project._cloudVersion??current);
-      if(expected!==current){const e=new Error("SYNC_CONFLICT: تغيّر المشروع على جهاز آخر.");e.code="SYNC_CONFLICT";throw e;}
+      if(expected!==current){recordSyncConflict(project,row,"اكتُشف إصدار سحابي أحدث من الإصدار الذي عُدّل محلياً.");const e=new Error("SYNC_CONFLICT: تغيّر المشروع على جهاز آخر.");e.code="SYNC_CONFLICT";throw e;}
       const {data:updated,error}=await supabaseClient.from("projects").update({data:cloudData}).eq("id",row.id).eq("user_id",owner.id).eq("version",expected).is("deleted_at",null).select("version");
       if(error)throw error;
-      if(!updated||updated.length!==1){const e=new Error("SYNC_CONFLICT: وصل تعديل أحدث من جهاز آخر.");e.code="SYNC_CONFLICT";throw e;}
+      if(!updated||updated.length!==1){const {data:latest}=await supabaseClient.from("projects").select("id,data,version,deleted_at").eq("id",row.id).eq("user_id",owner.id).maybeSingle();if(latest&&!latest.deleted_at)recordSyncConflict(project,latest,"تغيّر المشروع أثناء محاولة المزامنة.");const e=new Error("SYNC_CONFLICT: وصل تعديل أحدث من جهاز آخر.");e.code="SYNC_CONFLICT";throw e;}
       project._cloudVersion=Number(updated[0].version);
     }else{
       const {data:inserted,error}=await supabaseClient.from("projects").insert({user_id:owner.id,data:cloudData}).select("version").single();
@@ -632,14 +640,14 @@
     }
     for(const item of local){
       if(tombById.has(item.id))continue;const cloud=combined.get(item.id);
-      if(cloud&&Number.isFinite(Number(item._cloudVersion))&&Number(item._cloudVersion)!==Number(cloud._cloudVersion)){const e=new Error("SYNC_CONFLICT: توجد نسخة أحدث من هذا المشروع في السحابة.");e.code="SYNC_CONFLICT";throw e;}
+      if(cloud&&Number.isFinite(Number(item._cloudVersion))&&Number(item._cloudVersion)!==Number(cloud._cloudVersion)){const cloudRow=(rows||[]).find(r=>r.data&&r.data.id===item.id&&!r.deleted_at);if(cloudRow)recordSyncConflict(item,cloudRow,"تختلف النسخة المحلية عن آخر إصدار سحابي معروف.");combined.set(item.id,{...item});continue;}
       if(!cloud||String(item.updatedAt||"")>=String(cloud.updatedAt||""))combined.set(item.id,{...item,...(cloud?{_cloudVersion:Number(cloud._cloudVersion)}:{})});
     }
     if(!authUser||authUser.id!==user.id)return;
-    projects=[...combined.values()];localStorage.setItem(storageKey,JSON.stringify(projects));saveDeletedProjects();
+    projects=[...combined.values()];localStorage.setItem(storageKey,JSON.stringify(projects));saveDeletedProjects();saveSyncConflicts();
     if(projects.length>accountProjectLimit){cloudReady=true;updateAuthUI();render();setAuthStatus("مشاريعك المحلية تتجاوز الحصة الحالية؛ لم نغيّر بيانات السحابة.",true);return;}
     cloudReady=true;updateAuthUI();await syncAllProjects();
-    if(!authUser||authUser.id!==user.id)return;render();renderTrash();
+    if(!authUser||authUser.id!==user.id)return;render();renderTrash();renderSyncConflicts();
     setAuthStatus("تم تحميل المشاريع ومزامنتها؛ سلة المحذوفات: "+deletedProjects.length+".");
   }
 
@@ -1056,6 +1064,37 @@
       return '<button class="deadline-item '+cls+'" type="button" data-deadline-edit="'+escapeHTML(x.project.id)+'"><span class="deadline-dot"></span><span class="deadline-name">'+escapeHTML(x.project.name)+'</span><span class="deadline-date">'+escapeHTML(x.project.dueDate)+'</span><b>'+label+'</b></button>';
     }).join("") : '<div class="deadline-empty">لا توجد مواعيد عاجلة خلال الأيام السبعة القادمة.</div>';
   }
+  function renderSyncConflicts(){
+    const panel=$("syncConflictPanel");if(!panel)return;
+    $("conflictCount").textContent=String(syncConflicts.length);
+    panel.innerHTML=syncConflicts.length?syncConflicts.map(item=>{
+      const local=item.local||{},cloud=item.cloud||{};
+      const fields=p=>'<dl class="conflict-fields"><dt>الاسم</dt><dd>'+escapeHTML(p.name||"—")+'</dd><dt>الحالة</dt><dd>'+escapeHTML(p.status||"—")+'</dd><dt>الإنجاز</dt><dd>'+escapeHTML(String(p.progress??"—"))+'%</dd><dt>آخر تعديل</dt><dd>'+escapeHTML(p.updatedAt||"—")+'</dd><dt>الوصف</dt><dd>'+escapeHTML(p.description||"—")+'</dd></dl>';
+      return '<article class="conflict-card"><header><div><b>'+escapeHTML(local.name||cloud.name||"مشروع")+'</b><small>'+escapeHTML(item.reason||"تعارض إصدار")+' · إصدار السحابة '+escapeHTML(String(item.cloudVersion))+'</small></div></header><div class="conflict-columns"><section><h4>النسخة المحلية</h4>'+fields(local)+'</section><section><h4>النسخة السحابية</h4>'+fields(cloud)+'</section></div><details><summary>عرض البيانات الكاملة</summary><div class="conflict-columns"><pre>'+escapeHTML(JSON.stringify(local,null,2))+'</pre><pre>'+escapeHTML(JSON.stringify(cloud,null,2))+'</pre></div></details><footer><button class="btn btn-ghost" type="button" data-keep-cloud="'+escapeHTML(item.id)+'">الاحتفاظ بالسحابية</button><button class="btn btn-primary" type="button" data-keep-local="'+escapeHTML(item.id)+'">الاحتفاظ بالمحلية</button></footer></article>';
+    }).join(""):'<div class="trash-empty">لا توجد تعارضات معلّقة.</div>';
+  }
+  async function resolveSyncConflict(id,choice){
+    const conflict=syncConflicts.find(x=>x.id===id);if(!conflict||!authUser||!supabaseClient)return;
+    const {data:row,error}=await supabaseClient.from("projects").select("id,data,version,deleted_at").eq("id",conflict.cloudRowId).eq("user_id",authUser.id).maybeSingle();
+    if(error)throw error;
+    if(!row||row.deleted_at){setAuthStatus("النسخة السحابية غير متاحة أو محذوفة؛ لم نغيّر أي نسخة.",true);return;}
+    if(choice==="cloud"){
+      const p={...(row.data||{}),_cloudVersion:Number(row.version)};
+      projects=projects.map(x=>x.id===id?p:x);if(!projects.some(x=>x.id===id))projects.unshift(p);
+      syncConflicts=syncConflicts.filter(x=>x.id!==id);localStorage.setItem(storageKey,JSON.stringify(projects));saveSyncConflicts();render();renderSyncConflicts();setAuthStatus("تم اعتماد النسخة السحابية.");return;
+    }
+    const local={...conflict.local};delete local._cloudVersion;
+    const {data:updated,error:updateError}=await supabaseClient.from("projects").update({data:local}).eq("id",row.id).eq("user_id",authUser.id).eq("version",Number(row.version)).is("deleted_at",null).select("version");
+    if(updateError)throw updateError;
+    if(!updated||updated.length!==1){
+      const {data:latest}=await supabaseClient.from("projects").select("id,data,version,deleted_at").eq("id",row.id).eq("user_id",authUser.id).maybeSingle();
+      if(latest&&!latest.deleted_at)recordSyncConflict(conflict.local,latest,"تغيّر الإصدار أثناء الحل؛ راجع النسختين مجدداً.");
+      setAuthStatus("تغيّرت السحابة أثناء الحل. لم نعتمد أي نسخة؛ راجع التعارض المحدّث.",true);return;
+    }
+    const p={...conflict.local,_cloudVersion:Number(updated[0].version)};
+    projects=projects.map(x=>x.id===id?p:x);if(!projects.some(x=>x.id===id))projects.unshift(p);
+    syncConflicts=syncConflicts.filter(x=>x.id!==id);localStorage.setItem(storageKey,JSON.stringify(projects));saveSyncConflicts();render();renderSyncConflicts();setAuthStatus("تم اعتماد النسخة المحلية وتحديث السحابة بإصدارها الحالي.");
+  }
   function renderTrash(){
     const panel=$("trashPanel");if(!panel)return;
     panel.innerHTML=deletedProjects.length?deletedProjects.slice().sort((a,b)=>String(b.deletedAt||"").localeCompare(String(a.deletedAt||""))).map(item=>{
@@ -1090,6 +1129,9 @@
       return (!query || haystack.includes(query)) && (category==="all" || p.category===category) && (status==="all" || p.status===status) && (viewStatus==="all" || p.status===viewStatus);
     }).sort((a,b)=>(b.updatedAt||"").localeCompare(a.updatedAt||""));
     $("visibleCount").textContent = filtered.length + " مشروع";
+    $("syncConflictPanel").hidden=currentView!=="conflicts";
+    $("trashPanel").hidden=currentView!=="trash";
+    renderSyncConflicts();
     $("trashPanel").hidden=currentView!=="trash";
     renderTrash();
     $("projectsGrid").innerHTML = filtered.map(p => {
@@ -1107,8 +1149,8 @@
         <div class="card-actions"><button class="icon-btn" data-attachments="${escapeHTML(p.id)}" title="المرفقات" aria-label="مرفقات المشروع">📎</button><button class="icon-btn" data-edit="${escapeHTML(p.id)}" title="تعديل" aria-label="تعديل المشروع">✎</button><button class="icon-btn" data-delete="${escapeHTML(p.id)}" title="حذف" aria-label="حذف المشروع">⌫</button></div></div>
       </article>`;
     }).join("");
-    $("emptyState").hidden = filtered.length !== 0 || currentView==="trash";
-    $("projectsGrid").hidden = filtered.length === 0 || currentView==="trash";
+    $("emptyState").hidden = filtered.length !== 0 || currentView==="trash" || currentView==="conflicts";
+    $("projectsGrid").hidden = filtered.length === 0 || currentView==="trash" || currentView==="conflicts";
   }
   function renderTaskEditor(){
     $("taskCount").textContent = draftTasks.length+" مهمة";
@@ -1213,12 +1255,15 @@
     $("trashToggleBtn").textContent=currentView==="trash"?"العودة إلى المشاريع":"سلة المحذوفات";render();
   });
   $("trashPanel").addEventListener("click",event=>{const b=event.target.closest("[data-restore]");if(b)restoreDeletedProject(b.dataset.restore);});
+  $("conflictToggleBtn").addEventListener("click",()=>{currentView=currentView==="conflicts"?"all":"conflicts";$("pageTitle").textContent=currentView==="conflicts"?"تعارضات المزامنة":"كل المشاريع";render();});
+  $("syncConflictPanel").addEventListener("click",async event=>{const l=event.target.closest("[data-keep-local]"),c=event.target.closest("[data-keep-cloud]");try{if(l)await resolveSyncConflict(l.dataset.keepLocal,"local");if(c)await resolveSyncConflict(c.dataset.keepCloud,"cloud");}catch(error){setAuthStatus("تعذر حل التعارض: "+(error.message||"خطأ غير معروف"),true);}});
   ["searchInput","categoryFilter","statusFilter"].forEach(id=>$(id).addEventListener(id==="searchInput"?"input":"change",render));
   document.querySelectorAll(".nav-item").forEach(button=>button.addEventListener("click",()=>{
     currentView=button.dataset.view;
     document.querySelectorAll(".nav-item").forEach(b=>b.classList.toggle("active",b===button));
     $("pageTitle").textContent=({all:"كل المشاريع",active:"قيد التنفيذ",completed:"المشاريع المكتملة",paused:"المشاريع المتوقفة"})[currentView]||"كل المشاريع";
     $("trashToggleBtn").textContent="سلة المحذوفات";
+    $("conflictToggleBtn").textContent="تعارضات المزامنة";
     $("statusFilter").value="all"; render();
   }));
   $("exportBtn").addEventListener("click",()=>{
