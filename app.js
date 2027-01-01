@@ -51,7 +51,7 @@
   }
   function updateAuthUI(){
     const authenticatedReady=Boolean(authUser)&&!mfaAuthPending;
-    $("adminPanel").hidden=true;
+    $("adminPanel").hidden=!authenticatedReady || $("accountRole").textContent!=="مدير";
     $("notificationCenter").hidden=!authenticatedReady;
     if(!authenticatedReady&&notificationChannel)stopNotificationRealtime();
     $("authTitle").textContent=authUser ? (mfaAuthPending?"يلزم تحقق إضافي":"الحساب متصل") : "المزامنة السحابية";
