@@ -153,7 +153,7 @@
     const rows=accountActivityRows.filter(item=>(action==="all"||item.action===action)&&(!query||String(item.entity_name||"").toLocaleLowerCase("ar").includes(query)));
     if(!rows.length)return;
     const csv=[["التاريخ","العملية","المشروع"],...rows.map(item=>[item.created_at||"",accountActivityLabels[item.action]||item.action||"",item.entity_name||""])].map(row=>row.map(value=>'"'+String(value).replace(/"/g,'""')+'"').join(",")).join("\r\n");
-    const blob=new Blob(["\\ufeff",csv],{type:"text/csv;charset=utf-8"});
+    const blob=new Blob(["\ufeff",csv],{type:"text/csv;charset=utf-8"});
     const url=URL.createObjectURL(blob),link=document.createElement("a");
     link.href=url;link.download="ai-projects-hub-activity.csv";document.body.appendChild(link);link.click();link.remove();URL.revokeObjectURL(url);
   }
