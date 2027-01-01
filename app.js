@@ -24,6 +24,10 @@
   let pendingMfaFactorId = null;
   let pendingMfaChallengeId = null;
   let pendingMfaAction = null;
+  let mfaAuthPending = false;
+  let mfaGateFactors = [];
+  let lastProcessedAccessToken = null;
+  let mfaFlowInProgress = false;
 
   function loadProjects(){
     try { const data = JSON.parse(localStorage.getItem(storageKey) || "[]"); return Array.isArray(data) ? data : []; }
@@ -46,21 +50,23 @@
     const el=$("authStatus"); if(el){el.textContent=message;el.classList.toggle("auth-error",Boolean(isError));}
   }
   function updateAuthUI(){
+    const authenticatedReady=Boolean(authUser)&&!mfaAuthPending;
     $("adminPanel").hidden=true;
-    $("notificationCenter").hidden=!authUser;
-    if(!authUser&&notificationChannel)stopNotificationRealtime();
-    $("authTitle").textContent=authUser ? "الحساب متصل" : "المزامنة السحابية";
+    $("notificationCenter").hidden=!authenticatedReady;
+    if(!authenticatedReady&&notificationChannel)stopNotificationRealtime();
+    $("authTitle").textContent=authUser ? (mfaAuthPending?"يلزم تحقق إضافي":"الحساب متصل") : "المزامنة السحابية";
     $("authControls").hidden=Boolean(authUser);
     $("signOutBtn").hidden=!authUser;
     $("syncNowBtn").hidden=!authUser;
-    $("syncNowBtn").disabled=!authUser || !cloudReady || !navigator.onLine;
-    $("accountPanel").hidden=!authUser;
-    $("activityPanel").hidden=!authUser;
-    $("mySecurityPanel").hidden=!authUser;
-    if(authUser){
+    $("syncNowBtn").disabled=!authenticatedReady || !cloudReady || !navigator.onLine;
+    $("accountPanel").hidden=!authenticatedReady;
+    $("activityPanel").hidden=!authenticatedReady;
+    $("mySecurityPanel").hidden=!authenticatedReady;
+    $("mfaLoginGate").hidden=!mfaAuthPending;
+    if(authenticatedReady){
       $("profileEmail").value=authUser.email||"";
       setAuthStatus("تم تسجيل الدخول: "+authUser.email+" — مزامنة المشاريع مفعّلة.");
-    }
+    }else if(mfaAuthPending){setAuthStatus("أدخل رمز المصادقة الثنائية لإكمال الدخول.");}
   }
   function setAccountFeedback(message,isError=false){
     const el=$("accountFeedback");el.textContent=message;el.classList.toggle("auth-error",Boolean(isError));
@@ -842,28 +848,35 @@
     switchStorageScope(authUser);
     cloudReady=false;
     updateAuthUI();
-    if(authUser){try{await loadAccountProfile();await loadAccountProjects(authUser);}catch(e){cloudReady=false;setAuthStatus("تعذر تحميل بيانات الحساب: "+(e.message||"خطأ اتصال"),true);}}
     supabaseClient.auth.onAuthStateChange((event,session)=>{
+      if(mfaFlowInProgress)return;
       Promise.resolve().then(async()=>{
         authUser=session?.user||null;
         switchStorageScope(authUser);
-        cloudReady=false; updateAuthUI();
+        cloudReady=false;
         if(event==="PASSWORD_RECOVERY"){
           $("recoveryPanel").hidden=false;
           $("recoveryPassword").value="";
           $("recoveryPasswordConfirm").value="";
           $("recoveryPassword").focus();
-          setAuthStatus("تم التحقق من رابط الاستعادة. أدخل كلمة مرور جديدة لإكمال العملية.");
         }
         if(authUser){
-          try{await loadAccountProfile();if(event!=="PASSWORD_RECOVERY")await loadAccountProjects(authUser);}
-          catch(e){cloudReady=false;setAuthStatus("تعذر تحميل بيانات الحساب: "+(e.message||"خطأ اتصال"),true);}
+          updateAuthUI();
+          try{await completeAuthenticatedSession(event);}
+          catch(e){mfaAuthPending=false;updateAuthUI();setAuthStatus("تعذر استكمال التحقق من الحساب: "+(e.message||"خطأ اتصال"),true);}
         } else if(event==="SIGNED_OUT"){
+          mfaAuthPending=false;lastProcessedAccessToken=null;mfaGateFactors=[];
+          $("mfaLoginGate").hidden=true;
           $("recoveryPanel").hidden=true;
+          updateAuthUI();
           setAuthStatus("تم تسجيل الخروج. مشاريع هذا المتصفح ما زالت محفوظة محلياً.");
         }
       });
     });
+    if(authUser){
+      try{await completeAuthenticatedSession("INITIAL_SESSION");}
+      catch(e){mfaAuthPending=false;updateAuthUI();setAuthStatus("تعذر استكمال التحقق من الحساب: "+(e.message||"خطأ اتصال"),true);}
+    }
   }
   async function completePasswordRecovery(){
     const password=$("recoveryPassword").value;
@@ -1158,6 +1171,8 @@
   $("revokeOtherSessionsBtn").addEventListener("click",()=>revokeOtherSecuritySessions().catch(e=>{$("mySecuritySessionsFeedback").textContent="تعذر إنهاء الجلسات الأخرى: "+e.message;}));
   $("refreshMySecuritySessionsBtn").addEventListener("click",()=>loadMySecuritySessions().catch(e=>{$("mySecuritySessionsFeedback").textContent=e.message;}));
   $("mfaEnrollBtn").addEventListener("click",()=>startMfaEnrollment().catch(e=>setMfaFeedback(e.message,true)));
+  $("mfaLoginVerifyBtn").addEventListener("click",()=>verifyLoginMfa());
+  $("mfaLoginSignOutBtn").addEventListener("click",()=>supabaseClient.auth.signOut().catch(e=>setMfaLoginFeedback("تعذر تسجيل الخروج: "+e.message,true)));
   $("mfaVerifyBtn").addEventListener("click",()=>verifyMfaCode());
   $("mfaCancelBtn").addEventListener("click",()=>{clearMfaPending();setMfaFeedback("تم إلغاء خطوة المصادقة.");});
   $("mfaFactorsList").addEventListener("click",event=>{const b=event.target.closest("[data-mfa-remove]");if(b)startMfaRemoval(b.dataset.mfaRemove).catch(e=>setMfaFeedback("تعذر بدء الإزالة: "+e.message,true));});
