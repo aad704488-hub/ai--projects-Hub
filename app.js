@@ -1058,7 +1058,6 @@
   }
   function renderTrash(){
     const panel=$("trashPanel");if(!panel)return;
-    $("trashCount").textContent=String(deletedProjects.length);
     panel.innerHTML=deletedProjects.length?deletedProjects.slice().sort((a,b)=>String(b.deletedAt||"").localeCompare(String(a.deletedAt||""))).map(item=>{
       const p=item.project||{},date=item.deletedAt?new Date(item.deletedAt).toLocaleString("ar-DZ",{dateStyle:"medium",timeStyle:"short"}):"بانتظار المزامنة";
       return '<article class="trash-item"><div><b>'+escapeHTML(p.name||"مشروع محذوف")+'</b><small>'+escapeHTML(p.category||"")+' · '+escapeHTML(date)+'</small><p>'+escapeHTML(p.description||"")+'</p></div><button class="btn btn-ghost" type="button" data-restore="'+escapeHTML(item.id)+'" '+(item.restoreRequested?'disabled':'')+'>'+(item.restoreRequested?'بانتظار المزامنة…':'استعادة المشروع')+'</button></article>';
@@ -1091,7 +1090,6 @@
       return (!query || haystack.includes(query)) && (category==="all" || p.category===category) && (status==="all" || p.status===status) && (viewStatus==="all" || p.status===viewStatus);
     }).sort((a,b)=>(b.updatedAt||"").localeCompare(a.updatedAt||""));
     $("visibleCount").textContent = filtered.length + " مشروع";
-    $("projectsToolbar").hidden=currentView==="trash";
     $("trashPanel").hidden=currentView!=="trash";
     renderTrash();
     $("projectsGrid").innerHTML = filtered.map(p => {
