@@ -838,6 +838,66 @@
     $("adminSecurityFeedback").textContent=result.audit_log_rows?"تم تحميل بيانات الجلسات وسجل Auth.":"سجل Auth في قاعدة البيانات فارغ؛ فعّل تخزين سجلات المصادقة في Supabase لعرض الأحداث هنا.";
   }
 
+  function setMfaLoginFeedback(message,isError=false){
+    const el=$("mfaLoginFeedback");if(!el)return;
+    el.textContent=message;el.classList.toggle("auth-error",Boolean(isError));
+  }
+  function showMfaLoginGate(factors,message){
+    mfaAuthPending=true;
+    mfaGateFactors=(factors||[]).filter(f=>f.status==="verified");
+    const totp=mfaGateFactors.filter(f=>f.factor_type==="totp");
+    $("mfaLoginFactor").innerHTML=totp.map(f=>'<option value="'+escapeHTML(f.id)+'">'+escapeHTML(f.friendly_name||"تطبيق المصادقة")+'</option>').join("");
+    $("mfaLoginFactor").disabled=totp.length===0;
+    $("mfaLoginVerifyBtn").disabled=totp.length===0;
+    $("mfaLoginCode").value="";
+    $("mfaLoginUnsupported").hidden=totp.length>0;
+    $("mfaLoginRetryBtn").hidden=true;
+    setMfaLoginFeedback(message||(totp.length?"أدخل الرمز الحالي من تطبيق المصادقة.":"لا يتوفر عامل TOTP مدعوم في هذه الواجهة. لا يمكن تجاوز التحقق؛ استخدم وسيلة الاستعادة الرسمية."));
+    updateAuthUI();
+  }
+  async function completeAuthenticatedSession(eventName="SIGNED_IN"){
+    if(!authUser||!supabaseClient)return;
+    const activeUser=authUser;
+    const {data:sessionData,error:sessionError}=await supabaseClient.auth.getSession();
+    if(sessionError)throw sessionError;
+    const token=sessionData.session?.access_token||"";
+    if(!token||sessionData.session?.user?.id!==activeUser.id)return;
+    if(lastProcessedAccessToken===token&&$("mfaLoginGate").hidden){mfaAuthPending=false;updateAuthUI();return;}
+    mfaAuthPending=true;updateAuthUI();
+    const aal=await supabaseClient.auth.mfa.getAuthenticatorAssuranceLevel();
+    if(aal.error)throw aal.error;
+    if(aal.data?.nextLevel==="aal2"&&aal.data?.currentLevel!=="aal2"){
+      const factors=await supabaseClient.auth.mfa.listFactors();
+      if(factors.error)throw factors.error;
+      showMfaLoginGate([...(factors.data?.totp||[]),...(factors.data?.phone||[])],"تم قبول كلمة المرور. يلزم التحقق بعامل المصادقة الثاني قبل فتح الحساب.");
+      return;
+    }
+    mfaAuthPending=false;$("mfaLoginGate").hidden=true;lastProcessedAccessToken=token;updateAuthUI();
+    await loadAccountProfile();
+    if(authUser?.id===activeUser.id&&eventName!=="PASSWORD_RECOVERY")await loadAccountProjects(activeUser);
+  }
+  async function retryMfaLogin(){
+    $("mfaLoginRetryBtn").disabled=true;
+    try{await completeAuthenticatedSession("SIGNED_IN");}
+    catch(e){mfaAuthPending=true;$("mfaLoginGate").hidden=false;updateAuthUI();setMfaLoginFeedback("تعذر التحقق من الجلسة: "+e.message,true);}
+    finally{$("mfaLoginRetryBtn").disabled=false;}
+  }
+  async function verifyLoginMfa(){
+    const factorId=$("mfaLoginFactor").value,code=$("mfaLoginCode").value.trim();
+    if(!factorId){setMfaLoginFeedback("لا يوجد عامل TOTP موثّق متاح.",true);return;}
+    if(!/^\\d{6,8}$/.test(code)){setMfaLoginFeedback("أدخل رمزاً رقمياً صحيحاً من 6 إلى 8 أرقام.",true);return;}
+    const button=$("mfaLoginVerifyBtn");button.disabled=true;mfaFlowInProgress=true;
+    try{
+      const challenge=await supabaseClient.auth.mfa.challenge({factorId});
+      if(challenge.error)throw challenge.error;
+      const verified=await supabaseClient.auth.mfa.verify({factorId,challengeId:challenge.data.id,code});
+      if(verified.error)throw verified.error;
+      lastProcessedAccessToken=null;
+      await completeAuthenticatedSession("SIGNED_IN");
+      setMfaLoginFeedback("تم التحقق بنجاح.");
+    }catch(e){setMfaLoginFeedback("تعذر التحقق من الرمز: "+e.message,true);}
+    finally{mfaFlowInProgress=false;button.disabled=false;}
+  }
   async function initializeCloud(){
     const cfg=window.SUPABASE_CONFIG;
     if(!window.supabase || !cfg || !cfg.url || !cfg.publishableKey){setAuthStatus("إعداد Supabase غير مكتمل. تحقق من ملف supabase-config.js.",true);return;}
