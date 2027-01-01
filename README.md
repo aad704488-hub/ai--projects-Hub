@@ -26,3 +26,5 @@
 
 ## التقنية
 HTML5 · CSS3 · Vanilla JavaScript · Local Storage · Netlify
+
+<!-- Netlify auto-deploy connection test: 2027-01-01 -->
