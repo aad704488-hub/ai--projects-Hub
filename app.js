@@ -6,6 +6,7 @@
   const $ = id => document.getElementById(id);
   let projects = loadProjects();
   let currentView = "all";
+  let draftTasks = [];
 
   function loadProjects(){
     try { const data = JSON.parse(localStorage.getItem(KEY) || "[]"); return Array.isArray(data) ? data : []; }
@@ -54,6 +55,7 @@
         <div class="card-top"><span class="project-symbol">${symbols[p.category]||"◇"}</span><span class="status status-${p.status}">${labels[p.status]||"فكرة"}</span></div>
         <h3>${escapeHTML(p.name)}</h3><span class="project-category">${escapeHTML(p.category)}</span>
         <p class="project-description">${escapeHTML(p.description||"لا يوجد وصف لهذا المشروع بعد.")}</p>
+        <div class="task-summary">${Array.isArray(p.tasks)?p.tasks.filter(t=>t.done).length:0} / ${Array.isArray(p.tasks)?p.tasks.length:0} مهام مكتملة</div>
         <div class="progress-meta"><span>نسبة الإنجاز</span><b>${Math.max(0,Math.min(100,Number(p.progress)||0))}%</b></div>
         <div class="progress-track"><span style="width:${Math.max(0,Math.min(100,Number(p.progress)||0))}%"></span></div>
         <div class="project-meta"><span class="priority priority-${escapeHTML(p.priority||"medium")}">الأولوية: ${({low:"منخفضة",medium:"متوسطة",high:"عالية",urgent:"عاجلة"}[p.priority||"medium"]||"متوسطة")}</span>${p.dueDate?("<span>الموعد: "+escapeHTML(p.dueDate)+"</span>"):""}</div>
@@ -63,6 +65,12 @@
     }).join("");
     $("emptyState").hidden = filtered.length !== 0;
     $("projectsGrid").hidden = filtered.length === 0;
+  }
+  function renderTaskEditor(){
+    $("taskCount").textContent = draftTasks.length+" مهمة";
+    $("taskEditorList").innerHTML = draftTasks.length ? draftTasks.map(task=>
+      '<label class="task-edit-item"><input type="checkbox" data-task-toggle="'+escapeHTML(task.id)+'" '+(task.done?"checked":"")+'><span class="'+(task.done?"task-done":"")+'">'+escapeHTML(task.title)+'</span><button type="button" data-task-remove="'+escapeHTML(task.id)+'" aria-label="حذف المهمة">×</button></label>'
+    ).join("") : '<p class="task-empty">لا توجد مهام فرعية.</p>';
   }
   function openDialog(project){
     $("projectForm").reset();
@@ -77,6 +85,8 @@
     $("projectDueDate").value = project?.dueDate || "";
     $("projectGithub").value = project?.github || "";
     $("projectWebsite").value = project?.website || "";
+    draftTasks = Array.isArray(project?.tasks) ? project.tasks.map(t=>({id:String(t.id||Date.now()+Math.random()),title:String(t.title||""),done:Boolean(t.done)})) : [];
+    renderTaskEditor();
     $("projectDialog").showModal();
     $("projectName").focus();
   }
@@ -97,13 +107,30 @@
     const old = projects.find(p=>p.id===id);
     const progressValue = Number($("projectProgress").value);
     if (!Number.isFinite(progressValue) || progressValue < 0 || progressValue > 100) { alert("نسبة الإنجاز يجب أن تكون بين 0 و100."); $("projectProgress").focus(); return; }
-    const project = {id,name,category:$("projectCategory").value,status:$("projectStatus").value,description:$("projectDescription").value.trim(),priority:$("projectPriority").value,progress:progressValue,dueDate:$("projectDueDate").value,github:githubRaw,website:websiteRaw,createdAt:old?.createdAt||new Date().toISOString(),updatedAt:new Date().toISOString()};
+    const project = {id,name,category:$("projectCategory").value,status:$("projectStatus").value,description:$("projectDescription").value.trim(),priority:$("projectPriority").value,progress:progressValue,dueDate:$("projectDueDate").value,tasks:draftTasks,github:githubRaw,website:websiteRaw,createdAt:old?.createdAt||new Date().toISOString(),updatedAt:new Date().toISOString()};
     projects = old ? projects.map(p=>p.id===id?project:p) : [project,...projects];
     persist(); closeDialog(); render();
   });
   $("deadlineList").addEventListener("click",event=>{
     const button=event.target.closest("[data-deadline-edit]");
     if(button){const p=projects.find(x=>x.id===button.dataset.deadlineEdit);if(p)openDialog(p);}
+  });
+  $("addTaskBtn").addEventListener("click",()=>{
+    const title=$("newTaskInput").value.trim();
+    if(!title)return;
+    draftTasks.push({id:crypto.randomUUID?crypto.randomUUID():String(Date.now()),title,done:false});
+    $("newTaskInput").value="";
+    renderTaskEditor();
+    $("newTaskInput").focus();
+  });
+  $("newTaskInput").addEventListener("keydown",event=>{if(event.key==="Enter"){event.preventDefault();$("addTaskBtn").click();}});
+  $("taskEditorList").addEventListener("change",event=>{
+    const input=event.target.closest("[data-task-toggle]");
+    if(input){const task=draftTasks.find(t=>t.id===input.dataset.taskToggle);if(task)task.done=input.checked;renderTaskEditor();}
+  });
+  $("taskEditorList").addEventListener("click",event=>{
+    const button=event.target.closest("[data-task-remove]");
+    if(button){draftTasks=draftTasks.filter(t=>t.id!==button.dataset.taskRemove);renderTaskEditor();}
   });
   $("projectsGrid").addEventListener("click",event=>{
     const edit = event.target.closest("[data-edit]");
@@ -133,7 +160,7 @@
       const data=JSON.parse(await file.text()); const incoming=Array.isArray(data)?data:data.projects;
       if(!Array.isArray(incoming)||!incoming.every(p=>p&&typeof p.name==="string"&&typeof p.id==="string"))throw new Error("invalid");
       if(confirm("سيتم استبدال قائمة المشاريع الحالية بالنسخة المستوردة. هل تريد المتابعة؟")){
-        projects=incoming.map(p=>({...p,status:labels[p.status]?p.status:"idea",category:typeof p.category==="string"?p.category:"أخرى",priority:["low","medium","high","urgent"].includes(p.priority)?p.priority:"medium",progress:Math.max(0,Math.min(100,Number(p.progress)||0)),dueDate:typeof p.dueDate==="string"?p.dueDate:""}));persist();render();
+        projects=incoming.map(p=>({...p,status:labels[p.status]?p.status:"idea",category:typeof p.category==="string"?p.category:"أخرى",priority:["low","medium","high","urgent"].includes(p.priority)?p.priority:"medium",progress:Math.max(0,Math.min(100,Number(p.progress)||0)),dueDate:typeof p.dueDate==="string"?p.dueDate:"",tasks:Array.isArray(p.tasks)?p.tasks.filter(t=>t&&typeof t.title==="string").map(t=>({id:String(t.id||Date.now()),title:t.title,done:Boolean(t.done)})):[]}));persist();render();
       }
     }catch{alert("تعذر استيراد الملف. تأكد أنه نسخة احتياطية صحيحة من AI Projects Hub.");}
     importInput.value="";
