@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#101b2d">
+  <meta name="description" content="لوحة عربية بسيطة لإدارة مشاريعك الرقمية ومتابعة تقدمها.">
+  <title>AI Projects Hub | مركز إدارة المشاريع</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <a class="brand" href="#" aria-label="الرئيسية"><span class="brand-mark">✦</span><span><b>AI Projects</b><small>مركز إدارة المشاريع</small></span></a>
+      <div class="side-label">مساحة العمل</div>
+      <button class="nav-item active" data-view="all"><span>▦</span> كل المشاريع</button>
+      <button class="nav-item" data-view="active"><span>◷</span> قيد التنفيذ</button>
+      <button class="nav-item" data-view="completed"><span>✓</span> مكتملة</button>
+      <button class="nav-item" data-view="paused"><span>Ⅱ</span> متوقفة</button>
+      <div class="sidebar-bottom">
+        <div class="storage-note"><span class="storage-icon">⌂</span><b>بياناتك محفوظة محلياً</b><p>تُحفظ المشاريع على هذا المتصفح فقط. صدّر نسخة احتياطية بانتظام.</p></div>
+        <span class="version">الإصدار 1.0.0 · مجاني</span>
+      </div>
+    </aside>
+
+    <main class="main-content">
+      <header class="topbar">
+        <div><div class="eyebrow">مساحة عملك الرقمية</div><h1 id="pageTitle">كل المشاريع</h1></div>
+        <div class="top-actions"><button class="btn btn-ghost" id="exportBtn">⇩ <span>تصدير البيانات</span></button><button class="btn btn-primary" id="addProjectBtn">＋ مشروع جديد</button></div>
+      </header>
+
+      <section class="welcome-strip">
+        <div><span class="welcome-kicker">نظّم أفكارك، وتابع إنجازك</span><h2>كل مشاريعك في مكان واحد.</h2><p>مساحة واضحة لمتابعة أفكارك ومواقعك وتطبيقاتك الرقمية.</p></div>
+        <div class="welcome-art" aria-hidden="true"><span>✧</span><i>⌘</i><b>✦</b></div>
+      </section>
+
+      <section class="stats-grid" aria-label="ملخص المشاريع">
+        <article class="stat-card"><div class="stat-top"><span>إجمالي المشاريع</span><span class="stat-icon purple">▦</span></div><strong id="totalCount">0</strong><small>جميع المشاريع المسجلة</small></article>
+        <article class="stat-card"><div class="stat-top"><span>قيد التنفيذ</span><span class="stat-icon blue">◷</span></div><strong id="activeCount">0</strong><small>مشاريع تعمل عليها الآن</small></article>
+        <article class="stat-card"><div class="stat-top"><span>مكتملة</span><span class="stat-icon green">✓</span></div><strong id="completedCount">0</strong><small>إنجازاتك المكتملة</small></article>
+        <article class="stat-card"><div class="stat-top"><span>متوقفة</span><span class="stat-icon orange">Ⅱ</span></div><strong id="pausedCount">0</strong><small>تحتاج إلى مراجعة</small></article>
+      </section>
+
+      <section class="projects-section">
+        <div class="section-heading"><div><h2>قائمة المشاريع</h2><p>أضف مشاريعك وحدّث حالتها وروابطها في أي وقت.</p></div><span class="project-total" id="visibleCount">0 مشروع</span></div>
+        <div class="toolbar">
+          <label class="search-box"><span>⌕</span><input id="searchInput" type="search" placeholder="ابحث عن مشروع..." autocomplete="off"></label>
+          <select id="categoryFilter" aria-label="تصفية حسب المجال"><option value="all">كل المجالات</option><option>مواقع ويب</option><option>تطبيقات</option><option>ذكاء اصطناعي</option><option>بوتات وأتمتة</option><option>محتوى رقمي</option><option>أخرى</option></select>
+          <select id="statusFilter" aria-label="تصفية حسب الحالة"><option value="all">كل الحالات</option><option value="idea">فكرة</option><option value="active">قيد التنفيذ</option><option value="paused">متوقف</option><option value="completed">مكتمل</option></select>
+        </div>
+        <div id="projectsGrid" class="projects-grid"></div>
+        <div id="emptyState" class="empty-state" hidden><div class="empty-symbol">✧</div><h3>لا توجد مشاريع هنا بعد</h3><p>ابدأ بإضافة مشروعك الأول لتنظيم عملك.</p><button class="btn btn-primary" id="emptyAddBtn">＋ أضف مشروعاً</button></div>
+      </section>
+      <footer class="footer"><span>AI Projects Hub</span><span>صُنع لتنظيم عملك الرقمي <b>✦</b></span></footer>
+    </main>
+  </div>
+
+  <dialog id="projectDialog" class="project-dialog">
+    <form id="projectForm" method="dialog">
+      <div class="dialog-head"><div><span class="eyebrow">إدارة المشروع</span><h2 id="dialogTitle">إضافة مشروع جديد</h2></div><button type="button" class="close-btn" id="closeDialog" aria-label="إغلاق">×</button></div>
+      <input type="hidden" id="projectId">
+      <label class="field">اسم المشروع <span>*</span><input id="projectName" maxlength="90" required placeholder="مثال: موقعي للخدمات الرقمية"></label>
+      <div class="field-row">
+        <label class="field">المجال<select id="projectCategory"><option>مواقع ويب</option><option>تطبيقات</option><option>ذكاء اصطناعي</option><option>بوتات وأتمتة</option><option>محتوى رقمي</option><option>أخرى</option></select></label>
+        <label class="field">الحالة<select id="projectStatus"><option value="idea">فكرة</option><option value="active">قيد التنفيذ</option><option value="paused">متوقف</option><option value="completed">مكتمل</option></select></label>
+      </div>
+      <label class="field">وصف مختصر<textarea id="projectDescription" rows="3" maxlength="500" placeholder="ما الهدف من هذا المشروع؟"></textarea></label>
+      <div class="field-row">
+        <label class="field">رابط GitHub<input id="projectGithub" type="url" placeholder="https://github.com/..."></label>
+        <label class="field">رابط الموقع<input id="projectWebsite" type="url" placeholder="https://..."></label>
+      </div>
+      <div class="dialog-actions"><button type="button" class="btn btn-ghost" id="cancelDialog">إلغاء</button><button type="submit" class="btn btn-primary">حفظ المشروع</button></div>
+    </form>
+  </dialog>
+  <input type="file" id="importInput" accept="application/json,.json" hidden>
+  <script src="app.js"></script>
+</body>
+</html>
