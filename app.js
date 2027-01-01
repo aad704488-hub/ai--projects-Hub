@@ -757,7 +757,7 @@
   async function verifyMfaCode(){
     const code=$("mfaCodeInput").value.trim();
     if(!pendingMfaFactorId||!pendingMfaChallengeId){setMfaFeedback("ابدأ إعداداً أو تحققاً جديداً أولاً.",true);return;}
-    if(!/^\\d{6,8}$/.test(code)){setMfaFeedback("أدخل رمزاً رقمياً صحيحاً من 6 إلى 8 أرقام.",true);return;}
+    if(!/^\d{6,8}$/.test(code)){setMfaFeedback("أدخل رمزاً رقمياً صحيحاً من 6 إلى 8 أرقام.",true);return;}
     const button=$("mfaVerifyBtn");button.disabled=true;
     try{
       const {error}=await supabaseClient.auth.mfa.verify({factorId:pendingMfaFactorId,challengeId:pendingMfaChallengeId,code});
