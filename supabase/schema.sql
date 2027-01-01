@@ -25,26 +25,26 @@ drop policy if exists "Users can read their own projects" on public.projects;
 create policy "Users can read their own projects"
   on public.projects for select
   to authenticated
-  using (auth.uid() = user_id);
+  using ((select auth.uid()) = user_id);
 
 drop policy if exists "Users can create their own projects" on public.projects;
 create policy "Users can create their own projects"
   on public.projects for insert
   to authenticated
-  with check (auth.uid() = user_id);
+  with check ((select auth.uid()) = user_id);
 
 drop policy if exists "Users can update their own projects" on public.projects;
 create policy "Users can update their own projects"
   on public.projects for update
   to authenticated
-  using (auth.uid() = user_id)
-  with check (auth.uid() = user_id);
+  using ((select auth.uid()) = user_id)
+  with check ((select auth.uid()) = user_id);
 
 drop policy if exists "Users can delete their own projects" on public.projects;
 create policy "Users can delete their own projects"
   on public.projects for delete
   to authenticated
-  using (auth.uid() = user_id);
+  using ((select auth.uid()) = user_id);
 
 -- No anon/public policies are created. Never expose the service_role key in browser code.
 
@@ -64,14 +64,14 @@ drop policy if exists "Users can read their own profile" on public.profiles;
 create policy "Users can read their own profile"
   on public.profiles for select
   to authenticated
-  using (auth.uid() = id);
+  using ((select auth.uid()) = id);
 
 drop policy if exists "Users can update their own profile" on public.profiles;
 create policy "Users can update their own profile"
   on public.profiles for update
   to authenticated
-  using (auth.uid() = id)
-  with check (auth.uid() = id);
+  using ((select auth.uid()) = id)
+  with check ((select auth.uid()) = id);
 
 -- Users may edit their display name, but cannot insert/delete profiles or change their role.
 revoke all on public.profiles from anon, authenticated;
@@ -123,23 +123,23 @@ on conflict (id) do update set
 drop policy if exists "Users can read own project attachments" on storage.objects;
 create policy "Users can read own project attachments" on storage.objects
 for select to authenticated
-using (bucket_id='project-attachments' and (storage.foldername(name))[1]=auth.uid()::text);
+using (bucket_id='project-attachments' and (storage.foldername(name))[1]=(select auth.uid())::text);
 
 drop policy if exists "Users can upload own project attachments" on storage.objects;
 create policy "Users can upload own project attachments" on storage.objects
 for insert to authenticated
-with check (bucket_id='project-attachments' and (storage.foldername(name))[1]=auth.uid()::text);
+with check (bucket_id='project-attachments' and (storage.foldername(name))[1]=(select auth.uid())::text);
 
 drop policy if exists "Users can update own project attachments" on storage.objects;
 create policy "Users can update own project attachments" on storage.objects
 for update to authenticated
-using (bucket_id='project-attachments' and (storage.foldername(name))[1]=auth.uid()::text)
-with check (bucket_id='project-attachments' and (storage.foldername(name))[1]=auth.uid()::text);
+using (bucket_id='project-attachments' and (storage.foldername(name))[1]=(select auth.uid())::text)
+with check (bucket_id='project-attachments' and (storage.foldername(name))[1]=(select auth.uid())::text);
 
 drop policy if exists "Users can delete own project attachments" on storage.objects;
 create policy "Users can delete own project attachments" on storage.objects
 for delete to authenticated
-using (bucket_id='project-attachments' and (storage.foldername(name))[1]=auth.uid()::text);
+using (bucket_id='project-attachments' and (storage.foldername(name))[1]=(select auth.uid())::text);
 
 
 -- Admin-only RPCs. The browser never receives service_role privileges.
@@ -210,3 +210,14 @@ revoke all on function public.admin_list_users() from public, anon;
 revoke all on function public.admin_set_user_role(uuid, text) from public, anon;
 grant execute on function public.admin_list_users() to authenticated;
 grant execute on function public.admin_set_user_role(uuid, text) to authenticated;
+
+
+-- Explicit Data API grants.
+revoke all on table public.projects from anon;
+revoke all on table public.projects from authenticated;
+grant select, insert, update, delete on table public.projects to authenticated;
+grant all on table public.projects to service_role;
+
+-- Trigger-only function is not part of the callable Data API surface.
+revoke all on function public.handle_new_user_profile() from public, anon, authenticated;
+revoke all on function public.rls_auto_enable() from public, anon, authenticated;
