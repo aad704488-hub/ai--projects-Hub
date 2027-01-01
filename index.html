@@ -32,6 +32,17 @@
         <div class="top-actions"><button class="btn btn-ghost" id="importBtn">⇧ <span>استيراد نسخة</span></button><button class="btn btn-ghost" id="exportBtn">⇩ <span>تصدير البيانات</span></button><button class="btn btn-primary" id="addProjectBtn">＋ مشروع جديد</button></div>
       </header>
 
+      <section class="auth-panel" aria-label="الحساب والمزامنة">
+        <div class="auth-copy"><b id="authTitle">المزامنة السحابية</b><p id="authStatus">سجّل الدخول لحفظ مشاريعك في حسابك والوصول إليها من أجهزتك.</p></div>
+        <div class="auth-controls" id="authControls">
+          <input id="authEmail" type="email" autocomplete="email" placeholder="البريد الإلكتروني" aria-label="البريد الإلكتروني">
+          <input id="authPassword" type="password" autocomplete="current-password" placeholder="كلمة المرور (6 أحرف على الأقل)" aria-label="كلمة المرور">
+          <button class="btn btn-primary" id="signInBtn" type="button">تسجيل الدخول</button>
+          <button class="btn btn-ghost" id="signUpBtn" type="button">إنشاء حساب</button>
+        </div>
+        <button class="btn btn-ghost" id="signOutBtn" type="button" hidden>تسجيل الخروج</button>
+      </section>
+
       <section class="welcome-strip">
         <div><span class="welcome-kicker">نظّم أفكارك، وتابع إنجازك</span><h2>كل مشاريعك في مكان واحد.</h2><p>مساحة واضحة لمتابعة أفكارك ومواقعك وتطبيقاتك الرقمية.</p></div>
         <div class="welcome-art" aria-hidden="true"><span>✧</span><i>⌘</i><b>✦</b></div>
@@ -104,6 +115,8 @@
     </form>
   </dialog>
   <input type="file" id="importInput" accept="application/json,.json" hidden>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="supabase-config.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
