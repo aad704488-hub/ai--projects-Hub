@@ -86,6 +86,7 @@
         <h3>${escapeHTML(p.name)}</h3><span class="project-category">${escapeHTML(p.category)}</span>
         <p class="project-description">${escapeHTML(p.description||"لا يوجد وصف لهذا المشروع بعد.")}</p>
         <div class="task-summary">${Array.isArray(p.tasks)?p.tasks.filter(t=>t.done).length:0} / ${Array.isArray(p.tasks)?p.tasks.length:0} مهام مكتملة</div>
+        ${Array.isArray(p.tasks)&&p.tasks.length?'<details class="card-task-details"><summary>عرض قائمة المهام</summary><div class="card-task-list">'+p.tasks.map(t=>'<label class="card-task-item"><input type="checkbox" data-card-task="'+escapeHTML(t.id)+'" data-project-id="'+escapeHTML(p.id)+'" '+(t.done?'checked':'')+'><span class="'+(t.done?'task-done':'')+'">'+escapeHTML(t.title)+'</span></label>').join('')+'</div></details>':''}
         <div class="progress-meta"><span>نسبة الإنجاز</span><b>${Math.max(0,Math.min(100,Number(p.progress)||0))}%</b></div>
         <div class="progress-track"><span style="width:${Math.max(0,Math.min(100,Number(p.progress)||0))}%"></span></div>
         <div class="project-meta"><span class="priority priority-${escapeHTML(p.priority||"medium")}">الأولوية: ${({low:"منخفضة",medium:"متوسطة",high:"عالية",urgent:"عاجلة"}[p.priority||"medium"]||"متوسطة")}</span>${p.dueDate?("<span>الموعد: "+escapeHTML(p.dueDate)+"</span>"):""}</div>
@@ -161,6 +162,17 @@
   $("taskEditorList").addEventListener("click",event=>{
     const button=event.target.closest("[data-task-remove]");
     if(button){draftTasks=draftTasks.filter(t=>t.id!==button.dataset.taskRemove);renderTaskEditor();}
+  });
+  $("projectsGrid").addEventListener("change",event=>{
+    const input=event.target.closest("[data-card-task]");
+    if(!input)return;
+    const project=projects.find(p=>p.id===input.dataset.projectId);
+    const task=project&&Array.isArray(project.tasks)?project.tasks.find(t=>String(t.id)===input.dataset.cardTask):null;
+    if(!task)return;
+    task.done=input.checked;
+    project.updatedAt=new Date().toISOString();
+    persist();
+    render();
   });
   $("projectsGrid").addEventListener("click",event=>{
     const edit = event.target.closest("[data-edit]");
