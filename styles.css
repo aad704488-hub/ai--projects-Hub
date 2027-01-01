@@ -181,3 +181,17 @@ input,select,textarea{max-width:100%}
 .recovery-panel[hidden]{display:none!important}
 .recovery-grid{grid-template-columns:1fr 1fr auto;align-items:end}
 @media(max-width:760px){.recovery-grid{grid-template-columns:1fr}}
+
+/* Private account activity timeline */
+.activity-panel{margin:0 0 28px;padding:17px 18px;background:#fff;border:1px solid var(--line);border-radius:13px;box-shadow:var(--shadow)}
+.activity-panel[hidden]{display:none!important}
+.activity-feedback{font-size:10px;color:#328765;min-height:16px;margin:7px 0}
+.activity-list{display:grid;gap:7px}
+.activity-item{display:flex;align-items:center;gap:10px;padding:10px 11px;border:1px solid #edf0f5;border-radius:9px;background:#fcfcfe;min-width:0}
+.activity-icon{display:grid;place-items:center;flex:0 0 29px;width:29px;height:29px;border-radius:8px;background:#f0edff;color:#6958d8;font-size:15px;font-weight:700}
+.activity-copy{display:grid;gap:1px;flex:1;min-width:0}
+.activity-copy b{font-size:10px;color:#344057}
+.activity-copy span{font-size:10px;color:#7d889b;overflow-wrap:anywhere}
+.activity-item time{font-size:9px;color:#9aa3b1;white-space:nowrap}
+.activity-empty{padding:17px;border:1px dashed #d9dfeb;border-radius:9px;color:#929cad;font-size:10px;text-align:center;background:#fcfcfe}
+@media(max-width:600px){.activity-panel{padding:12px}.activity-item{align-items:flex-start;flex-wrap:wrap}.activity-item time{margin-right:39px;width:calc(100% - 39px)}}
