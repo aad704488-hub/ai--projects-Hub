@@ -84,6 +84,10 @@
           <div class="quota-copy"><b>حصة المشاريع</b><span id="accountQuotaText">جارٍ تحميل الحصة...</span></div>
           <div class="quota-track"><span id="accountQuotaBar"></span></div>
         </div>
+        <section class="account-security-panel" id="mySecurityPanel" hidden aria-label="جلسات وأجهزة الحساب">
+<div class="security-panel-heading"><div><b>جلسات الدخول والأجهزة</b><p>راجع الجلسات المرتبطة بحسابك وأنهِ الجلسات الأخرى عند الحاجة.</p></div><div><button class="btn btn-ghost" id="refreshMySecuritySessionsBtn" type="button">تحديث</button><button class="btn btn-ghost" id="revokeOtherSessionsBtn" type="button">إنهاء الجلسات الأخرى</button></div></div>
+<div id="mySecuritySessionsList" class="security-session-list"><p class="activity-empty">جارٍ تحميل الجلسات...</p></div><p class="account-feedback" id="mySecuritySessionsFeedback" role="status" aria-live="polite"></p>
+<p class="security-note">قد تبقى رموز الوصول قصيرة العمر صالحة حتى انتهاء صلاحيتها بعد إلغاء الجلسة. لا تشارك بيانات الدخول أو رموز الجلسات مع أي شخص.</p></section>
         <section class="account-plan-panel" id="accountPlanPanel" aria-label="خطة الحساب">
           <div class="plan-panel-heading"><div><b>خطتك الحالية</b><p id="accountPlanStatus">جارٍ تحميل الاشتراك...</p></div><span class="plan-current-badge" id="accountPlanName">—</span></div>
           <div id="availablePlans" class="available-plans"><p class="activity-empty">جارٍ تحميل الخطط...</p></div>
@@ -160,7 +164,15 @@
         </div>
         <p id="adminNotificationFeedback" class="admin-feedback" role="status" aria-live="polite"></p>
       </section>
-<section class="admin-requests-panel admin-support-panel" aria-label="إدارة تذاكر الدعم">
+<section class="admin-requests-panel admin-security-panel" aria-label="مركز أمان الحسابات">
+<div class="admin-requests-heading"><div><h3>مركز الأمان والجلسات</h3><p>مراجعة سجلات الجلسات وأحداث المصادقة على مستوى المنصة.</p></div><button class="btn btn-ghost" id="refreshAdminSecurityBtn" type="button">تحديث مركز الأمان</button></div>
+<div class="admin-stat-grid security-stat-grid"><article class="admin-stat"><span>سجلات الجلسات</span><strong id="adminSecuritySessionCount">—</strong></article><article class="admin-stat"><span>محاولات فاشلة مسجلة</span><strong id="adminSecurityFailedCount">—</strong></article><article class="admin-stat"><span>أحداث Auth المحفوظة</span><strong id="adminSecurityAuditCount">—</strong></article></div>
+<p class="admin-feedback" id="adminSecurityFeedback" role="status" aria-live="polite"></p>
+<h4>الجلسات والأجهزة</h4><div id="adminSecuritySessionsList" class="security-session-list"><p class="activity-empty">جارٍ تحميل الجلسات...</p></div>
+<h4>أحداث المصادقة</h4><div id="adminSecurityEventsList" class="security-event-list"><p class="activity-empty">جارٍ تحميل سجل المصادقة...</p></div>
+<p class="security-note">قد تتضمن auth.sessions سجلات انتهت صلاحيتها أو لم تعد قابلة للتحديث. أحداث المصادقة لا تظهر هنا إلا بعد تفعيل كتابة Auth Audit Logs إلى قاعدة البيانات من إعدادات Supabase.</p>
+</section>
+        <section class="admin-requests-panel admin-support-panel" aria-label="إدارة تذاكر الدعم">
 <div class="admin-requests-heading"><div><h3>تذاكر الدعم الفني</h3><p>راجع طلبات المستخدمين، أجب عنها، وحدّث الحالة والأولوية.</p></div><div class="admin-payment-tools"><select id="adminSupportStatusFilter" aria-label="تصفية تذاكر الدعم"><option value="all">كل الحالات</option><option value="open">مفتوحة</option><option value="in_progress">قيد المعالجة</option><option value="waiting_user">بانتظار المستخدم</option><option value="resolved">تم الحل</option><option value="closed">مغلقة</option></select><button class="btn btn-ghost" id="refreshAdminSupportBtn" type="button">تحديث</button></div></div>
 <p class="admin-feedback" id="adminSupportFeedback" role="status" aria-live="polite"></p><div class="support-layout"><div id="adminSupportTicketsList" class="support-ticket-list"><p class="activity-empty">جارٍ تحميل التذاكر...</p></div>
 <div class="support-thread" id="adminSupportThread" hidden><div class="support-thread-head"><div><h3 id="adminSupportThreadTitle">المحادثة</h3><p id="adminSupportThreadMeta"></p></div></div>
