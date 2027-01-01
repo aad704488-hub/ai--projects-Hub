@@ -78,6 +78,11 @@
       </div>
       <label class="field">الموعد النهائي<input id="projectDueDate" type="date"></label>
       <label class="field">وصف مختصر<textarea id="projectDescription" rows="3" maxlength="500" placeholder="ما الهدف من هذا المشروع؟"></textarea></label>
+      <section class="task-editor" aria-label="المهام الفرعية">
+        <div class="task-editor-head"><b>المهام الفرعية</b><span id="taskCount">0 مهمة</span></div>
+        <div class="task-add-row"><input id="newTaskInput" maxlength="120" placeholder="اكتب مهمة فرعية..."><button type="button" class="btn btn-ghost" id="addTaskBtn">إضافة</button></div>
+        <div id="taskEditorList" class="task-editor-list"><p class="task-empty">لا توجد مهام فرعية.</p></div>
+      </section>
       <div class="field-row">
         <label class="field">رابط GitHub<input id="projectGithub" type="url" placeholder="https://github.com/..."></label>
         <label class="field">رابط الموقع<input id="projectWebsite" type="url" placeholder="https://..."></label>
