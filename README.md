@@ -71,3 +71,11 @@ HTML5 · CSS3 · Vanilla JavaScript · Local Storage · Supabase JS v2
 - عند تسجيل الدخول، تُطلب خطوة TOTP للحسابات التي لديها عامل موثّق. لم يُفرض AAL2 بعد على RPC/RLS؛ راجع خطة الإطلاق الآمن في `docs/mfa-security.md`.
 - TOTP متاح مجاناً في مشاريع Supabase وفق دليل Supabase الرسمي.
 - التفاصيل: `docs/mfa-security.md`.
+
+
+## مراجعة أمان وأداء قاعدة البيانات
+
+- إضافة فهارس لأعمدة المفاتيح الخارجية التي كشفها Supabase Performance Advisor.
+- تم التحقق من وجود الفهارس التسعة، واختفاء تنبيه المفاتيح الخارجية غير المفهرسة.
+- توثيق نتائج Security Advisor، بما فيها دوال الإدارة المحمية، وخيار حماية كلمات المرور المسرّبة.
+- التفاصيل وخطة المعالجة: `docs/database-security-performance-review.md`.
