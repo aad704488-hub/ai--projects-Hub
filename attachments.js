@@ -24,7 +24,12 @@
   }
   async function openDialog(id){
     if(!client){alert("إعداد Supabase غير متاح حالياً.");return;}
-    try{await authReady;}catch{alert("تعذر التحقق من جلسة الحساب. أعد تحميل الصفحة.");return;}
+    try{
+      await authReady;
+      const {data,error}=await client.auth.getUser();
+      if(error)throw error;
+      user=data.user||null;
+    }catch{alert("تعذر التحقق من جلسة الحساب. أعد تحميل الصفحة.");return;}
     if(!user){alert("تسجيل الدخول إلى Supabase مطلوب لاستخدام المرفقات السحابية.");return;}
     projectId=id;const p=getProjects().find(x=>x.id===id);if(!p)return;
     existing=Array.isArray(p.attachments)?p.attachments.filter(x=>x&&typeof x.path==="string"&&x.path.startsWith(user.id+"/"+projectId+"/")&&typeof x.name==="string").map(x=>({...x})):[];pending=[];removed=[];
@@ -64,7 +69,14 @@
     }
   });
   $("attachmentsForm").addEventListener("submit",async e=>{
-    e.preventDefault();if(!client||!user){feedback("انتهت الجلسة. سجّل الدخول مجدداً.",true);return;}
+    e.preventDefault();
+    if(!client){feedback("خدمة التخزين غير متاحة حالياً.",true);return;}
+    try{
+      const {data,error}=await client.auth.getUser();
+      if(error)throw error;
+      const currentUser=data.user||null;
+      if(!currentUser||!user||currentUser.id!==user.id){user=currentUser;feedback("تغيّر الحساب أو انتهت الجلسة. أغلق النافذة وافتح المرفقات مجدداً.",true);return;}
+    }catch{feedback("تعذر التحقق من جلسة الحساب. سجّل الدخول مجدداً.",true);return;}
     const list=getProjects(),p=list.find(x=>x.id===projectId);if(!p)return;
     $("attachmentsSave").disabled=true;feedback("جارٍ رفع الملفات وحفظ بيانات المشروع...");
     const uploaded=[];let databaseSaved=false;
