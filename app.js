@@ -164,7 +164,7 @@
       const free=plan.slug==="free";
       return '<div class="admin-plan-price-row"><div><b>'+escapeHTML(plan.name)+'</b><small>'+(free?'الخطة الأساسية':'خطة مدفوعة')+'</small></div><label>السعر (دج)<input type="number" min="'+(free?'0':'1')+'" max="100000000" step="1" value="'+(plan.price_amount??(free?0:""))+'" data-plan-price="'+escapeHTML(plan.slug)+'" '+(free?'readonly':'')+'></label><label>المدة (يوم)<input type="number" min="1" max="3650" step="1" value="'+Number(plan.billing_period_days||30)+'" data-plan-days="'+escapeHTML(plan.slug)+'"></label><button class="btn btn-ghost" data-plan-price-save="'+escapeHTML(plan.slug)+'" type="button">حفظ السعر</button></div>';
     }).join("");
-    setPlanPricingFeedback("الأسعار قابلة للتعديل هنا. لم يتم تفعيل التحصيل الإلكتروني بعد.");
+    setPlanPricingFeedback("الأسعار قابلة للتعديل. زر الدفع يظهر للمستخدم بعد تحديد سعر الخطة.");
   }
   async function savePlanPricing(slug){
     const amountInput=document.querySelector('[data-plan-price="'+CSS.escape(slug)+'"]');
@@ -219,6 +219,28 @@
     setPlanRequestsFeedback(decision==="approved"?"تمت الموافقة وتفعيل الخطة وتحديث الحصة.":"تم رفض طلب الترقية.");
     await loadAdminPlanRequests();await loadAdminUsers();
   }
+  async function startPlanPayment(planSlug){
+    const feedback=$("accountPlanRequestFeedback");
+    if(feedback)feedback.textContent="جارٍ إنشاء رابط الدفع الآمن...";
+    const {data,error}=await supabaseClient.functions.invoke("chargily-create-checkout",{body:{plan_slug:planSlug}});
+    if(error)throw new Error(data?.error||error.message||"تعذر الاتصال بخدمة الدفع.");
+    if(data?.error)throw new Error(data.error);
+    if(!data?.checkout_url)throw new Error("لم يتم استلام رابط الدفع من المزود.");
+    if(feedback)feedback.textContent="تم إنشاء رابط الدفع. سيتم تحويلك إلى صفحة Chargily الآمنة.";
+    window.location.assign(data.checkout_url);
+  }
+  async function loadPaymentHistory(){
+    if(!authUser||!supabaseClient)return;
+    const {data,error}=await supabaseClient.from("subscription_payments")
+      .select("id,amount_dzd,status,created_at,paid_at")
+      .eq("user_id",authUser.id).order("created_at",{ascending:false}).limit(5);
+    if(error)throw error;
+    const labels={pending:"بانتظار الدفع",paid:"مدفوعة",failed:"فشلت",canceled:"أُلغيت",expired:"منتهية"};
+    $("accountPaymentHistory").innerHTML=(data||[]).length?(data||[]).map(item=>{
+      const date=item.created_at?new Date(item.created_at).toLocaleString("ar-DZ",{dateStyle:"medium",timeStyle:"short"}):"—";
+      return '<div class="payment-history-item"><span>'+escapeHTML(date)+'</span><b>'+Number(item.amount_dzd).toLocaleString("ar-DZ")+' دج</b><small class="payment-status payment-status-'+escapeHTML(item.status)+'">'+(labels[item.status]||escapeHTML(item.status))+'</small></div>';
+    }).join(""):'<p class="activity-empty">لا توجد عمليات دفع بعد.</p>';
+  }
   async function loadAccountPlan(){
     if(!authUser||!supabaseClient)return;
     const [{data:subscription,error:subError},{data:plans,error:plansError}]=await Promise.all([
@@ -245,8 +267,12 @@
     const currentSlug=plan?.slug||"free";
     $("availablePlans").innerHTML=(plans||[]).map(item=>{
       const features=Array.isArray(item.features)?item.features:[];
-      return '<article class="available-plan '+(item.slug===currentSlug&&isCurrent?'is-current':'')+'"><div class="available-plan-top"><b>'+escapeHTML(item.name)+'</b><span>'+escapeHTML(item.price_label||"")+'</span></div><p>'+escapeHTML(item.description||"")+'</p><strong>'+Number(item.max_projects||0)+' مشروع</strong><ul>'+features.map(feature=>'<li>'+escapeHTML(feature)+'</li>').join("")+'</ul>'+(item.slug===currentSlug&&isCurrent?'<span class="plan-current-label">خطتك الحالية</span>':(item.slug!=="free"?'<button class="btn btn-ghost plan-request-btn" data-request-plan="'+escapeHTML(item.slug)+'" type="button">طلب الترقية</button>':''))+'</article>';
+      return '<article class="available-plan '+(item.slug===currentSlug&&isCurrent?'is-current':'')+'"><div class="available-plan-top"><b>'+escapeHTML(item.name)+'</b><span>'+escapeHTML(item.price_label||"")+'</span></div><p>'+escapeHTML(item.description||"")+'</p><strong>'+Number(item.max_projects||0)+' مشروع</strong><ul>'+features.map(feature=>'<li>'+escapeHTML(feature)+'</li>').join("")+'</ul>'+(item.slug===currentSlug&&isCurrent?'<span class="plan-current-label">خطتك الحالية</span>':(item.slug!=="free"?'<div class="plan-action-buttons"><button class="btn btn-primary plan-pay-btn" data-pay-plan="'+escapeHTML(item.slug)+'" type="button" '+(!(Number(item.price_amount)>0)?'disabled':'')+'>'+(Number(item.price_amount)>0?'الدفع الآن':'حدد السعر أولاً')+'</button><button class="btn btn-ghost plan-request-btn" data-request-plan="'+escapeHTML(item.slug)+'" type="button">طلب مراجعة إدارية</button></div>':''))+'</article>';
     }).join("");
+    await loadPaymentHistory();
+    const paymentReturn=new URLSearchParams(window.location.search).get("payment");
+    if(paymentReturn==="success"&&$("accountPlanRequestFeedback"))$("accountPlanRequestFeedback").textContent="عُدت من بوابة الدفع. ننتظر تأكيد Chargily قبل تفعيل اشتراكك.";
+    if(paymentReturn==="failure"&&$("accountPlanRequestFeedback"))$("accountPlanRequestFeedback").textContent="لم تكتمل عملية الدفع. يمكنك المحاولة مجدداً.";
   }
   async function updateUserSubscription(userId){
     const plan=document.querySelector('[data-admin-plan="'+CSS.escape(userId)+'"]');
@@ -717,8 +743,10 @@
   $("adminSearch").addEventListener("input",renderAdminUsers);
   $("adminRoleFilter").addEventListener("change",renderAdminUsers);
   $("availablePlans").addEventListener("click",event=>{
-    const button=event.target.closest("[data-request-plan]");
-    if(button)submitPlanRequest(button.dataset.requestPlan).catch(e=>{const el=$("accountPlanRequestFeedback");if(el)el.textContent="تعذر إرسال الطلب: "+e.message;});
+    const payButton=event.target.closest("[data-pay-plan]");
+    const requestButton=event.target.closest("[data-request-plan]");
+    if(payButton&&!payButton.disabled)startPlanPayment(payButton.dataset.payPlan).catch(e=>{const el=$("accountPlanRequestFeedback");if(el)el.textContent="تعذر بدء الدفع: "+e.message;});
+    if(requestButton)submitPlanRequest(requestButton.dataset.requestPlan).catch(e=>{const el=$("accountPlanRequestFeedback");if(el)el.textContent="تعذر إرسال الطلب: "+e.message;});
   });
   $("adminPlanRequestsList").addEventListener("click",event=>{
     const approve=event.target.closest("[data-request-approve]");
