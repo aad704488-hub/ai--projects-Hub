@@ -18,7 +18,12 @@
   function escape(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
   function feedback(msg,error){$("attachmentsFeedback").textContent=msg;$("attachmentsFeedback").classList.toggle("auth-error",!!error);}
   function storageUsage(excludedPaths=[]){const excluded=new Set(excludedPaths);return getProjects().reduce((sum,p)=>sum+(Array.isArray(p.attachments)?p.attachments.reduce((n,a)=>n+(excluded.has(a.path)?0:Math.max(0,Number(a.size)||0)),0):0),0);}
-  function renderStorageSummary(){const projects=getProjects();const files=projects.reduce((n,p)=>n+(Array.isArray(p.attachments)?p.attachments.length:0),0);const used=storageUsage();const percent=Math.min(100,used/ACCOUNT_LIMIT*100);const text=$("cloudStorageText");if(text)text.textContent=used>=ACCOUNT_LIMIT?"اكتملت المساحة المخصصة للحساب. احذف ملفات غير ضرورية لتحرير مساحة.":"المساحة المخصصة للحساب: 100 MB. يمكنك إدارة الملفات من أزرار المرفقات داخل المشاريع.";if($("cloudStoragePercent"))$("cloudStoragePercent").textContent=Math.round(percent)+"%";if($("cloudStorageBar"))$("cloudStorageBar").style.width=percent+"%";if($("cloudStorageFiles"))$("cloudStorageFiles").textContent=files+" ملف";if($("cloudStorageUsed"))$("cloudStorageUsed").textContent=(used/1048576).toFixed(2)+" MB من 100 MB";}
+  async function listTrash(){if(!client||!user)return [];const {data,error}=await client.from("project_attachment_trash").select("id,project_id,storage_path,file_name,file_size,content_type,deleted_at").eq("user_id",user.id).order("deleted_at",{ascending:false});if(error)throw error;return data||[];}
+  async function renderStorageSummary(){const projects=getProjects();let files=projects.reduce((n,p)=>n+(Array.isArray(p.attachments)?p.attachments.length:0),0);let used=storageUsage();let trash=[];try{trash=await listTrash();files+=trash.length;used+=trash.reduce((n,a)=>n+Math.max(0,Number(a.file_size)||0),0);}catch{}const percent=Math.min(100,used/ACCOUNT_LIMIT*100);const text=$("cloudStorageText");if(text)text.textContent=used>=ACCOUNT_LIMIT?"اكتملت المساحة المخصصة للحساب، بما في ذلك الملفات الموجودة في سلة المحذوفات. أفرغ السلة لتحرير المساحة.":"المساحة المخصصة للحساب: 100 MB، وتشمل الملفات النشطة والمحذوفة مؤقتاً.";if($("cloudStoragePercent"))$("cloudStoragePercent").textContent=Math.round(percent)+"%";if($("cloudStorageBar"))$("cloudStorageBar").style.width=percent+"%";if($("cloudStorageFiles"))$("cloudStorageFiles").textContent=files+" ملف";if($("cloudStorageUsed"))$("cloudStorageUsed").textContent=(used/1048576).toFixed(2)+" MB من 100 MB";}
+  async function persistProject(p,list){const {data:rows,error:findError}=await client.from("projects").select("id").eq("user_id",user.id).filter("data->>id","eq",String(p.id)).limit(1);if(findError)throw findError;if(rows&&rows.length){const {error}=await client.from("projects").update({data:p,updated_at:p.updatedAt||new Date().toISOString()}).eq("id",rows[0].id).eq("user_id",user.id);if(error)throw error;}else{const {error}=await client.from("projects").insert({user_id:user.id,data:p});if(error)throw error;}saveLocal(list);}
+  async function openTrash(){try{const rows=await listTrash();$("attachmentTrashList").innerHTML=rows.map(row=>'<div class="attachment-trash-row"><div><b>'+escape(row.file_name)+'</b><small>'+escape((getProjects().find(p=>p.id===row.project_id)||{}).name||"مشروع محذوف أو غير متاح")+' · '+(Number(row.file_size||0)/1048576).toFixed(2)+' MB</small><small>حُذف في '+new Date(row.deleted_at).toLocaleString("ar")+'</small></div><div><button type="button" class="btn btn-ghost" data-trash-restore="'+escape(row.id)+'">استعادة</button><button type="button" class="btn btn-danger" data-trash-delete="'+escape(row.id)+'">حذف نهائي</button></div></div>').join("")||'<p class="trash-empty">سلة الملفات فارغة.</p>'; $("attachmentTrashFeedback").textContent="";$("attachmentTrashDialog").showModal();}catch(error){$("attachmentTrashFeedback").textContent="تعذر تحميل السلة: "+error.message;}}
+  async function restoreTrash(id){const rows=await listTrash(),item=rows.find(x=>x.id===id);if(!item)return;const list=getProjects(),p=list.find(x=>String(x.id)===String(item.project_id));if(!p){$("attachmentTrashFeedback").textContent="تعذر العثور على المشروع الأصلي. لم يُحذف الملف من التخزين.";return;}if(!Array.isArray(p.attachments))p.attachments=[];if(p.attachments.length>=10){$("attachmentTrashFeedback").textContent="وصل المشروع إلى الحد الأقصى (10 ملفات). أزل مرفقاً ثم أعد المحاولة.";return;}if(p.attachments.some(a=>a.path===item.storage_path)){await client.from("project_attachment_trash").delete().eq("id",id).eq("user_id",user.id);$("attachmentTrashFeedback").textContent="الملف موجود بالفعل ضمن مرفقات المشروع.";await openTrash();return;}p.attachments.push({name:item.file_name,path:item.storage_path,size:Number(item.file_size)||0,type:item.content_type,createdAt:item.deleted_at});p.updatedAt=new Date().toISOString();try{await persistProject(p,list);const {error}=await client.from("project_attachment_trash").delete().eq("id",id).eq("user_id",user.id);if(error)throw error;await openTrash();await renderStorageSummary();}catch(error){$("attachmentTrashFeedback").textContent="تعذرت الاستعادة: "+error.message;}}
+  async function permanentlyDeleteTrash(id){const rows=await listTrash(),item=rows.find(x=>x.id===id);if(!item)return;if(!confirm('حذف "'+item.file_name+'" نهائياً؟ لا يمكن التراجع عن ذلك.'))return;const {error:storageError}=await client.storage.from(BUCKET).remove([item.storage_path]);if(storageError){$("attachmentTrashFeedback").textContent="تعذر حذف الملف من التخزين: "+storageError.message;return;}const {error}=await client.from("project_attachment_trash").delete().eq("id",id).eq("user_id",user.id);if(error){$("attachmentTrashFeedback").textContent="حُذف الملف من التخزين لكن تعذر حذف سجل السلة: "+error.message;return;}await openTrash();await renderStorageSummary();}
   function draw(){
     const rows=existing.map((a,i)=>'<div class="attachment-item"><span class="attachment-name">📎 '+escape(a.name)+'<small>'+(Number(a.size||0)/1048576).toFixed(2)+' MB</small></span><button type="button" class="attachment-remove" data-remove-existing="'+i+'">إزالة</button></div>');
     const fresh=pending.map((a,i)=>'<div class="attachment-item attachment-pending"><span class="attachment-name">＋ '+escape(a.name)+'<small>'+(a.size/1048576).toFixed(2)+' MB · لم يُرفع بعد</small></span><button type="button" class="attachment-remove" data-remove-pending="'+i+'">إزالة</button></div>');
@@ -96,24 +101,12 @@
       }
       const nextAttachments=existing.concat(uploaded);
       p.attachments=nextAttachments;p.updatedAt=new Date().toISOString();
-      const {data:rows,error:findError}=await client.from("projects").select("id").eq("user_id",user.id).filter("data->>id","eq",String(projectId)).limit(1);
-      if(findError)throw findError;
-      if(rows&&rows.length){
-        const {error}=await client.from("projects").update({data:p,updated_at:p.updatedAt}).eq("id",rows[0].id).eq("user_id",user.id);
-        if(error)throw error;
-      }else{
-        const {error}=await client.from("projects").insert({user_id:user.id,data:p});
-        if(error)throw error;
-      }
-      databaseSaved=true;
-      saveLocal(list);renderStorageSummary();
+      const trashRows=removedAfterSave.filter(a=>typeof a.path==="string"&&a.path.startsWith(user.id+"/"+projectId+"/")).map(a=>({user_id:user.id,project_id:String(projectId),storage_path:a.path,file_name:a.name,file_size:Number(a.size)||0,content_type:a.type||"application/octet-stream"}));
+      if(trashRows.length){const {error}=await client.from("project_attachment_trash").upsert(trashRows,{onConflict:"user_id,storage_path",ignoreDuplicates:true});if(error)throw error;}
+      try{await persistProject(p,list);databaseSaved=true;}catch(error){if(trashRows.length)await client.from("project_attachment_trash").delete().eq("user_id",user.id).in("storage_path",trashRows.map(x=>x.storage_path));throw error;}
+      await renderStorageSummary();
       existing=nextAttachments.slice();pending=[];removed=[];draw();$("attachmentPicker").value="";
-      if(removedAfterSave.length){
-        const ownedRemoved=removedAfterSave.map(a=>a.path).filter(path=>typeof path==="string"&&path.startsWith(user.id+"/"+projectId+"/"));
-        const {error}=ownedRemoved.length?await client.storage.from(BUCKET).remove(ownedRemoved):{error:null};
-        if(error){feedback("حُفظت التغييرات، لكن تعذر حذف بعض الملفات القديمة من التخزين: "+error.message,true);return;}
-      }
-      feedback("تم حفظ المرفقات ومزامنتها مع حسابك.");
+      feedback(removedAfterSave.length?"تم حفظ التغييرات ونقل الملفات المُزالة إلى سلة المحذوفات.":"تم حفظ المرفقات ومزامنتها مع حسابك.");
     }catch(err){
       if(!databaseSaved&&uploaded.length){
         await client.storage.from(BUCKET).remove(uploaded.map(a=>a.path)).catch(()=>{});
@@ -121,8 +114,11 @@
       feedback("تعذر إكمال العملية: "+(err.message||"خطأ غير معروف")+".",true);
     }finally{$("attachmentsSave").disabled=false;}
   });
-  window.addEventListener("aihub:projects-updated",renderStorageSummary);
-  authReady.then(renderStorageSummary).catch(()=>{});
+  $("openAttachmentTrashBtn").addEventListener("click",()=>openTrash());
+  $("attachmentTrashClose").addEventListener("click",()=>$("attachmentTrashDialog").close());
+  $("attachmentTrashList").addEventListener("click",async e=>{const restore=e.target.closest("[data-trash-restore]"),del=e.target.closest("[data-trash-delete]");try{if(restore)await restoreTrash(restore.dataset.trashRestore);if(del)await permanentlyDeleteTrash(del.dataset.trashDelete);}catch(error){$("attachmentTrashFeedback").textContent="تعذرت العملية: "+error.message;}});
+  window.addEventListener("aihub:projects-updated",()=>renderStorageSummary().catch(()=>{}));
+  authReady.then(()=>renderStorageSummary()).catch(()=>{});
   function close(){if($("attachmentsDialog").open)$("attachmentsDialog").close();}
   $("attachmentsClose").addEventListener("click",close);$("attachmentsCancel").addEventListener("click",close);
 })();
