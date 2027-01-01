@@ -284,3 +284,16 @@ input,select,textarea{max-width:100%}
 .payment-status{font-style:normal;font-size:10px}
 .payment-status-paid{color:#16865b}.payment-status-pending{color:#a66b12}.payment-status-failed,.payment-status-canceled{color:#bb4b4b}
 @media(max-width:520px){.payment-history-item{grid-template-columns:1fr auto}.payment-history-item small{grid-column:1/-1}}
+
+/* Admin payment management */
+.admin-payment-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.admin-payment-tools select{padding:8px 10px;border:1px solid #dfe4ec;border-radius:8px;background:#fff;color:#526176;font-size:11px}
+.admin-payment-summary{grid-template-columns:repeat(4,minmax(0,1fr));margin:12px 0}
+.admin-payment-summary .admin-stat strong{font-size:18px;overflow-wrap:anywhere}
+.admin-payments-list{display:grid;gap:8px;margin-top:10px}
+.admin-payment-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px;border:1px solid #e9edf4;border-radius:9px;background:#fff}
+.admin-payment-main,.admin-payment-meta{display:grid;gap:4px;min-width:0}
+.admin-payment-main b,.admin-payment-meta b{font-size:11px;color:#344057}
+.admin-payment-main span,.admin-payment-main small,.admin-payment-meta span{font-size:10px;color:#8993a3;overflow-wrap:anywhere}
+.admin-payment-meta{text-align:left;justify-items:start}
+@media(max-width:650px){.admin-requests-heading .admin-payment-tools{width:100%}.admin-payment-tools select,.admin-payment-tools button{flex:1}.admin-payment-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.admin-payment-row{align-items:flex-start;flex-direction:column}.admin-payment-meta{width:100%;grid-template-columns:1fr auto;align-items:center}.admin-payment-meta b{grid-column:1}.admin-payment-meta small{grid-column:2;grid-row:1/3}}
