@@ -11,8 +11,9 @@
     authReady=client.auth.getSession().then(({data,error})=>{if(error)throw error;user=data.session&&data.session.user||null;});
     client.auth.onAuthStateChange((_e,s)=>{user=s&&s.user||null;});
   }
-  function getProjects(){try{return JSON.parse(localStorage.getItem(KEY)||"[]");}catch{return [];}}
-  function saveLocal(list){localStorage.setItem(KEY,JSON.stringify(list));window.dispatchEvent(new Event("aihub:projects-updated"));}
+  function getStorageKey(){return window.AIHUB_STORAGE_KEY||KEY+":guest";}
+  function getProjects(){try{return JSON.parse(localStorage.getItem(getStorageKey())||"[]");}catch{return [];}}
+  function saveLocal(list){localStorage.setItem(getStorageKey(),JSON.stringify(list));window.dispatchEvent(new Event("aihub:projects-updated"));}
   function safeName(name){return String(name).normalize("NFKD").replace(/[^a-zA-Z0-9._-]/g,"_").replace(/^\.+/,"").slice(-100)||"file";}
   function escape(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
   function feedback(msg,error){$("attachmentsFeedback").textContent=msg;$("attachmentsFeedback").classList.toggle("auth-error",!!error);}
