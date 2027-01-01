@@ -33,11 +33,11 @@
     const el=$("authStatus"); if(el){el.textContent=message;el.classList.toggle("auth-error",Boolean(isError));}
   }
   function updateAuthUI(){
+    $("adminPanel").hidden=true;
     $("authTitle").textContent=authUser ? "الحساب متصل" : "المزامنة السحابية";
     $("authControls").hidden=Boolean(authUser);
     $("signOutBtn").hidden=!authUser;
     $("accountPanel").hidden=!authUser;
-    if(!authUser) $("adminPanel").hidden=true;
     if(authUser){
       $("profileEmail").value=authUser.email||"";
       setAuthStatus("تم تسجيل الدخول: "+authUser.email+" — مزامنة المشاريع مفعّلة.");
