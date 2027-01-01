@@ -338,3 +338,21 @@ input,select,textarea{max-width:100%}
 .notification-compose-grid textarea{resize:vertical}
 .notification-compose-grid button{justify-self:start}
 @media(max-width:650px){.notification-center-head{align-items:flex-start;flex-direction:column}.notification-item{flex-direction:column}.notification-compose-grid{grid-template-columns:1fr}.notification-compose-body{grid-column:auto}}
+
+.support-panel{margin:18px 0;padding:20px;border:1px solid var(--line);border-radius:18px;background:#fff}
+.support-create-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:end}.support-create-grid .field{display:grid;gap:7px}
+.support-create-grid input,.support-create-grid select,.support-create-grid textarea,.support-thread textarea{width:100%;min-width:0}
+.support-description-field{grid-column:1/-1}.support-create-grid button{justify-self:start}.support-feedback{min-height:1.2em;color:var(--muted);font-size:.84rem}
+.support-layout{display:grid;grid-template-columns:minmax(220px,.85fr) minmax(0,1.5fr);gap:16px;align-items:start}.support-ticket-list{display:grid;gap:8px}
+.support-ticket-row{width:100%;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px;border:1px solid var(--line);border-radius:12px;background:#fff;color:var(--ink);text-align:right;cursor:pointer}
+.support-ticket-row.is-selected{border-color:var(--purple);background:#f8f8ff}.support-ticket-main,.support-ticket-meta{display:grid;gap:5px;min-width:0}
+.support-ticket-main small,.support-ticket-meta small{color:var(--muted);font-size:.78rem}.support-ticket-main b{overflow-wrap:anywhere}
+.support-status{font-style:normal;font-size:.75rem;padding:4px 7px;border-radius:20px;background:#eef1f6;white-space:nowrap}
+.status-resolved,.status-closed{background:#e8f5ee;color:#23764d}.status-in_progress{background:#eef0ff;color:#4b50a5}.status-waiting_user{background:#fff4df;color:#95671a}
+.support-thread{border:1px solid var(--line);border-radius:14px;padding:14px;min-width:0}.support-thread-head h3{margin:0}.support-thread-head p{margin:5px 0;color:var(--muted);font-size:.82rem}
+.support-thread-messages{display:grid;gap:10px;max-height:440px;overflow:auto;padding:10px 0}.support-message{padding:12px;border:1px solid var(--line);border-radius:12px;min-width:0}
+.support-message.from-admin{background:#f6f5ff;border-inline-start:3px solid var(--purple)}.support-message.from-user{background:#f8fafc}
+.support-message p{margin:7px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.65}.support-message time{color:var(--muted);font-size:.75rem}
+.support-message-head{display:flex;justify-content:space-between;gap:8px}.support-admin-controls{display:flex;gap:10px;align-items:end;flex-wrap:wrap;padding:10px 0}
+.support-admin-controls .field{display:grid;gap:5px}.support-admin-controls select{min-width:135px}
+@media(max-width:760px){.support-layout,.support-create-grid{grid-template-columns:1fr}.support-description-field{grid-column:auto}.support-ticket-row{align-items:flex-start}}
