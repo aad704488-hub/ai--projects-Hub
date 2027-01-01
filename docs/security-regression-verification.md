@@ -21,7 +21,7 @@ A review found that the insert policy on `support_ticket_messages` checked the s
 
 The policy was updated so `sender_role` must match the result of the database-side administrator check: `admin` for an administrator and `user` otherwise. Ticket ownership/access and open-ticket restrictions remain in place.
 
-- Migration: `supabase/migrations/20270102000700_prevent_support_message_role_spoofing.sql`
+- Migration: `supabase/migrations/20270101233721_prevent_support_message_role_spoofing.sql`
 - The updated policy definition was read back from PostgreSQL and confirmed.
 - A rollback-only SQL test using the existing administrator identity successfully exercised the legitimate administrator-message path. A non-administrator spoof attempt could not be executed end-to-end because the project currently has no second Auth user; the policy expression itself now explicitly rejects the mismatch.
 
