@@ -21,16 +21,17 @@ The migration was applied to the connected Supabase project and all nine indexes
 ## Security Advisor findings and interpretation
 
 - `public.admin_account_events` has RLS enabled and no direct policies. This is intentional: access is mediated by a narrowly scoped admin RPC, not direct table access.
-- Thirteen admin RPCs are `SECURITY DEFINER` and intentionally executable by `authenticated` because the admin console calls them. Anonymous and `PUBLIC` execution are explicitly revoked. Migration `20270102000500_harden_admin_rpc_authorization.sql` now requires an active administrator profile in all 13 functions. The account-status function uses a NULL-safe role check, and role changes cannot demote the last active administrator. The functions retain a fixed empty `search_path`.
+- The 13 privileged admin implementations were moved from the exposed `public` schema into the non-public `private` schema by migration `20270102000600_move_admin_rpc_implementations_private.sql`. Their original `SECURITY DEFINER` behavior, fixed empty `search_path`, and in-function active-admin checks are retained. The public RPC names and argument signatures remain available as `SECURITY INVOKER` SQL wrappers, so the existing browser client call sites do not need renaming. `anon` and `PUBLIC` execution are revoked from both wrapper and implementation functions; `authenticated` and `service_role` retain the required execution grants.
+- Supabase Security Advisor no longer reports `authenticated_security_definer_function_executable` findings for these 13 functions after the move. A catalog check confirms there are zero `SECURITY DEFINER` admin functions left in `public`; the 13 implementations are in `private`, and their wrappers in `public` are `SECURITY INVOKER`.
 - Review all admin checks for active-account status before adding a persistent AAL2 requirement. The current administrator has no verified TOTP factor, so database-wide AAL2 enforcement remains intentionally deferred to avoid administrative lockout.
-- Leaked-password protection is disabled. Enable it manually in Supabase Dashboard under Authentication password/security settings if the project's plan and configuration expose the option. See the official guide: https://supabase.com/docs/guides/auth/password-security#password-strength-and-leaked-password-protection
+- Leaked-password protection is still disabled. Enable it manually in Supabase Dashboard under Authentication password/security settings if the project's plan and configuration expose the option. See the official guide: https://supabase.com/docs/guides/auth/password-security#password-strength-and-leaked-password-protection
 
 ## Validation
 
 - Confirmed the nine new indexes exist in the hosted database.
 - Re-ran Performance Advisor: no `unindexed_foreign_keys` finding remains.
-- Re-ran Security Advisor. The 13 `authenticated_security_definer_function_executable` warnings remain because the dashboard requires authenticated RPC access; they are not proof of unauthenticated access. All 13 functions explicitly authorize active admins, and `anon` execution is false for each.
-- Authorization regression checks passed: an active administrator can call the dashboard summary, while a non-admin identity is rejected by the dashboard, role-change, and account-status RPCs.
-- The last-active-admin guard and NULL-safe suspended-account check were verified in the stored function definitions.
-- No user data was changed by the index migration.
+- Re-ran Security Advisor: the 13 `authenticated_security_definer_function_executable` warnings are gone. Remaining findings are the intentional RLS-enabled/no-policy informational finding for `public.admin_account_events` and the disabled leaked-password protection warning.
+- Catalog checks confirm all 13 public admin wrappers are `SECURITY INVOKER`, preserve the original function names and input signatures, use an empty `search_path`, allow `authenticated` execution, and deny `anon` execution.
+- Catalog checks confirm all 13 private implementations remain `SECURITY DEFINER`, owned by `postgres`, use an empty `search_path`, allow `authenticated` execution, and deny `anon` execution. Their existing active-admin checks remain inside the implementation bodies.
+- The previous active-admin authorization checks, NULL-safe account-status check, and last-active-admin guard remain in the moved implementation definitions.
 - Browser end-to-end testing has not yet been performed.
