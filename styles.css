@@ -372,3 +372,18 @@ input,select,textarea{max-width:100%}
 .security-note{font-size:.78rem;color:var(--muted);line-height:1.7;margin-top:12px}
 .admin-security-panel h4{margin:18px 0 8px}
 @media(max-width:640px){.security-panel-heading{display:grid}.security-panel-heading>div:last-child{width:100%}.security-panel-heading button{flex:1}}
+
+/* Multi-factor authentication */
+.mfa-panel,.admin-mfa-panel{margin-top:18px}
+.mfa-status-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:14px 0}
+.mfa-status-grid>div{display:grid;gap:5px;padding:12px;border:1px solid var(--border);border-radius:12px;background:var(--surface)}
+.mfa-status-grid span,.mfa-factor-row small{color:var(--muted);font-size:.78rem}
+.mfa-factor-list{display:grid;gap:9px;margin-top:12px}
+.mfa-factor-row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px;border:1px solid var(--border);border-radius:12px;background:var(--surface)}
+.mfa-factor-row>div{display:grid;gap:5px;min-width:0;overflow-wrap:anywhere}
+.mfa-factor-row small{display:block}
+.mfa-qr-panel,.mfa-verify-panel{margin-top:14px;padding:14px;border:1px solid var(--border);border-radius:12px;background:var(--surface)}
+.mfa-qr-panel img{display:block;width:190px;height:190px;max-width:100%;margin:12px auto;background:#fff;padding:8px;border-radius:8px}
+.mfa-qr-panel code{display:block;overflow-wrap:anywhere;user-select:all;padding:10px;background:var(--surface-elevated,var(--surface));border-radius:8px}
+.mfa-verify-panel p{color:var(--muted);font-size:.84rem}
+@media(max-width:640px){.mfa-status-grid{grid-template-columns:1fr}.mfa-factor-row{align-items:flex-start;flex-direction:column}.mfa-factor-row button{width:100%}}
