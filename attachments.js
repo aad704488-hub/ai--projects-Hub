@@ -51,12 +51,14 @@
     const fresh=e.target.closest("[data-remove-pending]");
     if(fresh){pending.splice(Number(fresh.dataset.removePending),1);draw();}
   });
-  $("attachmentPicker").addEventListener("change",()=>{
+  $("attachmentPicker").addEventListener("change",async()=>{
+    let trashedBytes=0;
+    try{trashedBytes=(await listTrash()).reduce((n,a)=>n+Math.max(0,Number(a.file_size)||0),0);}catch(error){feedback("تعذر التحقق من مساحة سلة المحذوفات: "+error.message,true);return;}
     for(const file of [...$("attachmentPicker").files]){
       const ext=file.name.split(".").pop().toLowerCase();
       if(!mimeByExt[ext]){feedback("نوع الملف غير مسموح: "+file.name,true);continue;}
       if(file.size>LIMIT){feedback("الملف يتجاوز الحد الأقصى 10 MB: "+file.name,true);continue;}
-      if(storageUsage(removed.map(a=>a.path))+pending.reduce((n,f)=>n+f.size,0)+file.size>ACCOUNT_LIMIT){feedback("لن تتم إضافة الملف: ستتجاوز مساحة الحساب المخصصة البالغة 100 MB.",true);continue;}
+      if(storageUsage(removed.map(a=>a.path))+trashedBytes+pending.reduce((n,f)=>n+f.size,0)+file.size>ACCOUNT_LIMIT){feedback("لن تتم إضافة الملف: ستتجاوز مساحة الحساب المخصصة البالغة 100 MB.",true);continue;}
       if(existing.length+pending.length>=10){feedback("الحد الأقصى 10 ملفات لكل مشروع.",true);break;}
       pending.push(file);
     }
