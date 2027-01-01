@@ -17,7 +17,7 @@
   function safeName(name){return String(name).normalize("NFKD").replace(/[^a-zA-Z0-9._-]/g,"_").replace(/^\.+/,"").slice(-100)||"file";}
   function escape(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
   function feedback(msg,error){$("attachmentsFeedback").textContent=msg;$("attachmentsFeedback").classList.toggle("auth-error",!!error);}
-  function storageUsage(){return getProjects().reduce((sum,p)=>sum+(Array.isArray(p.attachments)?p.attachments.reduce((n,a)=>n+Math.max(0,Number(a.size)||0),0):0),0);}
+  function storageUsage(excludedPaths=[]){const excluded=new Set(excludedPaths);return getProjects().reduce((sum,p)=>sum+(Array.isArray(p.attachments)?p.attachments.reduce((n,a)=>n+(excluded.has(a.path)?0:Math.max(0,Number(a.size)||0)),0):0),0);}
   function renderStorageSummary(){const projects=getProjects();const files=projects.reduce((n,p)=>n+(Array.isArray(p.attachments)?p.attachments.length:0),0);const used=storageUsage();const percent=Math.min(100,used/ACCOUNT_LIMIT*100);const text=$("cloudStorageText");if(text)text.textContent=used>=ACCOUNT_LIMIT?"اكتملت المساحة المخصصة للحساب. احذف ملفات غير ضرورية لتحرير مساحة.":"المساحة المخصصة للحساب: 100 MB. يمكنك إدارة الملفات من أزرار المرفقات داخل المشاريع.";if($("cloudStoragePercent"))$("cloudStoragePercent").textContent=Math.round(percent)+"%";if($("cloudStorageBar"))$("cloudStorageBar").style.width=percent+"%";if($("cloudStorageFiles"))$("cloudStorageFiles").textContent=files+" ملف";if($("cloudStorageUsed"))$("cloudStorageUsed").textContent=(used/1048576).toFixed(2)+" MB من 100 MB";}
   function draw(){
     const rows=existing.map((a,i)=>'<div class="attachment-item"><span class="attachment-name">📎 '+escape(a.name)+'<small>'+(Number(a.size||0)/1048576).toFixed(2)+' MB</small></span><button type="button" class="attachment-remove" data-remove-existing="'+i+'">إزالة</button></div>');
@@ -51,7 +51,7 @@
       const ext=file.name.split(".").pop().toLowerCase();
       if(!mimeByExt[ext]){feedback("نوع الملف غير مسموح: "+file.name,true);continue;}
       if(file.size>LIMIT){feedback("الملف يتجاوز الحد الأقصى 10 MB: "+file.name,true);continue;}
-      if(storageUsage()+pending.reduce((n,f)=>n+f.size,0)+file.size>ACCOUNT_LIMIT){feedback("لن تتم إضافة الملف: ستتجاوز مساحة الحساب المخصصة البالغة 100 MB.",true);continue;}
+      if(storageUsage(removed.map(a=>a.path))+pending.reduce((n,f)=>n+f.size,0)+file.size>ACCOUNT_LIMIT){feedback("لن تتم إضافة الملف: ستتجاوز مساحة الحساب المخصصة البالغة 100 MB.",true);continue;}
       if(existing.length+pending.length>=10){feedback("الحد الأقصى 10 ملفات لكل مشروع.",true);break;}
       pending.push(file);
     }
