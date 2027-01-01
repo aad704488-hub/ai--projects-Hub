@@ -1385,6 +1385,7 @@
   });
   $("closeProjectBackupsBtn").addEventListener("click",()=>$("projectBackupsDialog").close());
   $("closeBackupPreviewBtn").addEventListener("click",()=>$("backupPreviewDialog").close());
+  $("cancelBackupPreviewBtn").addEventListener("click",()=>$("backupPreviewDialog").close());
   $("restoreProjectBackupBtn").addEventListener("click",()=>restoreProjectBackup());
   $("trashToggleBtn").addEventListener("click",()=>{
     currentView=currentView==="trash"?"all":"trash";
