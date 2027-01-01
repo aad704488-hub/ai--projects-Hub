@@ -712,7 +712,7 @@
     $("mfaFactorsList").innerHTML=mfaFactors.length?mfaFactors.map(f=>{
       const label=f.factor_type==="totp"?"تطبيق مصادقة (TOTP)":"هاتف";
       const status=f.status==="verified"?"مفعّل":f.status==="unverified"?"بانتظار التحقق":f.status;
-      return '<article class="mfa-factor-row"><div><b>'+escapeHTML(f.friendly_name||label)+'</b><small>'+label+' · '+escapeHTML(status)+' · '+escapeHTML(securityDate(f.created_at))+'</small></div>'+(f.status==="verified"?'<button class="btn btn-ghost" type="button" data-mfa-remove="'+escapeHTML(f.id)+'">إزالة العامل</button>':'<span class="security-session-badge">غير مكتمل</span>')+'</article>';
+      return '<article class="mfa-factor-row"><div><b>'+escapeHTML(f.friendly_name||label)+'</b><small>'+label+' · '+escapeHTML(status)+' · '+escapeHTML(securityDate(f.created_at))+'</small></div>'+(f.status==="verified"?'<button class="btn btn-ghost" type="button" data-mfa-remove="'+escapeHTML(f.id)+'">إزالة العامل</button>':'<button class="btn btn-ghost" type="button" data-mfa-remove-pending="'+escapeHTML(f.id)+'">إلغاء الإعداد</button>')+'</article>';
     }).join(""):'<p class="activity-empty">لم تُسجّل أي وسيلة مصادقة ثنائية بعد.</p>';
     setMfaFeedback(verified.length?"المصادقة الثنائية مفعّلة على هذا الحساب.":"يمكنك تفعيل تطبيق مصادقة اختيارياً لحماية الحساب.");
   }
@@ -741,6 +741,13 @@
       if(pendingMfaFactorId){try{await supabaseClient.auth.mfa.unenroll({factorId:pendingMfaFactorId});}catch{}}
       clearMfaPending();setMfaFeedback("تعذر بدء الإعداد: "+e.message,true);
     }finally{button.disabled=false;}
+  }
+  async function removeUnverifiedMfaFactor(factorId){
+    if(!confirm("هل تريد إلغاء إعداد المصادقة غير المكتمل؟"))return;
+    const {error}=await supabaseClient.auth.mfa.unenroll({factorId});
+    if(error)throw error;
+    await loadMfaStatus();
+    setMfaFeedback("تم إلغاء عامل المصادقة غير المكتمل.");
   }
   async function startMfaRemoval(factorId){
     if(!confirm("هل تريد إزالة وسيلة المصادقة هذه؟ ستقل حماية الحساب بعد الإزالة."))return;
@@ -1154,6 +1161,7 @@
   $("mfaVerifyBtn").addEventListener("click",()=>verifyMfaCode());
   $("mfaCancelBtn").addEventListener("click",()=>{clearMfaPending();setMfaFeedback("تم إلغاء خطوة المصادقة.");});
   $("mfaFactorsList").addEventListener("click",event=>{const b=event.target.closest("[data-mfa-remove]");if(b)startMfaRemoval(b.dataset.mfaRemove).catch(e=>setMfaFeedback("تعذر بدء الإزالة: "+e.message,true));});
+  $("mfaFactorsList").addEventListener("click",event=>{const b=event.target.closest("[data-mfa-remove-pending]");if(b)removeUnverifiedMfaFactor(b.dataset.mfaRemovePending).catch(e=>setMfaFeedback("تعذر إلغاء الإعداد: "+e.message,true));});
   $("refreshAdminMfaBtn").addEventListener("click",()=>loadAdminMfaOverview().catch(e=>setAdminMfaFeedback(e.message,true)));
   $("refreshAdminSecurityBtn").addEventListener("click",()=>loadAdminSecurityOverview().catch(e=>{$("adminSecurityFeedback").textContent=e.message;}));
   $("createSupportTicketBtn").addEventListener("click",()=>createSupportTicket().catch(e=>supportFeedback("userSupportFeedback","تعذر إنشاء التذكرة: "+e.message,true)));
