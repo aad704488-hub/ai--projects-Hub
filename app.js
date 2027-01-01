@@ -71,6 +71,8 @@
     loadAccountQuota().catch(e=>setAccountFeedback("تعذر تحميل حصة المشاريع: "+e.message,true));
     loadAccountPlan().catch(e=>setAccountFeedback("تعذر تحميل الخطة: "+e.message,true));
     const isAdmin=data?.role==="admin";
+    supportIsAdmin=isAdmin;
+    $("userSupportPanel").hidden=!authUser||isAdmin;
     $("accountRole").textContent=isAdmin?"مدير":"مستخدم";
     $("adminPanel").hidden=!isAdmin;
     if(isAdmin){
@@ -80,6 +82,7 @@
       loadAdminPlanRequests().catch(e=>setPlanRequestsFeedback("تعذر تحميل الطلبات: "+e.message,true));
       loadAdminPlanPricing().catch(e=>setPlanPricingFeedback("تعذر تحميل الأسعار: "+e.message,true));
       loadAdminPayments().catch(e=>setAdminPaymentsFeedback("تعذر تحميل المدفوعات: "+e.message,true));
+      loadSupportTickets().catch(e=>supportFeedback("adminSupportFeedback","تعذر تحميل التذاكر: "+e.message,true));
     }
     loadAccountActivity().catch(e=>setActivityFeedback("تعذر تحميل سجل النشاط: "+e.message,true));
   }
@@ -591,6 +594,79 @@
     render();
     setAuthStatus("تم تحميل ودمج مشاريعك ومزامنة "+projects.length+" مشروعاً.");
   }
+
+  const supportStatusLabels={open:"مفتوحة",in_progress:"قيد المعالجة",waiting_user:"بانتظار المستخدم",resolved:"تم الحل",closed:"مغلقة"};
+  const supportCategoryLabels={general:"استفسار عام",technical:"مشكلة تقنية",billing:"الفواتير والاشتراك",account:"الحساب",feature:"اقتراح ميزة"};
+  let supportIsAdmin=false,supportTicketCache=[],selectedUserTicketId=null,selectedAdminTicketId=null;
+  function supportDate(v){return v?new Date(v).toLocaleString("ar-DZ",{dateStyle:"medium",timeStyle:"short"}):"—";}
+  function supportFeedback(id,msg,bad=false){const el=$(id);if(el){el.textContent=msg;el.classList.toggle("auth-error",!!bad);}}
+  async function loadSupportTickets(){
+    if(!authUser||!supabaseClient)return;
+    const admin=supportIsAdmin,target=admin?"adminSupportTicketsList":"userSupportTicketsList";
+    $(target).innerHTML='<p class="activity-empty">جارٍ تحميل التذاكر...</p>';
+    let q=supabaseClient.from("support_tickets").select("id,user_id,subject,category,priority,status,created_at,updated_at").order("updated_at",{ascending:false}).limit(100);
+    if(!admin)q=q.eq("user_id",authUser.id);
+    const {data,error}=await q;if(error)throw error;
+    supportTicketCache=Array.isArray(data)?data:[];
+    renderSupportTicketList(admin);
+    supportFeedback(admin?"adminSupportFeedback":"userSupportFeedback","تم تحميل "+supportTicketCache.length+" تذكرة.");
+  }
+  function renderSupportTicketList(admin){
+    const target=admin?"adminSupportTicketsList":"userSupportTicketsList",filter=admin?($("adminSupportStatusFilter")?.value||"all"):"all";
+    const selected=admin?selectedAdminTicketId:selectedUserTicketId;
+    const rows=supportTicketCache.filter(t=>filter==="all"||t.status===filter);
+    $(target).innerHTML=rows.length?rows.map(t=>'<button type="button" class="support-ticket-row '+(t.id===selected?"is-selected":"")+'" data-support-open="'+escapeHTML(t.id)+'"><span class="support-ticket-main"><b>'+escapeHTML(t.subject)+'</b><small>'+escapeHTML(supportCategoryLabels[t.category]||t.category)+' · '+escapeHTML(supportDate(t.updated_at))+'</small></span><span class="support-ticket-meta"><em class="support-status status-'+escapeHTML(t.status)+'">'+escapeHTML(supportStatusLabels[t.status]||t.status)+'</em><small>أولوية '+(t.priority==="high"?"عالية":t.priority==="low"?"منخفضة":"عادية")+'</small></span></button>').join(""):'<p class="activity-empty">لا توجد تذاكر في هذه القائمة.</p>';
+  }
+  async function openSupportTicket(id,admin){
+    const t=supportTicketCache.find(x=>x.id===id);if(!t)return;
+    if(admin)selectedAdminTicketId=id;else selectedUserTicketId=id;
+    renderSupportTicketList(admin);
+    const p=admin?"admin":"user";
+    const {data,error}=await supabaseClient.from("support_ticket_messages").select("id,sender_id,sender_role,message,created_at").eq("ticket_id",id).order("created_at",{ascending:true}).limit(200);
+    if(error)throw error;
+    $(p+"SupportThreadTitle").textContent=t.subject;
+    $(p+"SupportThreadMeta").textContent=(supportStatusLabels[t.status]||t.status)+" · "+supportDate(t.created_at);
+    $(p+"SupportThreadMessages").innerHTML='<article class="support-message support-description"><b>وصف المشكلة</b><p>'+escapeHTML(t.description)+'</p><time>'+escapeHTML(supportDate(t.created_at))+'</time></article>'+
+      (data||[]).map(m=>'<article class="support-message '+(m.sender_role==="admin"?"from-admin":"from-user")+'"><div class="support-message-head"><b>'+(m.sender_role==="admin"?"فريق الدعم":"صاحب التذكرة")+'</b><time>'+escapeHTML(supportDate(m.created_at))+'</time></div><p>'+escapeHTML(m.message)+'</p></article>').join("");
+    const closed=["resolved","closed"].includes(t.status);
+    $(p+"SupportReply").disabled=closed;$(p+"SupportReplyBtn").disabled=closed;
+    $(p+"SupportReply").placeholder=closed?"هذه التذكرة مغلقة.":"اكتب ردك هنا...";
+    if(admin){$("adminSupportStatus").value=t.status;$("adminSupportPriority").value=t.priority;}
+    $(p+"SupportThread").hidden=false;
+    supportFeedback(p+"SupportThreadFeedback",closed?"هذه التذكرة مغلقة ولا تقبل رسائل جديدة.":"");
+  }
+  async function createSupportTicket(){
+    const subject=$("newSupportSubject").value.trim(),description=$("newSupportDescription").value.trim();
+    if(subject.length<4||description.length<10){supportFeedback("userSupportFeedback","اكتب عنواناً من 4 أحرف ووصفاً من 10 أحرف على الأقل.",true);return;}
+    const b=$("createSupportTicketBtn");b.disabled=true;
+    try{
+      const {data,error}=await supabaseClient.from("support_tickets").insert({user_id:authUser.id,subject,description,category:$("newSupportCategory").value,priority:$("newSupportPriority").value}).select("id").single();
+      if(error)throw error;
+      $("newSupportSubject").value="";$("newSupportDescription").value="";
+      await loadSupportTickets();await openSupportTicket(data.id,false);
+      supportFeedback("userSupportFeedback","تم إنشاء تذكرة الدعم بنجاح.");
+    }finally{b.disabled=false;}
+  }
+  async function sendSupportReply(admin){
+    const p=admin?"admin":"user",id=admin?selectedAdminTicketId:selectedUserTicketId,msg=$(p+"SupportReply").value.trim();
+    if(!id||!msg)return;
+    const b=$(p+"SupportReplyBtn");b.disabled=true;
+    try{
+      const {error}=await supabaseClient.from("support_ticket_messages").insert({ticket_id:id,sender_id:authUser.id,message:msg});
+      if(error)throw error;
+      $(p+"SupportReply").value="";await loadSupportTickets();await openSupportTicket(id,admin);
+      supportFeedback(p+"SupportThreadFeedback","تم إرسال الرد.");
+    }finally{b.disabled=false;}
+  }
+  async function updateSupportTicketAdmin(){
+    const id=selectedAdminTicketId;if(!id)return;
+    const status=$("adminSupportStatus").value,priority=$("adminSupportPriority").value,now=new Date().toISOString();
+    const {error}=await supabaseClient.from("support_tickets").update({status,priority,updated_at:now,closed_at:["resolved","closed"].includes(status)?now:null}).eq("id",id);
+    if(error)throw error;
+    await loadSupportTickets();await openSupportTicket(id,true);
+    supportFeedback("adminSupportFeedback","تم تحديث التذكرة؛ سيصل إشعار لصاحبها عند تغير الحالة.");
+  }
+
   async function initializeCloud(){
     const cfg=window.SUPABASE_CONFIG;
     if(!window.supabase || !cfg || !cfg.url || !cfg.publishableKey){setAuthStatus("إعداد Supabase غير مكتمل. تحقق من ملف supabase-config.js.",true);return;}
@@ -914,6 +990,15 @@
   $("refreshAdminActivityBtn").addEventListener("click",()=>loadAdminActivityHistory().catch(e=>setAdminActivityFeedback(e.message,true)));
   $("refreshAdminAccountEventsBtn").addEventListener("click",()=>loadAdminAccountEvents().catch(e=>setAdminFeedback("تعذر تحديث سجل القرارات: "+e.message,true)));
   $("refreshNotificationsBtn").addEventListener("click",()=>loadNotifications().catch(e=>setNotificationFeedback("تعذر تحديث الإشعارات: "+e.message,true)));
+  $("createSupportTicketBtn").addEventListener("click",()=>createSupportTicket().catch(e=>supportFeedback("userSupportFeedback","تعذر إنشاء التذكرة: "+e.message,true)));
+  $("refreshUserSupportBtn").addEventListener("click",()=>loadSupportTickets().catch(e=>supportFeedback("userSupportFeedback",e.message,true)));
+  $("refreshAdminSupportBtn").addEventListener("click",()=>loadSupportTickets().catch(e=>supportFeedback("adminSupportFeedback",e.message,true)));
+  $("adminSupportStatusFilter").addEventListener("change",()=>renderSupportTicketList(true));
+  $("userSupportTicketsList").addEventListener("click",event=>{const b=event.target.closest("[data-support-open]");if(b)openSupportTicket(b.dataset.supportOpen,false).catch(e=>supportFeedback("userSupportFeedback",e.message,true));});
+  $("adminSupportTicketsList").addEventListener("click",event=>{const b=event.target.closest("[data-support-open]");if(b)openSupportTicket(b.dataset.supportOpen,true).catch(e=>supportFeedback("adminSupportFeedback",e.message,true));});
+  $("userSupportReplyBtn").addEventListener("click",()=>sendSupportReply(false).catch(e=>supportFeedback("userSupportThreadFeedback","تعذر إرسال الرد: "+e.message,true)));
+  $("adminSupportReplyBtn").addEventListener("click",()=>sendSupportReply(true).catch(e=>supportFeedback("adminSupportThreadFeedback","تعذر إرسال الرد: "+e.message,true)));
+  $("adminSupportSaveBtn").addEventListener("click",()=>updateSupportTicketAdmin().catch(e=>supportFeedback("adminSupportFeedback","تعذر تحديث التذكرة: "+e.message,true)));
   $("markAllNotificationsReadBtn").addEventListener("click",()=>markAllNotificationsRead().catch(e=>setNotificationFeedback("تعذر تحديث حالة الإشعارات: "+e.message,true)));
   $("notificationsList").addEventListener("click",event=>{const button=event.target.closest("[data-notification-read]");if(button)markNotificationRead(button.dataset.notificationRead).catch(e=>setNotificationFeedback("تعذر تعليم الإشعار: "+e.message,true));});
   $("sendAdminNotificationBtn").addEventListener("click",()=>sendAdminNotification().catch(e=>{$("adminNotificationFeedback").textContent="تعذر إرسال الإشعار: "+e.message;}));
