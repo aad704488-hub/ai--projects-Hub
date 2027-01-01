@@ -20,6 +20,10 @@
   let notificationChannel = null;
   let notificationChannelUserId = null;
   let accountProjectLimit = 10;
+  let mfaFactors = [];
+  let pendingMfaFactorId = null;
+  let pendingMfaChallengeId = null;
+  let pendingMfaAction = null;
 
   function loadProjects(){
     try { const data = JSON.parse(localStorage.getItem(storageKey) || "[]"); return Array.isArray(data) ? data : []; }
@@ -71,6 +75,7 @@
     loadNotifications().catch(e=>setNotificationFeedback("تعذر تحميل الإشعارات: "+e.message,true));
     loadAccountQuota().catch(e=>setAccountFeedback("تعذر تحميل حصة المشاريع: "+e.message,true));
     loadAccountPlan().catch(e=>setAccountFeedback("تعذر تحميل الخطة: "+e.message,true));
+    loadMfaStatus().catch(e=>setMfaFeedback("تعذر تحميل حالة المصادقة الثنائية: "+e.message,true));
     const isAdmin=data?.role==="admin";
     supportIsAdmin=isAdmin;
     $("userSupportPanel").hidden=!authUser||isAdmin;
@@ -86,6 +91,7 @@
       loadAdminPayments().catch(e=>setAdminPaymentsFeedback("تعذر تحميل المدفوعات: "+e.message,true));
       loadSupportTickets().catch(e=>supportFeedback("adminSupportFeedback","تعذر تحميل التذاكر: "+e.message,true));
       loadAdminSecurityOverview().catch(e=>{$("adminSecurityFeedback").textContent="تعذر تحميل مركز الأمان: "+e.message;});
+      loadAdminMfaOverview().catch(e=>setAdminMfaFeedback("تعذر تحميل إحصاءات MFA: "+e.message,true));
     }
     loadAccountActivity().catch(e=>setActivityFeedback("تعذر تحميل سجل النشاط: "+e.message,true));
   }
@@ -678,6 +684,116 @@
     return os+" · "+browser;
   }
   function securityDate(v){return v?new Date(v).toLocaleString("ar-DZ",{dateStyle:"medium",timeStyle:"short"}):"غير متاح";}
+  function setMfaFeedback(message,isError=false){
+    const el=$("mfaFeedback");if(!el)return;
+    el.textContent=message;el.classList.toggle("auth-error",Boolean(isError));
+  }
+  function clearMfaPending(){
+    pendingMfaFactorId=null;pendingMfaChallengeId=null;pendingMfaAction=null;
+    $("mfaVerifyPanel").hidden=true;
+    $("mfaEnrollmentQrPanel").hidden=true;
+    $("mfaCodeInput").value="";
+    $("mfaQrCode").removeAttribute("src");
+    $("mfaSecretValue").textContent="";
+  }
+  async function loadMfaStatus(){
+    if(!authUser||!supabaseClient)return;
+    const [{data,error},aalResult]=await Promise.all([
+      supabaseClient.auth.mfa.listFactors(),
+      supabaseClient.auth.mfa.getAuthenticatorAssuranceLevel()
+    ]);
+    if(error)throw error;
+    if(aalResult.error)throw aalResult.error;
+    mfaFactors=[...(data?.totp||[]),...(data?.phone||[])];
+    const verified=mfaFactors.filter(f=>f.status==="verified");
+    $("mfaAssuranceLevel").textContent=aalResult.data?.currentLevel||"aal1";
+    $("mfaFactorCount").textContent=String(verified.length);
+    $("mfaEnrollBtn").hidden=verified.length>0;
+    $("mfaFactorsList").innerHTML=mfaFactors.length?mfaFactors.map(f=>{
+      const label=f.factor_type==="totp"?"تطبيق مصادقة (TOTP)":"هاتف";
+      const status=f.status==="verified"?"مفعّل":f.status==="unverified"?"بانتظار التحقق":f.status;
+      return '<article class="mfa-factor-row"><div><b>'+escapeHTML(f.friendly_name||label)+'</b><small>'+label+' · '+escapeHTML(status)+' · '+escapeHTML(securityDate(f.created_at))+'</small></div>'+(f.status==="verified"?'<button class="btn btn-ghost" type="button" data-mfa-remove="'+escapeHTML(f.id)+'">إزالة العامل</button>':'<span class="security-session-badge">غير مكتمل</span>')+'</article>';
+    }).join(""):'<p class="activity-empty">لم تُسجّل أي وسيلة مصادقة ثنائية بعد.</p>';
+    setMfaFeedback(verified.length?"المصادقة الثنائية مفعّلة على هذا الحساب.":"يمكنك تفعيل تطبيق مصادقة اختيارياً لحماية الحساب.");
+  }
+  async function startMfaEnrollment(){
+    if(!authUser||!supabaseClient)return;
+    const button=$("mfaEnrollBtn");button.disabled=true;
+    try{
+      const {data,error}=await supabaseClient.auth.mfa.enroll({factorType:"totp",friendlyName:"AI Projects Hub"});
+      if(error)throw error;
+      pendingMfaFactorId=data.id;pendingMfaAction="enroll";
+      const challenge=await supabaseClient.auth.mfa.challenge({factorId:data.id});
+      if(challenge.error)throw challenge.error;
+      pendingMfaChallengeId=challenge.data.id;
+      const qr=data.totp?.qr_code||"";
+      if(qr.startsWith("data:image/"))$("mfaQrCode").src=qr;
+      else if(qr.startsWith("<svg"))$("mfaQrCode").src="data:image/svg+xml;charset=utf-8,"+encodeURIComponent(qr);
+      else throw new Error("لم تُرجع خدمة المصادقة رمز QR صالحاً.");
+      $("mfaSecretValue").textContent=data.totp?.secret||"";
+      $("mfaEnrollmentQrPanel").hidden=false;
+      $("mfaVerifyPanel").hidden=false;
+      $("mfaVerifyTitle").textContent="تأكيد إعداد تطبيق المصادقة";
+      $("mfaVerifyHelp").textContent="امسح رمز QR ثم أدخل الرمز المكوّن من 6 أرقام من التطبيق.";
+      $("mfaCodeInput").focus();
+      setMfaFeedback("تم إنشاء إعداد مؤقت. لا تغلق هذه الصفحة قبل تأكيد الرمز.");
+    }catch(e){
+      if(pendingMfaFactorId){try{await supabaseClient.auth.mfa.unenroll({factorId:pendingMfaFactorId});}catch{}}
+      clearMfaPending();setMfaFeedback("تعذر بدء الإعداد: "+e.message,true);
+    }finally{button.disabled=false;}
+  }
+  async function startMfaRemoval(factorId){
+    if(!confirm("هل تريد إزالة وسيلة المصادقة هذه؟ ستقل حماية الحساب بعد الإزالة."))return;
+    const {data,error}=await supabaseClient.auth.mfa.challenge({factorId});
+    if(error)throw error;
+    pendingMfaFactorId=factorId;pendingMfaChallengeId=data.id;pendingMfaAction="remove";
+    $("mfaEnrollmentQrPanel").hidden=true;
+    $("mfaVerifyPanel").hidden=false;
+    $("mfaVerifyTitle").textContent="تحقق قبل إزالة وسيلة المصادقة";
+    $("mfaVerifyHelp").textContent="أدخل الرمز الحالي من تطبيق المصادقة لتأكيد الإزالة.";
+    $("mfaCodeInput").value="";$("mfaCodeInput").focus();
+    setMfaFeedback("يلزم إثبات امتلاك تطبيق المصادقة قبل إزالة العامل.");
+  }
+  async function verifyMfaCode(){
+    const code=$("mfaCodeInput").value.trim();
+    if(!pendingMfaFactorId||!pendingMfaChallengeId){setMfaFeedback("ابدأ إعداداً أو تحققاً جديداً أولاً.",true);return;}
+    if(!/^\\d{6,8}$/.test(code)){setMfaFeedback("أدخل رمزاً رقمياً صحيحاً من 6 إلى 8 أرقام.",true);return;}
+    const button=$("mfaVerifyBtn");button.disabled=true;
+    try{
+      const {error}=await supabaseClient.auth.mfa.verify({factorId:pendingMfaFactorId,challengeId:pendingMfaChallengeId,code});
+      if(error)throw error;
+      if(pendingMfaAction==="remove"){
+        const removed=await supabaseClient.auth.mfa.unenroll({factorId:pendingMfaFactorId});
+        if(removed.error)throw removed.error;
+        await supabaseClient.auth.refreshSession();
+        clearMfaPending();
+        setMfaFeedback("تمت إزالة وسيلة المصادقة بنجاح.");
+      }else{
+        clearMfaPending();
+        setMfaFeedback("تم تأكيد المصادقة الثنائية بنجاح. احتفظ بإمكانية الوصول إلى تطبيق المصادقة.");
+      }
+      await loadMfaStatus();
+      if($("adminPanel")&&!$("adminPanel").hidden)await loadAdminMfaOverview();
+    }catch(e){setMfaFeedback("تعذر التحقق: "+e.message,true);}
+    finally{button.disabled=false;}
+  }
+  async function loadAdminMfaOverview(){
+    const {data,error}=await supabaseClient.rpc("admin_mfa_overview");
+    if(error)throw error;
+    const result=data||{},users=Array.isArray(result.users)?result.users:[];
+    $("adminMfaFactorCount").textContent=String(result.total_factors??0);
+    $("adminMfaVerifiedCount").textContent=String(result.verified_factors??0);
+    $("adminMfaAccountCount").textContent=String(users.length);
+    $("adminMfaUsersList").innerHTML=users.length?users.map(user=>{
+      const factors=Array.isArray(user.factors)?user.factors:[];
+      return '<article class="mfa-factor-row"><div><b>'+escapeHTML(user.email||"حساب غير معروف")+'</b><small>'+escapeHTML(user.role||"user")+' · '+escapeHTML(user.full_name||"بدون اسم")+'</small><small>'+factors.map(f=>escapeHTML((f.factor_type||"MFA")+" · "+(f.status||"")+(f.friendly_name?" · "+f.friendly_name:""))).join(" | ")+'</small></div><span class="security-session-badge">'+factors.filter(f=>f.status==="verified").length+' مفعّل</span></article>';
+    }).join(""):'<p class="activity-empty">لا توجد عوامل مصادقة مسجلة على الحسابات.</p>';
+    setAdminMfaFeedback("يعرض هذا الملخص بيانات العوامل دون أسرار TOTP أو رموز QR.");
+  }
+  function setAdminMfaFeedback(message,isError=false){
+    const el=$("adminMfaFeedback");if(!el)return;
+    el.textContent=message;el.classList.toggle("auth-error",Boolean(isError));
+  }
   async function loadMySecuritySessions(){
     if(!authUser||!supabaseClient)return;
     const {data,error}=await supabaseClient.rpc("list_my_security_sessions");
@@ -1034,6 +1150,11 @@
   $("refreshNotificationsBtn").addEventListener("click",()=>loadNotifications().catch(e=>setNotificationFeedback("تعذر تحديث الإشعارات: "+e.message,true)));
   $("revokeOtherSessionsBtn").addEventListener("click",()=>revokeOtherSecuritySessions().catch(e=>{$("mySecuritySessionsFeedback").textContent="تعذر إنهاء الجلسات الأخرى: "+e.message;}));
   $("refreshMySecuritySessionsBtn").addEventListener("click",()=>loadMySecuritySessions().catch(e=>{$("mySecuritySessionsFeedback").textContent=e.message;}));
+  $("mfaEnrollBtn").addEventListener("click",()=>startMfaEnrollment().catch(e=>setMfaFeedback(e.message,true)));
+  $("mfaVerifyBtn").addEventListener("click",()=>verifyMfaCode());
+  $("mfaCancelBtn").addEventListener("click",()=>{clearMfaPending();setMfaFeedback("تم إلغاء خطوة المصادقة.");});
+  $("mfaFactorsList").addEventListener("click",event=>{const b=event.target.closest("[data-mfa-remove]");if(b)startMfaRemoval(b.dataset.mfaRemove).catch(e=>setMfaFeedback("تعذر بدء الإزالة: "+e.message,true));});
+  $("refreshAdminMfaBtn").addEventListener("click",()=>loadAdminMfaOverview().catch(e=>setAdminMfaFeedback(e.message,true)));
   $("refreshAdminSecurityBtn").addEventListener("click",()=>loadAdminSecurityOverview().catch(e=>{$("adminSecurityFeedback").textContent=e.message;}));
   $("createSupportTicketBtn").addEventListener("click",()=>createSupportTicket().catch(e=>supportFeedback("userSupportFeedback","تعذر إنشاء التذكرة: "+e.message,true)));
   $("refreshUserSupportBtn").addEventListener("click",()=>loadSupportTickets().catch(e=>supportFeedback("userSupportFeedback",e.message,true)));
