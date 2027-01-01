@@ -35,7 +35,6 @@
 ## التقنية
 HTML5 · CSS3 · Vanilla JavaScript · Local Storage · Supabase JS v2
 
-
 ## مركز الإشعارات
 
 - مركز إشعارات خاص بكل مستخدم مع عداد غير المقروء وتحديث فوري عبر Supabase Realtime.
@@ -44,7 +43,6 @@ HTML5 · CSS3 · Vanilla JavaScript · Local Storage · Supabase JS v2
 - تفاصيل التنفيذ والأمان: `docs/notification-center.md`.
 - يلزم اختبار حساب مستخدم وحساب مدير قبل التشغيل العام.
 
-
 ## نظام الدعم الفني والتذاكر
 
 - إنشاء تذكرة وتصنيفها وتحديد أولويتها ومتابعة الردود.
@@ -52,7 +50,6 @@ HTML5 · CSS3 · Vanilla JavaScript · Local Storage · Supabase JS v2
 - إشعارات للمستخدم عند رد الإدارة أو تغيير الحالة.
 - سياسات RLS لعزل بيانات التذاكر والرسائل بين المستخدمين.
 - التفاصيل: `docs/support-tickets.md`.
-
 
 ## مركز الأمان والجلسات
 
@@ -72,19 +69,21 @@ HTML5 · CSS3 · Vanilla JavaScript · Local Storage · Supabase JS v2
 - TOTP متاح مجاناً في مشاريع Supabase وفق دليل Supabase الرسمي.
 - التفاصيل: `docs/mfa-security.md`.
 
-
 ## مراجعة أمان وأداء قاعدة البيانات
 
 - إضافة فهارس لأعمدة المفاتيح الخارجية التي كشفها Supabase Performance Advisor.
 - تم التحقق من وجود الفهارس التسعة، واختفاء تنبيه المفاتيح الخارجية غير المفهرسة.
-- توثيق نتائج Security Advisor، بما فيها دوال الإدارة المحمية، وخيار حماية كلمات المرور المسرّبة.
+- نقل تنفيذ دوال الإدارة الـ13 ذات الامتيازات إلى مخطط `private`، مع إبقاء أسماء RPC العامة ومعاملاتها متوافقة مع التطبيق.
+- أصبحت واجهات RPC العامة `SECURITY INVOKER`، بينما بقيت التطبيقات الداخلية محمية بفحوص المدير النشط و`search_path` ثابت.
+- اختفت تحذيرات `authenticated_security_definer_function_executable` الـ13 من Security Advisor بعد النقل.
+- بقي تنبيه حماية كلمات المرور المسرّبة بحاجة إلى تفعيل يدوي من إعدادات Supabase Auth.
 - التفاصيل وخطة المعالجة: `docs/database-security-performance-review.md`.
 
 ## تحصين صلاحيات الإدارة
 
-- جميع دوال الإدارة الـ13 تشترط الآن أن يكون الحساب مديراً ونشطاً.
+- جميع دوال الإدارة الـ13 تشترط أن يكون الحساب مديراً ونشطاً.
 - منع تخفيض رتبة آخر مدير نشط، مع فحص آمن للحسابات الموقوفة.
 - منع تنفيذ دوال الإدارة بواسطة `anon` و`PUBLIC`، مع إبقاء استدعاء المدير المسجل ضرورياً للوحة التحكم.
-- اختبارات تفويض SQL: المدير النشط مقبول، والحساب غير الإداري مرفوض.
-- Migration: `supabase/migrations/20270102000500_harden_admin_rpc_authorization.sql`.
-- التفاصيل: `docs/database-security-performance-review.md`.
+- Migration الأساسي: `supabase/migrations/20270102000500_harden_admin_rpc_authorization.sql`.
+- Migration نقل التنفيذ إلى المخطط الخاص: `supabase/migrations/20270102000600_move_admin_rpc_implementations_private.sql`.
+- التفاصيل ونتائج التحقق: `docs/database-security-performance-review.md`.
