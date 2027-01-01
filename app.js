@@ -65,6 +65,7 @@
     if(isAdmin){
       loadAdminUsers().catch(e=>setAdminFeedback("تعذر تحميل المستخدمين: "+e.message,true));
       loadAdminDashboard().catch(e=>setAdminDashboardFeedback("تعذر تحميل الملخص: "+e.message,true));
+      loadAdminPlanRequests().catch(e=>setPlanRequestsFeedback("تعذر تحميل الطلبات: "+e.message,true));
     }
     loadAccountActivity().catch(e=>setActivityFeedback("تعذر تحميل سجل النشاط: "+e.message,true));
   }
@@ -151,6 +152,46 @@
     accountProjectLimit=Number(data?.max_projects)||10;
     renderAccountQuota();
   }
+  function setPlanRequestsFeedback(message,isError=false){
+    const el=$("planRequestsFeedback");if(el){el.textContent=message;el.classList.toggle("auth-error",Boolean(isError));}
+  }
+  async function submitPlanRequest(planSlug){
+    if(!authUser||!supabaseClient)return;
+    const feedback=$("accountPlanRequestFeedback");
+    if(feedback)feedback.textContent="جارٍ إرسال طلب الترقية...";
+    const {error}=await supabaseClient.from("plan_upgrade_requests").insert({user_id:authUser.id,requested_plan_slug:planSlug,status:"pending"});
+    if(error){
+      if(error.code==="23505")throw new Error("لديك طلب ترقية قيد المراجعة بالفعل.");
+      throw error;
+    }
+    if(feedback)feedback.textContent="تم إرسال طلبك. ستظهر حالة المراجعة هنا بعد تحديث الحساب.";
+  }
+  async function loadAdminPlanRequests(){
+    if(!authUser||!supabaseClient)return;
+    setPlanRequestsFeedback("جارٍ تحميل الطلبات...");
+    const {data,error}=await supabaseClient.rpc("admin_list_plan_requests");
+    if(error)throw error;
+    const rows=Array.isArray(data)?data:[];
+    const statuses={pending:"قيد المراجعة",approved:"مقبول",rejected:"مرفوض"};
+    $("adminPlanRequestsList").innerHTML=rows.length?rows.map(item=>{
+      const date=item.created_at?new Date(item.created_at).toLocaleString("ar-DZ",{dateStyle:"medium",timeStyle:"short"}):"—";
+      const pending=item.status==="pending";
+      return '<article class="admin-plan-request"><div class="admin-plan-request-info"><b>'+escapeHTML(item.requested_plan_name||item.requested_plan_slug)+'</b><span>'+escapeHTML(item.full_name||item.email||"مستخدم")+' · '+escapeHTML(item.email||"")+'</span><small>'+escapeHTML(date)+' · '+(statuses[item.status]||item.status)+'</small></div>'+(pending?'<div class="admin-plan-request-actions"><input type="text" maxlength="500" data-request-note="'+escapeHTML(item.id)+'" placeholder="ملاحظة للقرار (اختياري)"><input type="date" data-request-expiry="'+escapeHTML(item.id)+'" aria-label="انتهاء الخطة (اختياري)"><div><button class="btn btn-primary" data-request-approve="'+escapeHTML(item.id)+'" type="button">موافقة وتفعيل</button><button class="btn btn-ghost" data-request-reject="'+escapeHTML(item.id)+'" type="button">رفض</button></div></div>':'')+'</article>';
+    }).join(""):'<p class="activity-empty">لا توجد طلبات ترقية حتى الآن.</p>';
+    setPlanRequestsFeedback("عدد الطلبات المعروضة: "+rows.length);
+  }
+  async function reviewPlanRequest(requestId,decision){
+    const note=document.querySelector('[data-request-note="'+CSS.escape(requestId)+'"]')?.value||"";
+    const expiry=document.querySelector('[data-request-expiry="'+CSS.escape(requestId)+'"]')?.value||"";
+    let expiresAt=null;
+    if(expiry){const parsed=new Date(expiry+"T23:59:59");if(Number.isNaN(parsed.getTime()))throw new Error("تاريخ الانتهاء غير صالح.");expiresAt=parsed.toISOString();}
+    const {error}=await supabaseClient.rpc("admin_review_plan_request",{
+      p_request_id:requestId,p_decision:decision,p_admin_note:note,p_expires_at:expiresAt
+    });
+    if(error)throw error;
+    setPlanRequestsFeedback(decision==="approved"?"تمت الموافقة وتفعيل الخطة وتحديث الحصة.":"تم رفض طلب الترقية.");
+    await loadAdminPlanRequests();await loadAdminUsers();
+  }
   async function loadAccountPlan(){
     if(!authUser||!supabaseClient)return;
     const [{data:subscription,error:subError},{data:plans,error:plansError}]=await Promise.all([
@@ -164,13 +205,19 @@
     const expiry=subscription?.expires_at?new Date(subscription.expires_at).toLocaleDateString("ar-DZ"):"دون تاريخ انتهاء";
     const isCurrent=subscription?.status==="active"&&(!subscription.expires_at||new Date(subscription.expires_at)>new Date());
     $("accountPlanStatus").textContent=(names[subscription?.status]||"نشطة")+" · "+(isCurrent?"سارية":"تُطبق الحصة المجانية")+" · "+expiry;
+    const {data:myRequests,error:requestError}=await supabaseClient.from("plan_upgrade_requests").select("status,requested_plan_slug,created_at").eq("user_id",authUser.id).order("created_at",{ascending:false}).limit(3);
+    if(requestError)throw requestError;
+    const latestRequest=(myRequests||[]).find(item=>item.status==="pending");
+    const requestFeedback=$("accountPlanRequestFeedback");
+    if(requestFeedback)requestFeedback.textContent=latestRequest?"لديك طلب ترقية إلى "+latestRequest.requested_plan_slug+" قيد المراجعة.":"يمكنك إرسال طلب ترقية من إحدى الخطط أعلاه.";
+
     const freePlan=(plans||[]).find(item=>item.slug==="free");
     accountProjectLimit=Number(isCurrent?plan?.max_projects:freePlan?.max_projects)||10;
     renderAccountQuota();
     const currentSlug=plan?.slug||"free";
     $("availablePlans").innerHTML=(plans||[]).map(item=>{
       const features=Array.isArray(item.features)?item.features:[];
-      return '<article class="available-plan '+(item.slug===currentSlug&&isCurrent?'is-current':'')+'"><div class="available-plan-top"><b>'+escapeHTML(item.name)+'</b><span>'+escapeHTML(item.price_label||"")+'</span></div><p>'+escapeHTML(item.description||"")+'</p><strong>'+Number(item.max_projects||0)+' مشروع</strong><ul>'+features.map(feature=>'<li>'+escapeHTML(feature)+'</li>').join("")+'</ul>'+(item.slug===currentSlug&&isCurrent?'<span class="plan-current-label">خطتك الحالية</span>':'')+'</article>';
+      return '<article class="available-plan '+(item.slug===currentSlug&&isCurrent?'is-current':'')+'"><div class="available-plan-top"><b>'+escapeHTML(item.name)+'</b><span>'+escapeHTML(item.price_label||"")+'</span></div><p>'+escapeHTML(item.description||"")+'</p><strong>'+Number(item.max_projects||0)+' مشروع</strong><ul>'+features.map(feature=>'<li>'+escapeHTML(feature)+'</li>').join("")+'</ul>'+(item.slug===currentSlug&&isCurrent?'<span class="plan-current-label">خطتك الحالية</span>':(item.slug!=="free"?'<button class="btn btn-ghost plan-request-btn" data-request-plan="'+escapeHTML(item.slug)+'" type="button">طلب الترقية</button>':''))+'</article>';
     }).join("");
   }
   async function updateUserSubscription(userId){
@@ -641,6 +688,17 @@
   $("refreshAdminDashboardBtn").addEventListener("click",()=>loadAdminDashboard().catch(e=>setAdminDashboardFeedback(e.message,true)));
   $("adminSearch").addEventListener("input",renderAdminUsers);
   $("adminRoleFilter").addEventListener("change",renderAdminUsers);
+  $("availablePlans").addEventListener("click",event=>{
+    const button=event.target.closest("[data-request-plan]");
+    if(button)submitPlanRequest(button.dataset.requestPlan).catch(e=>{const el=$("accountPlanRequestFeedback");if(el)el.textContent="تعذر إرسال الطلب: "+e.message;});
+  });
+  $("adminPlanRequestsList").addEventListener("click",event=>{
+    const approve=event.target.closest("[data-request-approve]");
+    const reject=event.target.closest("[data-request-reject]");
+    if(approve)reviewPlanRequest(approve.dataset.requestApprove,"approved").catch(e=>setPlanRequestsFeedback("تعذر معالجة الطلب: "+e.message,true));
+    if(reject)reviewPlanRequest(reject.dataset.requestReject,"rejected").catch(e=>setPlanRequestsFeedback("تعذر معالجة الطلب: "+e.message,true));
+  });
+  $("refreshPlanRequestsBtn").addEventListener("click",()=>loadAdminPlanRequests().catch(e=>setPlanRequestsFeedback("تعذر تحديث الطلبات: "+e.message,true)));
   $("adminUsersBody").addEventListener("click",event=>{
     const roleButton=event.target.closest("[data-admin-save]");
     const quotaButton=event.target.closest("[data-admin-quota-save]");
