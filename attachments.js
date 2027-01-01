@@ -1,13 +1,14 @@
 (() => {
   "use strict";
   const KEY="ai-projects-hub-v1", BUCKET="project-attachments", LIMIT=10*1024*1024;
-  const allowed=new Set(["pdf","png","jpg","jpeg","webp","txt","csv","doc","docx","xls","xlsx","ppt","pptx"]);
+  const mimeByExt={pdf:"application/pdf",png:"image/png",jpg:"image/jpeg",jpeg:"image/jpeg",webp:"image/webp",txt:"text/plain",csv:"text/csv",doc:"application/msword",docx:"application/vnd.openxmlformats-officedocument.wordprocessingml.document",xls:"application/vnd.ms-excel",xlsx:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",ppt:"application/vnd.ms-powerpoint",pptx:"application/vnd.openxmlformats-officedocument.presentationml.presentation"};
   const $=id=>document.getElementById(id);
   let client=null,user=null,projectId=null,existing=[],pending=[],removed=[];
   const cfg=window.SUPABASE_CONFIG;
+  let authReady=Promise.resolve();
   if(window.supabase&&cfg&&cfg.url&&cfg.publishableKey){
     client=window.supabase.createClient(cfg.url,cfg.publishableKey);
-    client.auth.getSession().then(({data})=>{user=data.session&&data.session.user||null;});
+    authReady=client.auth.getSession().then(({data,error})=>{if(error)throw error;user=data.session&&data.session.user||null;});
     client.auth.onAuthStateChange((_e,s)=>{user=s&&s.user||null;});
   }
   function getProjects(){try{return JSON.parse(localStorage.getItem(KEY)||"[]");}catch{return [];}}
@@ -21,7 +22,9 @@
     $("attachmentItems").innerHTML=rows.concat(fresh).join("")||'<p class="task-empty">لا توجد مرفقات.</p>';
   }
   async function openDialog(id){
-    if(!client||!user){alert("تسجيل الدخول إلى Supabase مطلوب لاستخدام المرفقات السحابية.");return;}
+    if(!client){alert("إعداد Supabase غير متاح حالياً.");return;}
+    try{await authReady;}catch{alert("تعذر التحقق من جلسة الحساب. أعد تحميل الصفحة.");return;}
+    if(!user){alert("تسجيل الدخول إلى Supabase مطلوب لاستخدام المرفقات السحابية.");return;}
     projectId=id;const p=getProjects().find(x=>x.id===id);if(!p)return;
     existing=Array.isArray(p.attachments)?p.attachments.map(x=>({...x})):[];pending=[];removed=[];
     $("attachmentsTitle").textContent="مرفقات: "+p.name;$("attachmentPicker").value="";feedback("");draw();$("attachmentsDialog").showModal();
@@ -37,7 +40,7 @@
   $("attachmentPicker").addEventListener("change",()=>{
     for(const file of [...$("attachmentPicker").files]){
       const ext=file.name.split(".").pop().toLowerCase();
-      if(!allowed.has(ext)){feedback("نوع الملف غير مسموح: "+file.name,true);continue;}
+      if(!mimeByExt[ext]){feedback("نوع الملف غير مسموح: "+file.name,true);continue;}
       if(file.size>LIMIT){feedback("الملف يتجاوز الحد الأقصى 10 MB: "+file.name,true);continue;}
       if(existing.length+pending.length>=10){feedback("الحد الأقصى 10 ملفات لكل مشروع.",true);break;}
       pending.push(file);
@@ -59,20 +62,20 @@
   $("attachmentsForm").addEventListener("submit",async e=>{
     e.preventDefault();if(!client||!user){feedback("انتهت الجلسة. سجّل الدخول مجدداً.",true);return;}
     const list=getProjects(),p=list.find(x=>x.id===projectId);if(!p)return;
-    $("attachmentsSave").disabled=true;feedback("جارٍ حفظ المرفقات...");
-    const uploaded=[];
+    $("attachmentsSave").disabled=true;feedback("جارٍ رفع الملفات وحفظ بيانات المشروع...");
+    const uploaded=[];let databaseSaved=false;
+    const removedAfterSave=removed.slice();
     try{
       for(const file of pending){
+        const ext=file.name.split(".").pop().toLowerCase();
+        const contentType=mimeByExt[ext];
         const path=user.id+"/"+projectId+"/"+crypto.randomUUID()+"-"+safeName(file.name);
-        const {error}=await client.storage.from(BUCKET).upload(path,file,{cacheControl:"3600",upsert:false,contentType:file.type||"application/octet-stream"});
+        const {error}=await client.storage.from(BUCKET).upload(path,file,{cacheControl:"3600",upsert:false,contentType});
         if(error)throw error;
-        uploaded.push({name:file.name,path,size:file.size,type:file.type||"application/octet-stream",createdAt:new Date().toISOString()});
+        uploaded.push({name:file.name,path,size:file.size,type:contentType,createdAt:new Date().toISOString()});
       }
-      if(removed.length){
-        const {error}=await client.storage.from(BUCKET).remove(removed.map(a=>a.path));
-        if(error)throw error;
-      }
-      p.attachments=existing.concat(uploaded);p.updatedAt=new Date().toISOString();saveLocal(list);
+      const nextAttachments=existing.concat(uploaded);
+      p.attachments=nextAttachments;p.updatedAt=new Date().toISOString();
       const {data:rows,error:findError}=await client.from("projects").select("id").eq("user_id",user.id).filter("data->>id","eq",String(projectId)).limit(1);
       if(findError)throw findError;
       if(rows&&rows.length){
@@ -82,9 +85,19 @@
         const {error}=await client.from("projects").insert({user_id:user.id,data:p});
         if(error)throw error;
       }
-      existing=p.attachments.slice();pending=[];removed=[];draw();feedback("تم حفظ المرفقات ومزامنتها مع حسابك.");$("attachmentPicker").value="";
+      databaseSaved=true;
+      saveLocal(list);
+      existing=nextAttachments.slice();pending=[];removed=[];draw();$("attachmentPicker").value="";
+      if(removedAfterSave.length){
+        const {error}=await client.storage.from(BUCKET).remove(removedAfterSave.map(a=>a.path));
+        if(error){feedback("حُفظت التغييرات، لكن تعذر حذف بعض الملفات القديمة من التخزين: "+error.message,true);return;}
+      }
+      feedback("تم حفظ المرفقات ومزامنتها مع حسابك.");
     }catch(err){
-      feedback("تعذر إكمال العملية: "+(err.message||"خطأ غير معروف")+". تحقق من إعداد Storage وسياساته.",true);
+      if(!databaseSaved&&uploaded.length){
+        await client.storage.from(BUCKET).remove(uploaded.map(a=>a.path)).catch(()=>{});
+      }
+      feedback("تعذر إكمال العملية: "+(err.message||"خطأ غير معروف")+".",true);
     }finally{$("attachmentsSave").disabled=false;}
   });
   function close(){if($("attachmentsDialog").open)$("attachmentsDialog").close();}
