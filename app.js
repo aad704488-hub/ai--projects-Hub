@@ -257,6 +257,12 @@
     if(!authUser || authUser.id!==user.id) return;
     projects=[...combined.values()];
     localStorage.setItem(storageKey,JSON.stringify(projects));
+    if(projects.length>accountProjectLimit){
+      cloudReady=true;
+      render();
+      setAuthStatus("مشاريعك المحلية تتجاوز الحصة الحالية ("+accountProjectLimit+"). لم نغيّر بيانات السحابة؛ احذف مشروعاً أو اطلب زيادة الحصة ثم أعد المحاولة.",true);
+      return;
+    }
     for(const project of projects){
       if(!authUser || authUser.id!==user.id) return;
       await syncOneProject(project,user);
