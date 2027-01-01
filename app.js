@@ -37,6 +37,9 @@
         <div class="card-top"><span class="project-symbol">${symbols[p.category]||"◇"}</span><span class="status status-${p.status}">${labels[p.status]||"فكرة"}</span></div>
         <h3>${escapeHTML(p.name)}</h3><span class="project-category">${escapeHTML(p.category)}</span>
         <p class="project-description">${escapeHTML(p.description||"لا يوجد وصف لهذا المشروع بعد.")}</p>
+        <div class="progress-meta"><span>نسبة الإنجاز</span><b>${Math.max(0,Math.min(100,Number(p.progress)||0))}%</b></div>
+        <div class="progress-track"><span style="width:${Math.max(0,Math.min(100,Number(p.progress)||0))}%"></span></div>
+        <div class="project-meta"><span class="priority priority-${escapeHTML(p.priority||"medium")}">الأولوية: ${({low:"منخفضة",medium:"متوسطة",high:"عالية",urgent:"عاجلة"}[p.priority||"medium"]||"متوسطة")}</span>${p.dueDate?("<span>الموعد: "+escapeHTML(p.dueDate)+"</span>"):""}</div>
         <div class="card-bottom"><div class="card-links">${github?'<a href="'+github+'" target="_blank" rel="noopener noreferrer">GitHub ↗</a>':""}${website?'<a href="'+website+'" target="_blank" rel="noopener noreferrer">الموقع ↗</a>':""}</div>
         <div class="card-actions"><button class="icon-btn" data-edit="${p.id}" title="تعديل" aria-label="تعديل المشروع">✎</button><button class="icon-btn" data-delete="${p.id}" title="حذف" aria-label="حذف المشروع">⌫</button></div></div>
       </article>`;
@@ -52,6 +55,9 @@
     $("projectCategory").value = project?.category || "مواقع ويب";
     $("projectStatus").value = project?.status || "idea";
     $("projectDescription").value = project?.description || "";
+    $("projectPriority").value = project?.priority || "medium";
+    $("projectProgress").value = Number.isFinite(project?.progress) ? project.progress : 0;
+    $("projectDueDate").value = project?.dueDate || "";
     $("projectGithub").value = project?.github || "";
     $("projectWebsite").value = project?.website || "";
     $("projectDialog").showModal();
@@ -72,7 +78,9 @@
     if(githubRaw && !safeUrl(githubRaw)){ alert("يرجى إدخال رابط GitHub صحيح يبدأ بـ https://"); return; }
     if(websiteRaw && !safeUrl(websiteRaw)){ alert("يرجى إدخال رابط موقع صحيح يبدأ بـ https://"); return; }
     const old = projects.find(p=>p.id===id);
-    const project = {id,name,category:$("projectCategory").value,status:$("projectStatus").value,description:$("projectDescription").value.trim(),github:githubRaw,website:websiteRaw,createdAt:old?.createdAt||new Date().toISOString(),updatedAt:new Date().toISOString()};
+    const progressValue = Number($("projectProgress").value);
+    if (!Number.isFinite(progressValue) || progressValue < 0 || progressValue > 100) { alert("نسبة الإنجاز يجب أن تكون بين 0 و100."); $("projectProgress").focus(); return; }
+    const project = {id,name,category:$("projectCategory").value,status:$("projectStatus").value,description:$("projectDescription").value.trim(),priority:$("projectPriority").value,progress:progressValue,dueDate:$("projectDueDate").value,github:githubRaw,website:websiteRaw,createdAt:old?.createdAt||new Date().toISOString(),updatedAt:new Date().toISOString()};
     projects = old ? projects.map(p=>p.id===id?project:p) : [project,...projects];
     persist(); closeDialog(); render();
   });
@@ -104,7 +112,7 @@
       const data=JSON.parse(await file.text()); const incoming=Array.isArray(data)?data:data.projects;
       if(!Array.isArray(incoming)||!incoming.every(p=>p&&typeof p.name==="string"&&typeof p.id==="string"))throw new Error("invalid");
       if(confirm("سيتم استبدال قائمة المشاريع الحالية بالنسخة المستوردة. هل تريد المتابعة؟")){
-        projects=incoming.map(p=>({...p,status:labels[p.status]?p.status:"idea",category:typeof p.category==="string"?p.category:"أخرى"}));persist();render();
+        projects=incoming.map(p=>({...p,status:labels[p.status]?p.status:"idea",category:typeof p.category==="string"?p.category:"أخرى",priority:["low","medium","high","urgent"].includes(p.priority)?p.priority:"medium",progress:Math.max(0,Math.min(100,Number(p.progress)||0)),dueDate:typeof p.dueDate==="string"?p.dueDate:""}));persist();render();
       }
     }catch{alert("تعذر استيراد الملف. تأكد أنه نسخة احتياطية صحيحة من AI Projects Hub.");}
     importInput.value="";
