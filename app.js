@@ -207,9 +207,10 @@
     $("accountPlanStatus").textContent=(names[subscription?.status]||"نشطة")+" · "+(isCurrent?"سارية":"تُطبق الحصة المجانية")+" · "+expiry;
     const {data:myRequests,error:requestError}=await supabaseClient.from("plan_upgrade_requests").select("status,requested_plan_slug,created_at").eq("user_id",authUser.id).order("created_at",{ascending:false}).limit(3);
     if(requestError)throw requestError;
-    const latestRequest=(myRequests||[]).find(item=>item.status==="pending");
+    const latestRequest=(myRequests||[])[0];
     const requestFeedback=$("accountPlanRequestFeedback");
-    if(requestFeedback)requestFeedback.textContent=latestRequest?"لديك طلب ترقية إلى "+latestRequest.requested_plan_slug+" قيد المراجعة.":"يمكنك إرسال طلب ترقية من إحدى الخطط أعلاه.";
+    const requestLabels={pending:"قيد المراجعة",approved:"تمت الموافقة",rejected:"تم رفضه"};
+    if(requestFeedback)requestFeedback.textContent=latestRequest?"آخر طلب ترقية ("+latestRequest.requested_plan_slug+"): "+(requestLabels[latestRequest.status]||latestRequest.status)+".":"يمكنك إرسال طلب ترقية من إحدى الخطط أعلاه.";
 
     const freePlan=(plans||[]).find(item=>item.slug==="free");
     accountProjectLimit=Number(isCurrent?plan?.max_projects:freePlan?.max_projects)||10;
