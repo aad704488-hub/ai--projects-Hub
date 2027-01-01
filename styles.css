@@ -269,3 +269,18 @@ input,select,textarea{max-width:100%}
 .admin-plan-price-row input{width:100%;min-width:0;padding:7px;border:1px solid #dfe4ec;border-radius:7px;font-size:11px}
 .admin-plan-price-row button{font-size:10px;padding:8px 11px}
 @media(max-width:620px){.admin-plan-price-row{grid-template-columns:1fr 1fr}.admin-plan-price-row>div{grid-column:1/-1}.admin-plan-price-row button{grid-column:1/-1}}
+
+/* Subscription checkout and payment history */
+.plan-action-buttons{display:flex;gap:7px;flex-wrap:wrap;margin-top:12px}
+.plan-pay-btn,.plan-request-btn{font-size:11px;padding:8px 12px}
+.plan-pay-btn:disabled{opacity:.5;cursor:not-allowed}
+.account-payment-history{margin-top:15px;padding-top:12px;border-top:1px solid #e8edf3}
+.payment-history-heading{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.payment-history-heading b{font-size:12px;color:#344057}
+.payment-history-heading span{font-size:10px;color:#8a94a5}
+.payment-history-list{display:grid;gap:7px}
+.payment-history-item{display:grid;grid-template-columns:1fr auto auto;gap:10px;align-items:center;padding:8px 10px;border:1px solid #edf0f5;border-radius:8px;font-size:10px;color:#788498}
+.payment-history-item b{color:#344057;font-size:11px}
+.payment-status{font-style:normal;font-size:10px}
+.payment-status-paid{color:#16865b}.payment-status-pending{color:#a66b12}.payment-status-failed,.payment-status-canceled{color:#bb4b4b}
+@media(max-width:520px){.payment-history-item{grid-template-columns:1fr auto}.payment-history-item small{grid-column:1/-1}}
