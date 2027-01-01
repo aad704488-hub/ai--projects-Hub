@@ -12,6 +12,7 @@
   let authUser = null;
   let supabaseClient = null;
   let syncInProgress = false;
+  let syncPending = false;
   let cloudReady = false;
 
   function loadProjects(){
@@ -122,7 +123,8 @@
     }
   }
   async function syncAllProjects(){
-    if(!authUser || !supabaseClient || !cloudReady || syncInProgress) return;
+    if(!authUser || !supabaseClient || !cloudReady) return;
+    if(syncInProgress){syncPending=true;return;}
     const owner=authUser;
     const snapshot=projects.slice();
     syncInProgress=true;
@@ -141,7 +143,13 @@
         await syncOneProject(project,owner);
       }
       if(authUser && authUser.id===owner.id) setAuthStatus("تمت مزامنة "+snapshot.length+" مشروعاً مع حسابك.");
-    } finally { syncInProgress=false; }
+    } finally {
+      syncInProgress=false;
+      if(syncPending){
+        syncPending=false;
+        if(authUser && cloudReady) Promise.resolve().then(()=>syncAllProjects()).catch(error=>setAuthStatus("تعذرت إعادة المزامنة: "+(error.message||"خطأ اتصال"),true));
+      }
+    }
   }
   async function loadAccountProjects(user){
     const {data:rows,error}=await supabaseClient.from("projects").select("data").eq("user_id",user.id);
@@ -163,6 +171,8 @@
     }
     if(!authUser || authUser.id!==user.id) return;
     cloudReady=true;
+    await syncAllProjects();
+    if(!authUser || authUser.id!==user.id) return;
     render();
     setAuthStatus("تم تحميل ودمج مشاريعك ومزامنة "+projects.length+" مشروعاً.");
   }
