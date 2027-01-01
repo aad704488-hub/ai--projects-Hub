@@ -58,6 +58,7 @@
   }
   function persist(){
     localStorage.setItem(storageKey, JSON.stringify(projects));
+    window.dispatchEvent(new Event("aihub:projects-updated"));
     saveDeletedProjects();
     saveSyncConflicts();
     if(authUser && cloudReady) syncAllProjects().catch(error=>{
