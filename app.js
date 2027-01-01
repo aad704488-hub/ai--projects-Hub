@@ -845,6 +845,7 @@
     const {data,error}=await supabaseClient.auth.getSession();
     if(error){setAuthStatus("تعذر التحقق من جلسة الحساب.",true);return;}
     authUser=data.session?.user||null;
+    mfaAuthPending=Boolean(authUser);
     switchStorageScope(authUser);
     cloudReady=false;
     updateAuthUI();
@@ -852,6 +853,7 @@
       if(mfaFlowInProgress)return;
       Promise.resolve().then(async()=>{
         authUser=session?.user||null;
+        mfaAuthPending=Boolean(authUser);
         switchStorageScope(authUser);
         cloudReady=false;
         if(event==="PASSWORD_RECOVERY"){
@@ -863,7 +865,7 @@
         if(authUser){
           updateAuthUI();
           try{await completeAuthenticatedSession(event);}
-          catch(e){mfaAuthPending=false;updateAuthUI();setAuthStatus("تعذر استكمال التحقق من الحساب: "+(e.message||"خطأ اتصال"),true);}
+          catch(e){mfaAuthPending=true;$("mfaLoginGate").hidden=false;$("mfaLoginRetryBtn").hidden=false;$("mfaLoginUnsupported").hidden=true;updateAuthUI();setMfaLoginFeedback("تعذر استكمال التحقق الأمني. أعد المحاولة قبل متابعة الدخول: "+(e.message||"خطأ اتصال"),true);}
         } else if(event==="SIGNED_OUT"){
           mfaAuthPending=false;lastProcessedAccessToken=null;mfaGateFactors=[];
           $("mfaLoginGate").hidden=true;
@@ -875,7 +877,7 @@
     });
     if(authUser){
       try{await completeAuthenticatedSession("INITIAL_SESSION");}
-      catch(e){mfaAuthPending=false;updateAuthUI();setAuthStatus("تعذر استكمال التحقق من الحساب: "+(e.message||"خطأ اتصال"),true);}
+      catch(e){mfaAuthPending=true;$("mfaLoginGate").hidden=false;$("mfaLoginRetryBtn").hidden=false;$("mfaLoginUnsupported").hidden=true;updateAuthUI();setMfaLoginFeedback("تعذر استكمال التحقق الأمني. أعد المحاولة قبل متابعة الدخول: "+(e.message||"خطأ اتصال"),true);}
     }
   }
   async function completePasswordRecovery(){
@@ -1172,6 +1174,7 @@
   $("refreshMySecuritySessionsBtn").addEventListener("click",()=>loadMySecuritySessions().catch(e=>{$("mySecuritySessionsFeedback").textContent=e.message;}));
   $("mfaEnrollBtn").addEventListener("click",()=>startMfaEnrollment().catch(e=>setMfaFeedback(e.message,true)));
   $("mfaLoginVerifyBtn").addEventListener("click",()=>verifyLoginMfa());
+  $("mfaLoginRetryBtn").addEventListener("click",()=>retryMfaLogin());
   $("mfaLoginSignOutBtn").addEventListener("click",()=>supabaseClient.auth.signOut().catch(e=>setMfaLoginFeedback("تعذر تسجيل الخروج: "+e.message,true)));
   $("mfaVerifyBtn").addEventListener("click",()=>verifyMfaCode());
   $("mfaCancelBtn").addEventListener("click",()=>{clearMfaPending();setMfaFeedback("تم إلغاء خطوة المصادقة.");});
