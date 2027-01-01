@@ -15,6 +15,7 @@
   let syncPending = false;
   let cloudReady = false;
   let adminUsersCache = [];
+  let adminActivityRows = [];
   let accountProjectLimit = 10;
 
   function loadProjects(){
@@ -67,6 +68,7 @@
     if(isAdmin){
       loadAdminUsers().catch(e=>setAdminFeedback("تعذر تحميل المستخدمين: "+e.message,true));
       loadAdminDashboard().catch(e=>setAdminDashboardFeedback("تعذر تحميل الملخص: "+e.message,true));
+      loadAdminActivityHistory().catch(e=>setAdminActivityFeedback("تعذر تحميل سجل الأنشطة: "+e.message,true));
       loadAdminPlanRequests().catch(e=>setPlanRequestsFeedback("تعذر تحميل الطلبات: "+e.message,true));
       loadAdminPlanPricing().catch(e=>setPlanPricingFeedback("تعذر تحميل الأسعار: "+e.message,true));
       loadAdminPayments().catch(e=>setAdminPaymentsFeedback("تعذر تحميل المدفوعات: "+e.message,true));
@@ -140,6 +142,52 @@
     }).join(""):'<p class="activity-empty">لا توجد أنشطة مسجلة حتى الآن.</p>';
     const feedback=$("adminDashboardFeedback");
     if(feedback)feedback.textContent="تم تحديث الإحصاءات وعرض "+rows.length+" من أحدث الأنشطة.";
+  }
+  function setAdminActivityFeedback(message,isError=false){
+    const el=$("adminActivityHistoryFeedback");
+    if(el){el.textContent=message;el.classList.toggle("auth-error",Boolean(isError));}
+  }
+  function renderAdminActivityHistory(){
+    const labels={project_created:"إنشاء مشروع",project_updated:"تعديل مشروع",project_deleted:"حذف مشروع"};
+    const rows=adminActivityRows;
+    $("adminActivityHistoryList").innerHTML=rows.length?'<div class="admin-activity-table-wrap"><table class="admin-activity-table"><thead><tr><th>التاريخ</th><th>المستخدم</th><th>البريد الإلكتروني</th><th>العملية</th><th>المشروع</th></tr></thead><tbody>'+rows.map(item=>{
+      const date=item.created_at?new Date(item.created_at).toLocaleString("ar-DZ",{dateStyle:"medium",timeStyle:"short"}):"—";
+      return '<tr><td>'+escapeHTML(date)+'</td><td>'+escapeHTML(item.full_name||"—")+'</td><td>'+escapeHTML(item.email||"—")+'</td><td>'+escapeHTML(labels[item.action]||item.action||"—")+'</td><td>'+escapeHTML(item.entity_name||"—")+'</td></tr>';
+    }).join("")+'</tbody></table></div>':'<p class="activity-empty">لا توجد أنشطة مطابقة لهذا الفلتر.</p>';
+    $("exportAdminActivityBtn").disabled=!rows.length;
+  }
+  async function loadAdminActivityHistory(){
+    if(!authUser||!supabaseClient)return;
+    setAdminActivityFeedback("جارٍ تحميل سجل الأنشطة...");
+    const selected=$("adminActivityFilter").value;
+    const {data,error}=await supabaseClient.rpc("admin_list_activity_logs",{
+      p_limit:200,p_action:selected==="all"?null:selected
+    });
+    if(error)throw error;
+    adminActivityRows=Array.isArray(data)?data:[];
+    renderAdminActivityHistory();
+    setAdminActivityFeedback("تم تحميل "+adminActivityRows.length+" عملية. الحد الأقصى للعرض 200 عملية.");
+  }
+  function exportAdminActivityHistory(){
+    if(!adminActivityRows.length)return;
+    const headers=["التاريخ","المستخدم","البريد الإلكتروني","العملية","المشروع"];
+    const labels={project_created:"إنشاء مشروع",project_updated:"تعديل مشروع",project_deleted:"حذف مشروع"};
+    const values=adminActivityRows.map(item=>[
+      item.created_at?new Date(item.created_at).toLocaleString("ar-DZ"): "",
+      item.full_name||"",item.email||"",labels[item.action]||item.action||"",item.entity_name||""
+    ]);
+    const csv=[headers,...values].map(row=>row.map(value=>{
+      let cell=String(value??"");
+      if(/^[=+@-]/.test(cell))cell="'"+cell;
+      return '"'+cell.replace(/"/g,'""')+'"';
+    }).join(",")).join("\r\n");
+    const blob=new Blob(["\\uFEFF",csv],{type:"text/csv;charset=utf-8"});
+    const url=URL.createObjectURL(blob);
+    const anchor=document.createElement("a");
+    anchor.href=url;
+    anchor.download="ai-projects-hub-activity-"+new Date().toISOString().slice(0,10)+".csv";
+    document.body.appendChild(anchor);anchor.click();anchor.remove();
+    URL.revokeObjectURL(url);
   }
   function renderAccountQuota(){
     const text=$("accountQuotaText"),bar=$("accountQuotaBar");
@@ -771,6 +819,9 @@
   $("refreshActivityBtn").addEventListener("click",()=>loadAccountActivity().catch(e=>setActivityFeedback(e.message,true)));
   $("refreshUsersBtn").addEventListener("click",()=>loadAdminUsers().catch(e=>setAdminFeedback(e.message,true)));
   $("refreshAdminDashboardBtn").addEventListener("click",()=>loadAdminDashboard().catch(e=>setAdminDashboardFeedback(e.message,true)));
+  $("refreshAdminActivityBtn").addEventListener("click",()=>loadAdminActivityHistory().catch(e=>setAdminActivityFeedback(e.message,true)));
+  $("adminActivityFilter").addEventListener("change",()=>loadAdminActivityHistory().catch(e=>setAdminActivityFeedback(e.message,true)));
+  $("exportAdminActivityBtn").addEventListener("click",exportAdminActivityHistory);
   $("adminSearch").addEventListener("input",renderAdminUsers);
   $("adminRoleFilter").addEventListener("change",renderAdminUsers);
   $("availablePlans").addEventListener("click",event=>{
