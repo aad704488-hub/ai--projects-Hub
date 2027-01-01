@@ -187,15 +187,40 @@
     cloudReady=false;
     updateAuthUI();
     if(authUser){try{await loadAccountProfile();await loadAccountProjects(authUser);}catch(e){cloudReady=false;setAuthStatus("تعذر تحميل بيانات الحساب: "+(e.message||"خطأ اتصال"),true);}}
-    supabaseClient.auth.onAuthStateChange((_event,session)=>{
+    supabaseClient.auth.onAuthStateChange((event,session)=>{
       Promise.resolve().then(async()=>{
         authUser=session?.user||null;
         switchStorageScope(authUser);
         cloudReady=false; updateAuthUI();
-        if(authUser){try{await loadAccountProfile();await loadAccountProjects(authUser);}catch(e){cloudReady=false;setAuthStatus("تعذر تحميل بيانات الحساب: "+(e.message||"خطأ اتصال"),true);}}
-        else setAuthStatus("تم تسجيل الخروج. مشاريع هذا المتصفح ما زالت محفوظة محلياً.");
+        if(event==="PASSWORD_RECOVERY"){
+          $("recoveryPanel").hidden=false;
+          $("recoveryPassword").value="";
+          $("recoveryPasswordConfirm").value="";
+          $("recoveryPassword").focus();
+          setAuthStatus("تم التحقق من رابط الاستعادة. أدخل كلمة مرور جديدة لإكمال العملية.");
+        }
+        if(authUser){
+          try{await loadAccountProfile();if(event!=="PASSWORD_RECOVERY")await loadAccountProjects(authUser);}
+          catch(e){cloudReady=false;setAuthStatus("تعذر تحميل بيانات الحساب: "+(e.message||"خطأ اتصال"),true);}
+        } else if(event==="SIGNED_OUT"){
+          $("recoveryPanel").hidden=true;
+          setAuthStatus("تم تسجيل الخروج. مشاريع هذا المتصفح ما زالت محفوظة محلياً.");
+        }
       });
     });
+  }
+  async function completePasswordRecovery(){
+    const password=$("recoveryPassword").value;
+    const confirm=$("recoveryPasswordConfirm").value;
+    if(password.length<8){setAuthStatus("كلمة المرور يجب أن تتكون من 8 أحرف على الأقل.",true);return;}
+    if(password!==confirm){setAuthStatus("كلمتا المرور غير متطابقتين.",true);$("recoveryPasswordConfirm").focus();return;}
+    const {error}=await supabaseClient.auth.updateUser({password});
+    if(error){setAuthStatus("تعذر تحديث كلمة المرور: "+error.message,true);return;}
+    $("recoveryPassword").value="";
+    $("recoveryPasswordConfirm").value="";
+    $("recoveryPanel").hidden=true;
+    setAuthStatus("تم تحديث كلمة المرور بنجاح. يمكنك الآن استخدام كلمة المرور الجديدة لتسجيل الدخول.");
+    if(authUser){try{await loadAccountProjects(authUser);}catch(e){setAuthStatus("تم تحديث كلمة المرور، لكن تعذرت مزامنة المشاريع حالياً.",true);}}
   }
   async function sendLoginPasswordReset(){
     const email=$("authEmail").value.trim();
@@ -461,6 +486,7 @@
   $("signInBtn").addEventListener("click",()=>signIn().catch(e=>setAuthStatus(e.message,true)));
   $("signUpBtn").addEventListener("click",()=>signUp().catch(e=>setAuthStatus(e.message,true)));
   $("forgotPasswordBtn").addEventListener("click",()=>sendLoginPasswordReset().catch(e=>setAuthStatus("تعذر إرسال رابط الاستعادة.",true)));
+  $("completeRecoveryBtn").addEventListener("click",()=>completePasswordRecovery().catch(e=>setAuthStatus("تعذر تحديث كلمة المرور.",true)));
   $("saveProfileBtn").addEventListener("click",()=>saveAccountProfile().catch(e=>setAccountFeedback(e.message,true)));
   $("refreshUsersBtn").addEventListener("click",()=>loadAdminUsers().catch(e=>setAdminFeedback(e.message,true)));
   $("adminUsersBody").addEventListener("click",event=>{
