@@ -78,6 +78,7 @@
         <section class="account-plan-panel" id="accountPlanPanel" aria-label="خطة الحساب">
           <div class="plan-panel-heading"><div><b>خطتك الحالية</b><p id="accountPlanStatus">جارٍ تحميل الاشتراك...</p></div><span class="plan-current-badge" id="accountPlanName">—</span></div>
           <div id="availablePlans" class="available-plans"><p class="activity-empty">جارٍ تحميل الخطط...</p></div>
+          <p id="accountPlanRequestFeedback" class="account-feedback" role="status" aria-live="polite"></p>
         </section>
         <p class="account-feedback" id="accountFeedback" role="status" aria-live="polite"></p>
       </section>
@@ -93,6 +94,11 @@
           </div>
           <div class="admin-global-activity"><div class="admin-global-activity-head"><h3>أحدث أنشطة المنصة</h3><p id="adminDashboardFeedback" class="admin-feedback" role="status" aria-live="polite"></p></div><div id="adminActivityList" class="activity-list"><p class="activity-empty">اضغط تحديث الملخص لتحميل الأنشطة.</p></div></div>
         </div>
+        <section class="admin-requests-panel" aria-label="طلبات ترقية الخطط">
+          <div class="admin-requests-heading"><div><h3>طلبات ترقية الاشتراك</h3><p>راجع الطلبات وفعّل الخطة عند الموافقة.</p></div><button class="btn btn-ghost" id="refreshPlanRequestsBtn" type="button">تحديث الطلبات</button></div>
+          <p class="admin-feedback" id="planRequestsFeedback" role="status" aria-live="polite"></p>
+          <div id="adminPlanRequestsList" class="admin-plan-requests"><p class="activity-empty">جارٍ تحميل الطلبات...</p></div>
+        </section>
         <div class="admin-toolbar">
           <label class="admin-search"><span aria-hidden="true">⌕</span><input id="adminSearch" type="search" placeholder="ابحث بالبريد أو الاسم..." autocomplete="off" aria-label="البحث عن مستخدم"></label>
           <select id="adminRoleFilter" aria-label="تصفية حسب الدور"><option value="all">كل الأدوار</option><option value="admin">المديرون</option><option value="user">المستخدمون</option></select>
