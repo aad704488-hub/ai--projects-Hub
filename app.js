@@ -16,6 +16,9 @@
   let cloudReady = false;
   let adminUsersCache = [];
   let adminActivityRows = [];
+  let notificationRows = [];
+  let notificationChannel = null;
+  let notificationChannelUserId = null;
   let accountProjectLimit = 10;
 
   function loadProjects(){
@@ -40,6 +43,8 @@
   }
   function updateAuthUI(){
     $("adminPanel").hidden=true;
+    $("notificationCenter").hidden=!authUser;
+    if(!authUser&&notificationChannel)stopNotificationRealtime();
     $("authTitle").textContent=authUser ? "الحساب متصل" : "المزامنة السحابية";
     $("authControls").hidden=Boolean(authUser);
     $("signOutBtn").hidden=!authUser;
@@ -61,6 +66,7 @@
     if(error){setAccountFeedback("تعذر تحميل الملف الشخصي. تأكد من تنفيذ تحديث قاعدة البيانات: "+error.message,true);return;}
     if(data?.account_status==="suspended"){const reason=data.account_suspension_reason||"لم يحدد المدير سبباً إضافياً.";await supabaseClient.auth.signOut();authUser=null;cloudReady=false;switchStorageScope(null);updateAuthUI();setAuthStatus("هذا الحساب موقوف حالياً. السبب: "+reason,true);return;}
     $("profileName").value=data?.full_name||authUser.user_metadata?.full_name||"";
+    loadNotifications().then(startNotificationRealtime).catch(e=>setNotificationFeedback("تعذر تحميل الإشعارات: "+e.message,true));
     loadAccountQuota().catch(e=>setAccountFeedback("تعذر تحميل حصة المشاريع: "+e.message,true));
     loadAccountPlan().catch(e=>setAccountFeedback("تعذر تحميل الخطة: "+e.message,true));
     const isAdmin=data?.role==="admin";
@@ -93,6 +99,74 @@
     }).join(""):'<p class="activity-empty">لا توجد عمليات مسجلة بعد. ستظهر هنا أنشطة مشاريعك تلقائياً.</p>';
     setActivityFeedback("آخر "+rows.length+" عملية من سجل نشاط حسابك.");
   }
+  function setNotificationFeedback(message,isError=false){
+    const el=$("notificationFeedback");if(!el)return;
+    el.textContent=message;el.classList.toggle("auth-error",Boolean(isError));
+  }
+  function renderNotifications(){
+    const unread=notificationRows.filter(item=>!item.read_at).length;
+    const badge=$("notificationUnreadCount");badge.textContent=String(unread);badge.hidden=unread===0;
+    $("markAllNotificationsReadBtn").disabled=unread===0;
+    $("notificationsList").innerHTML=notificationRows.length?notificationRows.map(item=>{
+      const categoryLabels={account:"الحساب",subscription:"الاشتراك",quota:"حصة المشاريع",announcement:"إعلان",system:"النظام"};
+      const date=item.created_at?new Date(item.created_at).toLocaleString("ar-DZ",{dateStyle:"medium",timeStyle:"short"}):"—";
+      return '<article class="notification-item '+(item.read_at?'is-read':'is-unread')+'"><div class="notification-item-main"><div class="notification-item-meta"><span>'+escapeHTML(categoryLabels[item.category]||"إشعار")+'</span><time>'+escapeHTML(date)+'</time></div><b>'+escapeHTML(item.title)+'</b><p>'+escapeHTML(item.body)+'</p></div>'+(item.read_at?'':'<button class="btn btn-ghost" data-notification-read="'+escapeHTML(item.id)+'" type="button">تعليم كمقروء</button>')+'</article>';
+    }).join(""):'<p class="activity-empty">لا توجد إشعارات حتى الآن.</p>';
+  }
+  async function loadNotifications(){
+    if(!authUser||!supabaseClient)return;
+    const {data,error}=await supabaseClient.from("user_notifications").select("id,title,body,category,created_at,read_at").eq("user_id",authUser.id).order("created_at",{ascending:false}).limit(50);
+    if(error)throw error;
+    notificationRows=Array.isArray(data)?data:[];
+    renderNotifications();
+    setNotificationFeedback("آخر "+notificationRows.length+" إشعاراً.");
+  }
+  async function markNotificationRead(id){
+    if(!authUser||!id)return;
+    const {error}=await supabaseClient.from("user_notifications").update({read_at:new Date().toISOString()}).eq("id",id).eq("user_id",authUser.id).is("read_at",null);
+    if(error)throw error;
+    await loadNotifications();
+  }
+  async function markAllNotificationsRead(){
+    if(!authUser)return;
+    const {error}=await supabaseClient.from("user_notifications").update({read_at:new Date().toISOString()}).eq("user_id",authUser.id).is("read_at",null);
+    if(error)throw error;
+    await loadNotifications();
+  }
+  function startNotificationRealtime(){
+    if(!authUser||!supabaseClient)return;
+    if(notificationChannelUserId===authUser.id&&notificationChannel)return;
+    if(notificationChannel)supabaseClient.removeChannel(notificationChannel).catch(()=>{});
+    notificationChannelUserId=authUser.id;
+    notificationChannel=supabaseClient.channel("user-notifications-"+authUser.id)
+      .on("postgres_changes",{event:"INSERT",schema:"public",table:"user_notifications",filter:"user_id=eq."+authUser.id},()=>loadNotifications().catch(e=>setNotificationFeedback("تعذر تحديث الإشعارات: "+e.message,true)))
+      .subscribe(status=>{
+        if(status==="CHANNEL_ERROR"||status==="TIMED_OUT")setNotificationFeedback("التحديث الفوري غير متاح حالياً. استخدم زر تحديث الإشعارات.",true);
+      });
+  }
+  function stopNotificationRealtime(){
+    if(notificationChannel&&supabaseClient)supabaseClient.removeChannel(notificationChannel).catch(()=>{});
+    notificationChannel=null;notificationChannelUserId=null;notificationRows=[];
+  }
+  function renderAdminNotificationTargets(){
+    const select=$("adminNotificationTarget");if(!select)return;
+    const current=select.value;
+    select.innerHTML='<option value="">جميع المستخدمين النشطين</option>'+adminUsersCache.filter(user=>user.role!=="admin"&&(adminAccountStatusCache.get(user.id)?.account_status||"active")==="active").map(user=>'<option value="'+escapeHTML(user.id)+'">'+escapeHTML(user.email||user.full_name||"مستخدم")+'</option>').join("");
+    if(Array.from(select.options).some(option=>option.value===current))select.value=current;
+  }
+  async function sendAdminNotification(){
+    const target=$("adminNotificationTarget").value||null;
+    const title=$("adminNotificationTitle").value.trim(),body=$("adminNotificationBody").value.trim();
+    if(!title||!body){$("adminNotificationFeedback").textContent="أدخل عنوان الإشعار ونصه أولاً.";return;}
+    if(!confirm(target?"إرسال الإشعار إلى المستخدم المحدد؟":"إرسال الإعلان إلى جميع المستخدمين النشطين؟"))return;
+    const button=$("sendAdminNotificationBtn");button.disabled=true;
+    try{
+      const {data,error}=await supabaseClient.rpc("admin_send_notification",{p_target_user_id:target,p_title:title,p_body:body,p_category:"announcement"});
+      if(error)throw error;
+      $("adminNotificationTitle").value="";$("adminNotificationBody").value="";
+      $("adminNotificationFeedback").textContent="تم إرسال الإشعار إلى "+data+" حساباً.";
+    }finally{button.disabled=false;}
+  }
   function setAdminFeedback(message,isError=false){
     const el=$("adminFeedback");el.textContent=message;el.classList.toggle("auth-error",Boolean(isError));
   }
@@ -118,7 +192,7 @@
     if(u.error)throw u.error;if(s.error)throw s.error;
     adminUsersCache=Array.isArray(u.data)?u.data:[];
     adminAccountStatusCache.clear();(s.data||[]).forEach(row=>adminAccountStatusCache.set(row.user_id,row));
-    renderAdminUsers();await loadAdminAccountEvents();
+    renderAdminUsers();renderAdminNotificationTargets();await loadAdminAccountEvents();
   }
   async function setAdminAccountStatus(userId,status){
     const user=adminUsersCache.find(row=>row.id===userId);
@@ -838,6 +912,10 @@
   $("refreshAdminDashboardBtn").addEventListener("click",()=>loadAdminDashboard().catch(e=>setAdminDashboardFeedback(e.message,true)));
   $("refreshAdminActivityBtn").addEventListener("click",()=>loadAdminActivityHistory().catch(e=>setAdminActivityFeedback(e.message,true)));
   $("refreshAdminAccountEventsBtn").addEventListener("click",()=>loadAdminAccountEvents().catch(e=>setAdminFeedback("تعذر تحديث سجل القرارات: "+e.message,true)));
+  $("refreshNotificationsBtn").addEventListener("click",()=>loadNotifications().catch(e=>setNotificationFeedback("تعذر تحديث الإشعارات: "+e.message,true)));
+  $("markAllNotificationsReadBtn").addEventListener("click",()=>markAllNotificationsRead().catch(e=>setNotificationFeedback("تعذر تحديث حالة الإشعارات: "+e.message,true)));
+  $("notificationsList").addEventListener("click",event=>{const button=event.target.closest("[data-notification-read]");if(button)markNotificationRead(button.dataset.notificationRead).catch(e=>setNotificationFeedback("تعذر تعليم الإشعار: "+e.message,true));});
+  $("sendAdminNotificationBtn").addEventListener("click",()=>sendAdminNotification().catch(e=>{$("adminNotificationFeedback").textContent="تعذر إرسال الإشعار: "+e.message;}));
   $("adminActivityFilter").addEventListener("change",()=>loadAdminActivityHistory().catch(e=>setAdminActivityFeedback(e.message,true)));
   $("exportAdminActivityBtn").addEventListener("click",exportAdminActivityHistory);
   $("adminSearch").addEventListener("input",renderAdminUsers);
