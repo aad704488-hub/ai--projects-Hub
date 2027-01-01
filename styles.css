@@ -46,3 +46,23 @@
 .task-edit-item button{border:0;background:transparent;color:#a0a9b7;font-size:18px;cursor:pointer}
 .task-empty{font-size:10px;color:#a0a9b7;text-align:center;margin:8px}
 .task-summary{margin:8px 0 4px}
+
+
+/* Analytics dashboard */
+.reports-section{margin:0 0 30px}
+.report-kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px;margin-bottom:13px}
+.report-kpi,.report-panel{background:#fff;border:1px solid var(--line);border-radius:12px;padding:15px 17px;box-shadow:var(--shadow)}
+.report-kpi>span{display:block;color:#8993a3;font-size:10px}
+.report-kpi strong{display:block;color:#202b40;font-size:23px;margin:5px 0}
+.report-kpi small{font-size:9px;color:#929cad}
+.report-track,.report-bar-track{height:6px;border-radius:20px;background:#edf0f6;overflow:hidden}
+.report-track span,.report-bar-track span{display:block;height:100%;border-radius:20px;transition:width .25s}
+.report-track span{background:linear-gradient(90deg,#8274e8,#5b4bc8)}
+.report-panels{display:grid;grid-template-columns:1fr 1fr;gap:13px}
+.report-panel h3{font-size:12px;margin:0 0 13px;color:#536077}
+.report-bars{display:grid;gap:12px}
+.report-bar-row>div:first-child{display:flex;justify-content:space-between;align-items:center;font-size:10px;color:#69758a;margin-bottom:5px}
+.report-bar-row b{color:#344057;font-size:10px}
+.report-bar-track{height:7px}
+.report-empty{font-size:10px;color:#929cad;text-align:center;padding:8px}
+@media(max-width:760px){.report-kpis{grid-template-columns:1fr}.report-panels{grid-template-columns:1fr}}
