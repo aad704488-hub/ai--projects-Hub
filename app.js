@@ -57,9 +57,9 @@
   }
   async function loadAccountProfile(){
     if(!authUser||!supabaseClient)return;
-    const {data,error}=await supabaseClient.from("profiles").select("full_name,role").eq("id",authUser.id).maybeSingle();
+    const {data,error}=await supabaseClient.from("profiles").select("full_name,role,account_status,account_suspension_reason").eq("id",authUser.id).maybeSingle();
     if(error){setAccountFeedback("تعذر تحميل الملف الشخصي. تأكد من تنفيذ تحديث قاعدة البيانات: "+error.message,true);return;}
-    $("profileName").value=data?.full_name||authUser.user_metadata?.full_name||"";
+    if(data?.account_status==="suspended"){const reason=data.account_suspension_reason||"لم يحدد المدير سبباً إضافياً.";await supabaseClient.auth.signOut();authUser=null;cloudReady=false;switchStorageScope(null);updateAuthUI();setAuthStatus("هذا الحساب موقوف حالياً. السبب: "+reason,true);return;}\n    $("profileName").value=data?.full_name||authUser.user_metadata?.full_name||"";
     loadAccountQuota().catch(e=>setAccountFeedback("تعذر تحميل حصة المشاريع: "+e.message,true));
     loadAccountPlan().catch(e=>setAccountFeedback("تعذر تحميل الخطة: "+e.message,true));
     const isAdmin=data?.role==="admin";
@@ -95,30 +95,46 @@
   function setAdminFeedback(message,isError=false){
     const el=$("adminFeedback");el.textContent=message;el.classList.toggle("auth-error",Boolean(isError));
   }
+  const adminAccountStatusCache = new Map();
   function renderAdminUsers(){
-    const query=($("adminSearch")?.value||"").trim().toLocaleLowerCase();
-    const roleFilter=$("adminRoleFilter")?.value||"all";
-    const rows=adminUsersCache.filter(user=>{
-      const searchable=[user.email||"",user.full_name||""].join(" ").toLocaleLowerCase();
-      return (!query||searchable.includes(query))&&(roleFilter==="all"||user.role===roleFilter);
-    });
+    const query=($("adminSearch")?.value||"").trim().toLocaleLowerCase(), roleFilter=$("adminRoleFilter")?.value||"all";
+    const rows=adminUsersCache.filter(user=>(!query||[user.email||"",user.full_name||""].join(" ").toLocaleLowerCase().includes(query))&&(roleFilter==="all"||user.role===roleFilter));
     $("adminUsersBody").innerHTML=rows.length?rows.map(user=>{
-      const own=user.id===authUser.id;
-      const date=user.created_at?new Date(user.created_at).toLocaleDateString("ar-DZ"):"—";
+      const own=user.id===authUser.id,date=user.created_at?new Date(user.created_at).toLocaleDateString("ar-DZ"):"—";
       const planOptions=[['free','مجانية'],['pro','احترافية'],['business','أعمال']].map(([slug,label])=>'<option value="'+slug+'" '+((user.plan_slug||"free")===slug?"selected":"")+'>'+label+'</option>').join("");
       const statusOptions=[['active','نشط'],['pending','معلّق'],['canceled','ملغى'],['expired','منتهٍ']].map(([value,label])=>'<option value="'+value+'" '+((user.subscription_status||"active")===value?"selected":"")+'>'+label+'</option>').join("");
       const expiryValue=user.subscription_expires_at?new Date(user.subscription_expires_at).toISOString().slice(0,10):"";
-      return '<tr><td>'+escapeHTML(user.email||"—")+'</td><td>'+escapeHTML(user.full_name||"—")+'</td><td><span class="role-chip">'+(user.role==="admin"?"مدير":"مستخدم")+'</span></td><td>'+escapeHTML(date)+'</td><td><div class="subscription-admin-control"><b>'+escapeHTML(user.plan_name||"الخطة المجانية")+'</b><select data-admin-plan="'+escapeHTML(user.id)+'" aria-label="الخطة">'+planOptions+'</select><select data-admin-sub-status="'+escapeHTML(user.id)+'" aria-label="حالة الاشتراك">'+statusOptions+'</select><input type="date" value="'+expiryValue+'" data-admin-sub-expiry="'+escapeHTML(user.id)+'" aria-label="تاريخ انتهاء الاشتراك"><button class="btn btn-ghost" data-admin-plan-save="'+escapeHTML(user.id)+'" type="button" '+(own?'disabled':'')+'>حفظ الخطة</button></div></td><td><div class="quota-admin-control"><span>'+Number(user.project_count||0)+' / '+Number(user.max_projects||10)+'</span><input type="number" min="1" max="500" value="'+Number(user.max_projects||10)+'" data-admin-quota="'+escapeHTML(user.id)+'" aria-label="حصة المشاريع" '+(own?'disabled':'')+'><button class="btn btn-ghost" data-admin-quota-save="'+escapeHTML(user.id)+'" type="button" '+(own?'disabled':'')+'>تحديث الحصة</button></div></td><td><select data-admin-role="'+escapeHTML(user.id)+'" aria-label="دور الحساب" '+(own?'disabled':'')+'><option value="user" '+(user.role==="user"?"selected":"")+' >مستخدم</option><option value="admin" '+(user.role==="admin"?"selected":"")+' >مدير</option></select><button class="btn btn-ghost admin-save-role" data-admin-save="'+escapeHTML(user.id)+'" type="button" '+(own?'disabled':'')+'>حفظ الدور</button></td></tr>';
-    }).join(""):(adminUsersCache.length?'<tr><td colspan="6">لا توجد نتائج مطابقة لبحثك.</td></tr>':'<tr><td colspan="6">لا توجد حسابات لعرضها.</td></tr>');
-    setAdminFeedback("المعروض: "+rows.length+" من أصل "+adminUsersCache.length+" حساب. لا يمكن تغيير دور حساب المدير الحالي من هذه الشاشة.");
+      const account=adminAccountStatusCache.get(user.id)||{account_status:"active"},suspended=account.account_status==="suspended";
+      const accountCell=user.role==="admin"?'<span class="role-chip">مدير محمي</span>':'<div class="account-status-control"><b class="'+(suspended?'account-suspended':'account-active')+'">'+(suspended?'موقوف':'نشط')+'</b>'+(suspended?'<button class="btn btn-ghost" data-admin-account-action="active" data-admin-account-user="'+escapeHTML(user.id)+'">إعادة التفعيل</button>':'<button class="btn btn-ghost" data-admin-account-action="suspended" data-admin-account-user="'+escapeHTML(user.id)+'" '+(own?'disabled':'')+'>إيقاف الحساب</button>')+(suspended&&account.account_suspension_reason?'<small>'+escapeHTML(account.account_suspension_reason)+'</small>':'')+'</div>';
+      return '<tr><td>'+escapeHTML(user.email||"—")+'</td><td>'+escapeHTML(user.full_name||"—")+'</td><td><span class="role-chip">'+(user.role==="admin"?"مدير":"مستخدم")+'</span></td><td>'+escapeHTML(date)+'</td><td><div class="subscription-admin-control"><b>'+escapeHTML(user.plan_name||"الخطة المجانية")+'</b><select data-admin-plan="'+escapeHTML(user.id)+'">'+planOptions+'</select><select data-admin-sub-status="'+escapeHTML(user.id)+'">'+statusOptions+'</select><input type="date" value="'+expiryValue+'" data-admin-sub-expiry="'+escapeHTML(user.id)+'"><button class="btn btn-ghost" data-admin-plan-save="'+escapeHTML(user.id)+'" type="button" '+(own?'disabled':'')+'>حفظ الخطة</button></div></td><td><div class="quota-admin-control"><span>'+Number(user.project_count||0)+' / '+Number(user.max_projects||10)+'</span><input type="number" min="1" max="500" value="'+Number(user.max_projects||10)+'" data-admin-quota="'+escapeHTML(user.id)+'"><button class="btn btn-ghost" data-admin-quota-save="'+escapeHTML(user.id)+'" type="button" '+(own?'disabled':'')+'>تحديث الحصة</button></div></td><td>'+accountCell+'</td><td><select data-admin-role="'+escapeHTML(user.id)+'" '+(own?'disabled':'')+'><option value="user" '+(user.role==="user"?"selected":"")+'>مستخدم</option><option value="admin" '+(user.role==="admin"?"selected":"")+'>مدير</option></select><button class="btn btn-ghost admin-save-role" data-admin-save="'+escapeHTML(user.id)+'" type="button" '+(own?'disabled':'')+'>حفظ الدور</button></td></tr>';
+    }).join(""):(adminUsersCache.length?'<tr><td colspan="8">لا توجد نتائج مطابقة.</td></tr>':'<tr><td colspan="8">لا توجد حسابات لعرضها.</td></tr>');
+    setAdminFeedback("المعروض: "+rows.length+" من أصل "+adminUsersCache.length+" حساب. حسابات المديرين محمية.");
   }
   async function loadAdminUsers(){
     if(!authUser||!supabaseClient)return;
-    setAdminFeedback("جارٍ تحميل الحسابات...");
-    const {data,error}=await supabaseClient.rpc("admin_list_users");
+    setAdminFeedback("جارٍ تحميل الحسابات وحالاتها...");
+    const [u,s]=await Promise.all([supabaseClient.rpc("admin_list_users"),supabaseClient.rpc("admin_list_account_status")]);
+    if(u.error)throw u.error;if(s.error)throw s.error;
+    adminUsersCache=Array.isArray(u.data)?u.data:[];
+    adminAccountStatusCache.clear();(s.data||[]).forEach(row=>adminAccountStatusCache.set(row.user_id,row));
+    renderAdminUsers();await loadAdminAccountEvents();
+  }
+  async function setAdminAccountStatus(userId,status){
+    const user=adminUsersCache.find(row=>row.id===userId);
+    if(!user||user.role==="admin")throw new Error("لا يمكن إيقاف حساب مدير.");
+    let reason="";
+    if(status==="suspended"){reason=prompt("اكتب سبب إيقاف الحساب (5 أحرف على الأقل):")||"";if(reason.trim().length<5)throw new Error("سبب الإيقاف مطلوب (5 أحرف على الأقل).");}
+    if(!confirm((status==="suspended"?"إيقاف":"إعادة تفعيل")+" حساب "+(user.email||"المستخدم")+"؟"))return;
+    const {error}=await supabaseClient.rpc("admin_set_account_status",{p_target_user_id:userId,p_status:status,p_reason:reason.trim()});
     if(error)throw error;
-    adminUsersCache=Array.isArray(data)?data:[];
-    renderAdminUsers();
+    setAdminFeedback(status==="suspended"?"تم إيقاف الحساب ومنع وصوله إلى بيانات مشاريعه.":"تمت إعادة تفعيل الحساب.");
+    await loadAdminUsers();
+  }
+  async function loadAdminAccountEvents(){
+    if(!authUser||!supabaseClient)return;
+    const {data,error}=await supabaseClient.rpc("admin_list_account_events",{p_limit:100});if(error)throw error;
+    const labels={suspend:"إيقاف حساب",reactivate:"إعادة تفعيل"};
+    $("adminAccountEventsList").innerHTML=(data||[]).length?(data||[]).map(item=>'<article class="account-event-row"><div><b>'+escapeHTML(labels[item.action]||item.action)+'</b><span>'+escapeHTML(item.target_email||"حساب")+' · بواسطة '+escapeHTML(item.admin_email||"مدير")+'</span><small>'+escapeHTML(item.reason||"—")+'</small></div><time>'+escapeHTML(item.created_at?new Date(item.created_at).toLocaleString("ar-DZ"):"—")+'</time></article>').join(""):'<p class="activity-empty">لا توجد قرارات إدارية مسجلة بعد.</p>';
   }
   function setAdminDashboardFeedback(message,isError=false){
     const el=$("adminDashboardFeedback");
@@ -819,7 +835,7 @@
   $("refreshActivityBtn").addEventListener("click",()=>loadAccountActivity().catch(e=>setActivityFeedback(e.message,true)));
   $("refreshUsersBtn").addEventListener("click",()=>loadAdminUsers().catch(e=>setAdminFeedback(e.message,true)));
   $("refreshAdminDashboardBtn").addEventListener("click",()=>loadAdminDashboard().catch(e=>setAdminDashboardFeedback(e.message,true)));
-  $("refreshAdminActivityBtn").addEventListener("click",()=>loadAdminActivityHistory().catch(e=>setAdminActivityFeedback(e.message,true)));
+  $("refreshAdminActivityBtn").addEventListener("click",()=>loadAdminActivityHistory().catch(e=>setAdminActivityFeedback(e.message,true)));\n  $("refreshAdminAccountEventsBtn").addEventListener("click",()=>loadAdminAccountEvents().catch(e=>setAdminFeedback("تعذر تحديث سجل القرارات: "+e.message,true)));
   $("adminActivityFilter").addEventListener("change",()=>loadAdminActivityHistory().catch(e=>setAdminActivityFeedback(e.message,true)));
   $("exportAdminActivityBtn").addEventListener("click",exportAdminActivityHistory);
   $("adminSearch").addEventListener("input",renderAdminUsers);
@@ -847,7 +863,7 @@
   $("adminUsersBody").addEventListener("click",event=>{
     const roleButton=event.target.closest("[data-admin-save]");
     const quotaButton=event.target.closest("[data-admin-quota-save]");
-    const planButton=event.target.closest("[data-admin-plan-save]");
+    const planButton=event.target.closest("[data-admin-plan-save]");\n    const accountButton=event.target.closest("[data-admin-account-action]");\n    if(accountButton)setAdminAccountStatus(accountButton.dataset.adminAccountUser,accountButton.dataset.adminAccountAction).catch(e=>setAdminFeedback("تعذر تغيير حالة الحساب: "+e.message,true));
     if(planButton)updateUserSubscription(planButton.dataset.adminPlanSave).catch(e=>setAdminFeedback("تعذر تحديث الاشتراك: "+e.message,true));
     if(roleButton)updateUserRole(roleButton.dataset.adminSave).catch(e=>setAdminFeedback("تعذر تغيير الدور: "+e.message,true));
     if(quotaButton)updateUserQuota(quotaButton.dataset.adminQuotaSave).catch(e=>setAdminFeedback("تعذر تحديث الحصة: "+e.message,true));
