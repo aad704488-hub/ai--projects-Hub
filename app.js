@@ -44,6 +44,14 @@
     if(!authUser || !supabaseClient || syncInProgress) return;
     syncInProgress=true;
     try{
+      const {data:cloudRows,error}=await supabaseClient.from("projects").select("id,data").eq("user_id",authUser.id);
+      if(error) throw error;
+      const localIds=new Set(projects.map(p=>String(p.id)));
+      const removed=(cloudRows||[]).filter(row=>row.data && !localIds.has(String(row.data.id))).map(row=>row.id);
+      if(removed.length){
+        const {error:deleteError}=await supabaseClient.from("projects").delete().eq("user_id",authUser.id).in("id",removed);
+        if(deleteError) throw deleteError;
+      }
       for(const project of projects) await syncOneProject(project);
       setAuthStatus("تمت مزامنة "+projects.length+" مشروعاً مع حسابك.");
     } finally { syncInProgress=false; }
