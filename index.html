@@ -99,6 +99,11 @@
           <p class="admin-feedback" id="planRequestsFeedback" role="status" aria-live="polite"></p>
           <div id="adminPlanRequestsList" class="admin-plan-requests"><p class="activity-empty">جارٍ تحميل الطلبات...</p></div>
         </section>
+        <section class="admin-requests-panel admin-pricing-panel" aria-label="تسعير الخطط">
+          <div class="admin-requests-heading"><div><h3>أسعار الاشتراكات</h3><p>حدد السعر بالدينار الجزائري ومدة كل اشتراك قبل تفعيل الدفع.</p></div><button class="btn btn-ghost" id="refreshPlanPricingBtn" type="button">تحديث الأسعار</button></div>
+          <p class="admin-feedback" id="planPricingFeedback" role="status" aria-live="polite"></p>
+          <div id="adminPlanPricingList" class="admin-plan-pricing"><p class="activity-empty">جارٍ تحميل الأسعار...</p></div>
+        </section>
         <div class="admin-toolbar">
           <label class="admin-search"><span aria-hidden="true">⌕</span><input id="adminSearch" type="search" placeholder="ابحث بالبريد أو الاسم..." autocomplete="off" aria-label="البحث عن مستخدم"></label>
           <select id="adminRoleFilter" aria-label="تصفية حسب الدور"><option value="all">كل الأدوار</option><option value="admin">المديرون</option><option value="user">المستخدمون</option></select>
