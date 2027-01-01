@@ -21,7 +21,7 @@ The migration was applied to the connected Supabase project and all nine indexes
 ## Security Advisor findings and interpretation
 
 - `public.admin_account_events` has RLS enabled and no direct policies. This is intentional: access is mediated by a narrowly scoped admin RPC, not direct table access.
-- Thirteen admin RPCs are `SECURITY DEFINER` and executable by `authenticated`. Their current function bodies include explicit administrator-role checks; anonymous execution is not granted. Supabase flags the exposed SECURITY DEFINER surface because each RPC must be reviewed as a privileged API. Do not blindly revoke authenticated execution: the admin console depends on these RPCs. A future hardening pass should move privileged implementations into a non-exposed schema and retain only carefully checked public wrappers, with regression tests for every RPC.
+- Thirteen admin RPCs are `SECURITY DEFINER` and intentionally executable by `authenticated` because the admin console calls them. Anonymous and `PUBLIC` execution are explicitly revoked. Migration `20270102000500_harden_admin_rpc_authorization.sql` now requires an active administrator profile in all 13 functions. The account-status function uses a NULL-safe role check, and role changes cannot demote the last active administrator. The functions retain a fixed empty `search_path`.
 - Review all admin checks for active-account status before adding a persistent AAL2 requirement. The current administrator has no verified TOTP factor, so database-wide AAL2 enforcement remains intentionally deferred to avoid administrative lockout.
 - Leaked-password protection is disabled. Enable it manually in Supabase Dashboard under Authentication password/security settings if the project's plan and configuration expose the option. See the official guide: https://supabase.com/docs/guides/auth/password-security#password-strength-and-leaked-password-protection
 
@@ -29,6 +29,8 @@ The migration was applied to the connected Supabase project and all nine indexes
 
 - Confirmed the nine new indexes exist in the hosted database.
 - Re-ran Performance Advisor: no `unindexed_foreign_keys` finding remains.
-- Re-ran Security Advisor and recorded remaining findings above.
+- Re-ran Security Advisor. The 13 `authenticated_security_definer_function_executable` warnings remain because the dashboard requires authenticated RPC access; they are not proof of unauthenticated access. All 13 functions explicitly authorize active admins, and `anon` execution is false for each.
+- Authorization regression checks passed: an active administrator can call the dashboard summary, while a non-admin identity is rejected by the dashboard, role-change, and account-status RPCs.
+- The last-active-admin guard and NULL-safe suspended-account check were verified in the stored function definitions.
 - No user data was changed by the index migration.
 - Browser end-to-end testing has not yet been performed.
