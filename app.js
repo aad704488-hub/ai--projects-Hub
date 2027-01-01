@@ -298,7 +298,7 @@
     const old = projects.find(p=>p.id===id);
     const progressValue = Number($("projectProgress").value);
     if (!Number.isFinite(progressValue) || progressValue < 0 || progressValue > 100) { alert("نسبة الإنجاز يجب أن تكون بين 0 و100."); $("projectProgress").focus(); return; }
-    const project = {id,name,category:$("projectCategory").value,status:$("projectStatus").value,description:$("projectDescription").value.trim(),priority:$("projectPriority").value,progress:progressValue,dueDate:$("projectDueDate").value,tasks:draftTasks,github:githubRaw,website:websiteRaw,createdAt:old?.createdAt||new Date().toISOString(),updatedAt:new Date().toISOString()};
+    const project = {id,name,category:$("projectCategory").value,status:$("projectStatus").value,description:$("projectDescription").value.trim(),priority:$("projectPriority").value,progress:progressValue,dueDate:$("projectDueDate").value,tasks:draftTasks,github:githubRaw,website:websiteRaw,attachments:Array.isArray(old?.attachments)?old.attachments:[],createdAt:old?.createdAt||new Date().toISOString(),updatedAt:new Date().toISOString()};
     projects = old ? projects.map(p=>p.id===id?project:p) : [project,...projects];
     persist(); closeDialog(); render();
   });
