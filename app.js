@@ -14,6 +14,7 @@
   let syncInProgress = false;
   let syncPending = false;
   let cloudReady = false;
+  let adminUsersCache = [];
 
   function loadProjects(){
     try { const data = JSON.parse(localStorage.getItem(storageKey) || "[]"); return Array.isArray(data) ? data : []; }
@@ -59,18 +60,27 @@
   function setAdminFeedback(message,isError=false){
     const el=$("adminFeedback");el.textContent=message;el.classList.toggle("auth-error",Boolean(isError));
   }
+  function renderAdminUsers(){
+    const query=($("adminSearch")?.value||"").trim().toLocaleLowerCase();
+    const roleFilter=$("adminRoleFilter")?.value||"all";
+    const rows=adminUsersCache.filter(user=>{
+      const searchable=[user.email||"",user.full_name||""].join(" ").toLocaleLowerCase();
+      return (!query||searchable.includes(query))&&(roleFilter==="all"||user.role===roleFilter);
+    });
+    $("adminUsersBody").innerHTML=rows.length?rows.map(user=>{
+      const own=user.id===authUser.id;
+      const date=user.created_at?new Date(user.created_at).toLocaleDateString("ar-DZ"):"—";
+      return '<tr><td>'+escapeHTML(user.email||"—")+'</td><td>'+escapeHTML(user.full_name||"—")+'</td><td><span class="role-chip">'+(user.role==="admin"?"مدير":"مستخدم")+'</span></td><td>'+escapeHTML(date)+'</td><td><select data-admin-role="'+escapeHTML(user.id)+'" aria-label="دور الحساب" '+(own?'disabled':'')+'><option value="user" '+(user.role==="user"?"selected":"")+'>مستخدم</option><option value="admin" '+(user.role==="admin"?"selected":"")+'>مدير</option></select><button class="btn btn-ghost admin-save-role" data-admin-save="'+escapeHTML(user.id)+'" type="button" '+(own?'disabled':'')+'>حفظ</button></td></tr>';
+    }).join(""):(adminUsersCache.length?'<tr><td colspan="5">لا توجد نتائج مطابقة لبحثك.</td></tr>':'<tr><td colspan="5">لا توجد حسابات لعرضها.</td></tr>');
+    setAdminFeedback("المعروض: "+rows.length+" من أصل "+adminUsersCache.length+" حساب. لا يمكن تغيير دور حساب المدير الحالي من هذه الشاشة.");
+  }
   async function loadAdminUsers(){
     if(!authUser||!supabaseClient)return;
     setAdminFeedback("جارٍ تحميل الحسابات...");
     const {data,error}=await supabaseClient.rpc("admin_list_users");
     if(error)throw error;
-    const rows=Array.isArray(data)?data:[];
-    $("adminUsersBody").innerHTML=rows.length?rows.map(user=>{
-      const own=user.id===authUser.id;
-      const date=user.created_at?new Date(user.created_at).toLocaleDateString("ar-DZ"):"—";
-      return '<tr><td>'+escapeHTML(user.email||"—")+'</td><td>'+escapeHTML(user.full_name||"—")+'</td><td><span class="role-chip">'+(user.role==="admin"?"مدير":"مستخدم")+'</span></td><td>'+escapeHTML(date)+'</td><td><select data-admin-role="'+escapeHTML(user.id)+'" aria-label="دور الحساب" '+(own?'disabled':'')+'><option value="user" '+(user.role==="user"?"selected":"")+'>مستخدم</option><option value="admin" '+(user.role==="admin"?"selected":"")+'>مدير</option></select><button class="btn btn-ghost admin-save-role" data-admin-save="'+escapeHTML(user.id)+'" type="button" '+(own?'disabled':'')+'>حفظ</button></td></tr>';
-    }).join(""):'<tr><td colspan="5">لا توجد حسابات لعرضها.</td></tr>';
-    setAdminFeedback("عدد الحسابات: "+rows.length+". لا يمكن تغيير دور حساب المدير الحالي من هذه الشاشة.");
+    adminUsersCache=Array.isArray(data)?data:[];
+    renderAdminUsers();
   }
   async function updateUserRole(userId){
     const select=document.querySelector('[data-admin-role="'+CSS.escape(userId)+'"]');
@@ -489,6 +499,8 @@
   $("completeRecoveryBtn").addEventListener("click",()=>completePasswordRecovery().catch(e=>setAuthStatus("تعذر تحديث كلمة المرور.",true)));
   $("saveProfileBtn").addEventListener("click",()=>saveAccountProfile().catch(e=>setAccountFeedback(e.message,true)));
   $("refreshUsersBtn").addEventListener("click",()=>loadAdminUsers().catch(e=>setAdminFeedback(e.message,true)));
+  $("adminSearch").addEventListener("input",renderAdminUsers);
+  $("adminRoleFilter").addEventListener("change",renderAdminUsers);
   $("adminUsersBody").addEventListener("click",event=>{
     const button=event.target.closest("[data-admin-save]");
     if(button)updateUserRole(button.dataset.adminSave).catch(e=>setAdminFeedback("تعذر تغيير الدور: "+e.message,true));
