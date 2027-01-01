@@ -305,7 +305,7 @@
       <input id="mfaLoginCode" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="أدخل الرمز الحالي">
       <p id="mfaLoginUnsupported" class="security-note" hidden>العامل المسجل ليس من نوع TOTP الذي تدعمه هذه الشاشة حالياً. لا يمكن تجاوز التحقق. استخدم وسيلة الاستعادة الرسمية لحسابك أو تواصل مع مسؤول المنصة.</p>
       <p id="mfaLoginFeedback" class="account-feedback" role="status" aria-live="polite"></p>
-      <div class="dialog-actions"><button id="mfaLoginSignOutBtn" class="btn btn-ghost" type="button">تسجيل الخروج</button><button id="mfaLoginVerifyBtn" class="btn btn-primary" type="button">تحقق وأكمل الدخول</button></div>
+      <div class="dialog-actions"><button id="mfaLoginSignOutBtn" class="btn btn-ghost" type="button">تسجيل الخروج</button><button id="mfaLoginRetryBtn" class="btn btn-ghost" type="button" hidden>إعادة فحص الجلسة</button><button id="mfaLoginVerifyBtn" class="btn btn-primary" type="button">تحقق وأكمل الدخول</button></div>
     </div>
   </div>
   <input type="file" id="importInput" accept="application/json,.json" hidden>
