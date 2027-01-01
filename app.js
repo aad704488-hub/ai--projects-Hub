@@ -408,13 +408,48 @@
   importInput.addEventListener("change",async()=>{
     const file=importInput.files?.[0]; if(!file)return;
     try{
-      const data=JSON.parse(await file.text()); const incoming=Array.isArray(data)?data:data.projects;
-      if(!Array.isArray(incoming)||!incoming.every(p=>p&&typeof p.name==="string"&&typeof p.id==="string"))throw new Error("invalid");
-      if(confirm("سيتم استبدال قائمة المشاريع الحالية بالنسخة المستوردة. هل تريد المتابعة؟")){
-        projects=incoming.map(p=>({...p,status:labels[p.status]?p.status:"idea",category:typeof p.category==="string"?p.category:"أخرى",priority:["low","medium","high","urgent"].includes(p.priority)?p.priority:"medium",progress:Math.max(0,Math.min(100,Number(p.progress)||0)),dueDate:typeof p.dueDate==="string"?p.dueDate:"",tasks:Array.isArray(p.tasks)?p.tasks.filter(t=>t&&typeof t.title==="string").map(t=>({id:String(t.id||Date.now()),title:t.title,done:Boolean(t.done)})):[]}));persist();render();
-      }
-    }catch{alert("تعذر استيراد الملف. تأكد أنه نسخة احتياطية صحيحة من AI Projects Hub.");}
-    importInput.value="";
+      if(file.size>5*1024*1024) throw new Error("size");
+      const data=JSON.parse(await file.text());
+      const incoming=Array.isArray(data)?data:data.projects;
+      if(!Array.isArray(incoming)||incoming.length>500||!incoming.every(p=>p&&typeof p==="object"&&!Array.isArray(p)&&typeof p.name==="string"&&p.name.trim().length>0&&p.name.length<=90&&typeof p.id==="string"&&p.id.length>0&&p.id.length<=100)) throw new Error("invalid");
+      const ids=new Set();
+      for(const p of incoming){if(ids.has(p.id))throw new Error("duplicate");ids.add(p.id);}
+      if(!confirm("سيتم استبدال قائمة المشاريع الحالية بالنسخة المستوردة ("+incoming.length+" مشروعاً). هل تريد المتابعة؟")) return;
+      const allowedCategories=["مواقع ويب","تطبيقات","ذكاء اصطناعي","بوتات وأتمتة","محتوى رقمي","أخرى"];
+      const allowedStatuses=["idea","active","paused","completed"];
+      const allowedPriorities=["low","medium","high","urgent"];
+      const now=new Date().toISOString();
+      projects=incoming.map(p=>{
+        const taskRows=Array.isArray(p.tasks)?p.tasks.slice(0,100):[];
+        const tasks=taskRows.filter(t=>t&&typeof t==="object"&&typeof t.title==="string"&&t.title.trim()).map((t,index)=>({
+          id:typeof t.id==="string"&&t.id.length<=100?t.id:"imported-task-"+index,
+          title:t.title.trim().slice(0,120),
+          done:t.done===true
+        }));
+        const ownFolder=authUser?authUser.id+"/"+p.id+"/":null;
+        const attachments=ownFolder&&Array.isArray(p.attachments)?p.attachments.filter(a=>
+          a&&typeof a.path==="string"&&a.path.startsWith(ownFolder)&&
+          typeof a.name==="string"&&a.name.length<=255&&
+          Number.isFinite(Number(a.size))&&Number(a.size)>=0&&Number(a.size)<=10*1024*1024
+        ).map(a=>({name:a.name,path:a.path,size:Number(a.size),type:typeof a.type==="string"?a.type.slice(0,120):"",createdAt:typeof a.createdAt==="string"?a.createdAt:now})): [];
+        const progress=Number(p.progress);
+        const dateValid=value=>typeof value==="string"&&/^\\d{4}-\\d{2}-\\d{2}$/.test(value)&&!Number.isNaN(Date.parse(value+"T00:00:00"));
+        const timestamp=value=>typeof value==="string"&&!Number.isNaN(Date.parse(value))?value:now;
+        return {
+          id:p.id,name:p.name.trim(),category:allowedCategories.includes(p.category)?p.category:"أخرى",
+          status:allowedStatuses.includes(p.status)?p.status:"idea",
+          description:typeof p.description==="string"?p.description.trim().slice(0,500):"",
+          priority:allowedPriorities.includes(p.priority)?p.priority:"medium",
+          progress:Number.isFinite(progress)?Math.max(0,Math.min(100,progress)):0,
+          dueDate:dateValid(p.dueDate)?p.dueDate:"",
+          tasks,github:typeof p.github==="string"?safeUrl(p.github):"",
+          website:typeof p.website==="string"?safeUrl(p.website):"",
+          attachments,createdAt:timestamp(p.createdAt),updatedAt:timestamp(p.updatedAt)
+        };
+      });
+      persist();render();
+    }catch{alert("تعذر استيراد الملف. يجب أن يكون JSON صالحاً، وألا يتجاوز 5 MB أو 500 مشروع، وأن يحتوي على بيانات مطابقة.");}
+    finally{importInput.value="";}
   });
   $("signInBtn").addEventListener("click",()=>signIn().catch(e=>setAuthStatus(e.message,true)));
   $("signUpBtn").addEventListener("click",()=>signUp().catch(e=>setAuthStatus(e.message,true)));
