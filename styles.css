@@ -172,3 +172,8 @@ input,select,textarea{max-width:100%}
     transition-duration:.01ms!important;
   }
 }
+
+/* Password recovery form */
+.recovery-panel[hidden]{display:none!important}
+.recovery-grid{grid-template-columns:1fr 1fr auto;align-items:end}
+@media(max-width:760px){.recovery-grid{grid-template-columns:1fr}}
