@@ -15,6 +15,7 @@
   let syncPending = false;
   let cloudReady = false;
   let adminUsersCache = [];
+  let accountProjectLimit = 10;
 
   function loadProjects(){
     try { const data = JSON.parse(localStorage.getItem(storageKey) || "[]"); return Array.isArray(data) ? data : []; }
@@ -28,7 +29,10 @@
   }
   function persist(){
     localStorage.setItem(storageKey, JSON.stringify(projects));
-    if(authUser && cloudReady) syncAllProjects().catch(error=>setAuthStatus("تم الحفظ محلياً؛ تعذرت المزامنة الآن. ستتم المحاولة عند الاتصال مجدداً.", true));
+    if(authUser && cloudReady) syncAllProjects().catch(error=>{
+      const quotaError=String(error.message||"").includes("PROJECT_QUOTA_EXCEEDED");
+      setAuthStatus(quotaError?"تم الحفظ محلياً، لكن تجاوزت حصة المشاريع السحابية. احذف مشروعاً أو اطلب من المدير زيادة الحصة.":"تم الحفظ محلياً؛ تعذرت المزامنة الآن. ستتم المحاولة عند الاتصال مجدداً.",true);
+    });
   }
   function setAuthStatus(message, isError=false){
     const el=$("authStatus"); if(el){el.textContent=message;el.classList.toggle("auth-error",Boolean(isError));}
@@ -53,6 +57,7 @@
     const {data,error}=await supabaseClient.from("profiles").select("full_name,role").eq("id",authUser.id).maybeSingle();
     if(error){setAccountFeedback("تعذر تحميل الملف الشخصي. تأكد من تنفيذ تحديث قاعدة البيانات: "+error.message,true);return;}
     $("profileName").value=data?.full_name||authUser.user_metadata?.full_name||"";
+    loadAccountQuota().catch(e=>setAccountFeedback("تعذر تحميل حصة المشاريع: "+e.message,true));
     const isAdmin=data?.role==="admin";
     $("accountRole").textContent=isAdmin?"مدير":"مستخدم";
     $("adminPanel").hidden=!isAdmin;
@@ -92,8 +97,8 @@
     $("adminUsersBody").innerHTML=rows.length?rows.map(user=>{
       const own=user.id===authUser.id;
       const date=user.created_at?new Date(user.created_at).toLocaleDateString("ar-DZ"):"—";
-      return '<tr><td>'+escapeHTML(user.email||"—")+'</td><td>'+escapeHTML(user.full_name||"—")+'</td><td><span class="role-chip">'+(user.role==="admin"?"مدير":"مستخدم")+'</span></td><td>'+escapeHTML(date)+'</td><td><select data-admin-role="'+escapeHTML(user.id)+'" aria-label="دور الحساب" '+(own?'disabled':'')+'><option value="user" '+(user.role==="user"?"selected":"")+'>مستخدم</option><option value="admin" '+(user.role==="admin"?"selected":"")+'>مدير</option></select><button class="btn btn-ghost admin-save-role" data-admin-save="'+escapeHTML(user.id)+'" type="button" '+(own?'disabled':'')+'>حفظ</button></td></tr>';
-    }).join(""):(adminUsersCache.length?'<tr><td colspan="5">لا توجد نتائج مطابقة لبحثك.</td></tr>':'<tr><td colspan="5">لا توجد حسابات لعرضها.</td></tr>');
+      return '<tr><td>'+escapeHTML(user.email||"—")+'</td><td>'+escapeHTML(user.full_name||"—")+'</td><td><span class="role-chip">'+(user.role==="admin"?"مدير":"مستخدم")+'</span></td><td>'+escapeHTML(date)+'</td><td><div class="quota-admin-control"><span>'+Number(user.project_count||0)+' / '+Number(user.max_projects||10)+'</span><input type="number" min="1" max="500" value="'+Number(user.max_projects||10)+'" data-admin-quota="'+escapeHTML(user.id)+'" aria-label="حصة المشاريع" '+(own?'disabled':'')+'><button class="btn btn-ghost" data-admin-quota-save="'+escapeHTML(user.id)+'" type="button" '+(own?'disabled':'')+'>تحديث الحصة</button></div></td><td><select data-admin-role="'+escapeHTML(user.id)+'" aria-label="دور الحساب" '+(own?'disabled':'')+'><option value="user" '+(user.role==="user"?"selected":"")+' >مستخدم</option><option value="admin" '+(user.role==="admin"?"selected":"")+' >مدير</option></select><button class="btn btn-ghost admin-save-role" data-admin-save="'+escapeHTML(user.id)+'" type="button" '+(own?'disabled':'')+'>حفظ الدور</button></td></tr>';
+    }).join(""):(adminUsersCache.length?'<tr><td colspan="6">لا توجد نتائج مطابقة لبحثك.</td></tr>':'<tr><td colspan="6">لا توجد حسابات لعرضها.</td></tr>');
     setAdminFeedback("المعروض: "+rows.length+" من أصل "+adminUsersCache.length+" حساب. لا يمكن تغيير دور حساب المدير الحالي من هذه الشاشة.");
   }
   async function loadAdminUsers(){
@@ -126,6 +131,31 @@
     }).join(""):'<p class="activity-empty">لا توجد أنشطة مسجلة حتى الآن.</p>';
     const feedback=$("adminDashboardFeedback");
     if(feedback)feedback.textContent="تم تحديث الإحصاءات وعرض "+rows.length+" من أحدث الأنشطة.";
+  }
+  function renderAccountQuota(){
+    const text=$("accountQuotaText"),bar=$("accountQuotaBar");
+    if(!text||!bar)return;
+    const used=projects.length,limit=accountProjectLimit;
+    text.textContent=used+" من "+limit+" مشروع مستخدم";
+    bar.style.width=Math.min(100,limit?used/limit*100:0)+"%";
+    $("accountQuotaPanel").classList.toggle("quota-full",used>=limit);
+  }
+  async function loadAccountQuota(){
+    if(!authUser||!supabaseClient)return;
+    const {data,error}=await supabaseClient.from("user_project_quotas").select("max_projects").eq("user_id",authUser.id).maybeSingle();
+    if(error)throw error;
+    accountProjectLimit=Number(data?.max_projects)||10;
+    renderAccountQuota();
+  }
+  async function updateUserQuota(userId){
+    const input=document.querySelector('[data-admin-quota="'+CSS.escape(userId)+'"]');
+    if(!input)return;
+    const value=Number(input.value);
+    if(!Number.isInteger(value)||value<1||value>500)throw new Error("يجب أن تكون الحصة رقماً صحيحاً بين 1 و500.");
+    const {error}=await supabaseClient.rpc("admin_set_project_quota",{p_target_user_id:userId,p_max_projects:value});
+    if(error)throw error;
+    setAdminFeedback("تم تحديث حصة المشاريع إلى "+value+".");
+    await loadAdminUsers();
   }
   async function updateUserRole(userId){
     const select=document.querySelector('[data-admin-role="'+CSS.escape(userId)+'"]');
@@ -348,6 +378,7 @@
     }).join("") : '<div class="deadline-empty">لا توجد مواعيد عاجلة خلال الأيام السبعة القادمة.</div>';
   }
   function render(){
+    renderAccountQuota();
     $("totalCount").textContent = projects.length;
     $("activeCount").textContent = projects.filter(p=>p.status==="active").length;
     $("completedCount").textContent = projects.filter(p=>p.status==="completed").length;
@@ -420,6 +451,10 @@
     if(githubRaw && !safeUrl(githubRaw)){ alert("يرجى إدخال رابط GitHub صحيح يبدأ بـ https://"); return; }
     if(websiteRaw && !safeUrl(websiteRaw)){ alert("يرجى إدخال رابط موقع صحيح يبدأ بـ https://"); return; }
     const old = projects.find(p=>p.id===id);
+    if(!old&&authUser&&projects.length>=accountProjectLimit){
+      alert("وصلت إلى الحد الأقصى لحسابك ("+accountProjectLimit+" مشروع). يمكنك طلب زيادة الحصة من مدير المنصة.");
+      return;
+    }
     const progressValue = Number($("projectProgress").value);
     if (!Number.isFinite(progressValue) || progressValue < 0 || progressValue > 100) { alert("نسبة الإنجاز يجب أن تكون بين 0 و100."); $("projectProgress").focus(); return; }
     const project = {id,name,category:$("projectCategory").value,status:$("projectStatus").value,description:$("projectDescription").value.trim(),priority:$("projectPriority").value,progress:progressValue,dueDate:$("projectDueDate").value,tasks:draftTasks,github:githubRaw,website:websiteRaw,attachments:Array.isArray(old?.attachments)?old.attachments:[],createdAt:old?.createdAt||new Date().toISOString(),updatedAt:new Date().toISOString()};
@@ -549,8 +584,10 @@
   $("adminSearch").addEventListener("input",renderAdminUsers);
   $("adminRoleFilter").addEventListener("change",renderAdminUsers);
   $("adminUsersBody").addEventListener("click",event=>{
-    const button=event.target.closest("[data-admin-save]");
-    if(button)updateUserRole(button.dataset.adminSave).catch(e=>setAdminFeedback("تعذر تغيير الدور: "+e.message,true));
+    const roleButton=event.target.closest("[data-admin-save]");
+    const quotaButton=event.target.closest("[data-admin-quota-save]");
+    if(roleButton)updateUserRole(roleButton.dataset.adminSave).catch(e=>setAdminFeedback("تعذر تغيير الدور: "+e.message,true));
+    if(quotaButton)updateUserQuota(quotaButton.dataset.adminQuotaSave).catch(e=>setAdminFeedback("تعذر تحديث الحصة: "+e.message,true));
   });
   $("changeEmailBtn").addEventListener("click",()=>changeAccountEmail().catch(e=>setAccountFeedback(e.message,true)));
   $("changePasswordBtn").addEventListener("click",()=>changeAccountPassword().catch(e=>setAccountFeedback(e.message,true)));
