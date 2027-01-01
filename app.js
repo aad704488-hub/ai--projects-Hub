@@ -18,6 +18,7 @@
   let cloudReady = false;
   let adminUsersCache = [];
   let adminActivityRows = [];
+  let accountActivityRows = [];
   let notificationRows = [];
   let notificationChannel = null;
   let notificationChannelUserId = null;
@@ -125,19 +126,36 @@
   function setActivityFeedback(message,isError=false){
     const el=$("activityFeedback");el.textContent=message;el.classList.toggle("auth-error",Boolean(isError));
   }
+  const accountActivityLabels={project_created:"إنشاء مشروع",project_updated:"تعديل مشروع",project_deleted:"حذف مشروع"};
+  const accountActivityIcons={project_created:"＋",project_updated:"✎",project_deleted:"−"};
+  function renderAccountActivity(){
+    const action=$("activityFilter")?.value||"all";
+    const query=($("activitySearch")?.value||"").trim().toLocaleLowerCase("ar");
+    const rows=accountActivityRows.filter(item=>(action==="all"||item.action===action)&&(!query||String(item.entity_name||"").toLocaleLowerCase("ar").includes(query)));
+    $("activityList").innerHTML=rows.length?rows.map(item=>{
+      const date=item.created_at?new Date(item.created_at).toLocaleString("ar-DZ",{dateStyle:"medium",timeStyle:"short"}):"—";
+      return '<article class="activity-item"><span class="activity-icon">'+(accountActivityIcons[item.action]||"•")+'</span><div class="activity-copy"><b>'+escapeHTML(accountActivityLabels[item.action]||"نشاط")+'</b><span>'+escapeHTML(item.entity_name||"مشروع")+'</span></div><time datetime="'+escapeHTML(item.created_at||"")+'">'+escapeHTML(date)+'</time></article>';
+    }).join(""):'<p class="activity-empty">'+(accountActivityRows.length?"لا توجد نتائج تطابق عوامل التصفية.":"لا توجد عمليات مسجلة بعد.")+'</p>';
+    setActivityFeedback("عرض "+rows.length+" من أصل "+accountActivityRows.length+" عملية محمّلة.");
+    $("exportActivityBtn").disabled=rows.length===0;
+  }
   async function loadAccountActivity(){
     if(!authUser||!supabaseClient)return;
     setActivityFeedback("جارٍ تحميل سجل النشاط...");
-    const {data,error}=await supabaseClient.from("activity_logs").select("id,action,entity_name,created_at").eq("user_id",authUser.id).order("created_at",{ascending:false}).limit(20);
+    const {data,error}=await supabaseClient.from("activity_logs").select("id,action,entity_name,created_at").eq("user_id",authUser.id).order("created_at",{ascending:false}).limit(500);
     if(error)throw error;
-    const labels={project_created:"إنشاء مشروع",project_updated:"تعديل مشروع",project_deleted:"حذف مشروع"};
-    const icons={project_created:"＋",project_updated:"✎",project_deleted:"−"};
-    const rows=Array.isArray(data)?data:[];
-    $("activityList").innerHTML=rows.length?rows.map(item=>{
-      const date=item.created_at?new Date(item.created_at).toLocaleString("ar-DZ",{dateStyle:"medium",timeStyle:"short"}):"—";
-      return '<article class="activity-item"><span class="activity-icon">'+icons[item.action]+'</span><div class="activity-copy"><b>'+labels[item.action]+'</b><span>'+escapeHTML(item.entity_name||"مشروع")+'</span></div><time datetime="'+escapeHTML(item.created_at||"")+'">'+escapeHTML(date)+'</time></article>';
-    }).join(""):'<p class="activity-empty">لا توجد عمليات مسجلة بعد. ستظهر هنا أنشطة مشاريعك تلقائياً.</p>';
-    setActivityFeedback("آخر "+rows.length+" عملية من سجل نشاط حسابك.");
+    accountActivityRows=Array.isArray(data)?data:[];
+    renderAccountActivity();
+  }
+  function exportAccountActivity(){
+    const action=$("activityFilter")?.value||"all";
+    const query=($("activitySearch")?.value||"").trim().toLocaleLowerCase("ar");
+    const rows=accountActivityRows.filter(item=>(action==="all"||item.action===action)&&(!query||String(item.entity_name||"").toLocaleLowerCase("ar").includes(query)));
+    if(!rows.length)return;
+    const csv=[["التاريخ","العملية","المشروع"],...rows.map(item=>[item.created_at||"",accountActivityLabels[item.action]||item.action||"",item.entity_name||""])].map(row=>row.map(value=>'"'+String(value).replace(/"/g,'""')+'"').join(",")).join("\r\n");
+    const blob=new Blob(["\\ufeff",csv],{type:"text/csv;charset=utf-8"});
+    const url=URL.createObjectURL(blob),link=document.createElement("a");
+    link.href=url;link.download="ai-projects-hub-activity.csv";document.body.appendChild(link);link.click();link.remove();URL.revokeObjectURL(url);
   }
   function setNotificationFeedback(message,isError=false){
     const el=$("notificationFeedback");if(!el)return;
@@ -1467,6 +1485,9 @@
   $("completeRecoveryBtn").addEventListener("click",()=>completePasswordRecovery().catch(e=>setAuthStatus("تعذر تحديث كلمة المرور.",true)));
   $("saveProfileBtn").addEventListener("click",()=>saveAccountProfile().catch(e=>setAccountFeedback(e.message,true)));
   $("refreshActivityBtn").addEventListener("click",()=>loadAccountActivity().catch(e=>setActivityFeedback(e.message,true)));
+  $("activityFilter").addEventListener("change",renderAccountActivity);
+  $("activitySearch").addEventListener("input",renderAccountActivity);
+  $("exportActivityBtn").addEventListener("click",exportAccountActivity);
   $("refreshUsersBtn").addEventListener("click",()=>loadAdminUsers().catch(e=>setAdminFeedback(e.message,true)));
   $("refreshAdminDashboardBtn").addEventListener("click",()=>loadAdminDashboard().catch(e=>setAdminDashboardFeedback(e.message,true)));
   $("refreshAdminActivityBtn").addEventListener("click",()=>loadAdminActivityHistory().catch(e=>setAdminActivityFeedback(e.message,true)));
