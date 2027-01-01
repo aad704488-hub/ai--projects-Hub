@@ -136,6 +136,16 @@
       <div class="dialog-actions"><button type="button" class="btn btn-ghost" id="cancelDialog">إلغاء</button><button type="submit" class="btn btn-primary">حفظ المشروع</button></div>
     </form>
   </dialog>
+  <dialog id="attachmentsDialog" class="project-dialog">
+    <form id="attachmentsForm" method="dialog">
+      <div class="dialog-head"><div><span class="eyebrow">ملفات المشروع</span><h2 id="attachmentsTitle">مرفقات المشروع</h2></div><button type="button" class="close-btn" id="attachmentsClose" aria-label="إغلاق">×</button></div>
+      <p class="attachment-help">الملفات خاصة بحسابك. اختر الملفات ثم اضغط «حفظ المرفقات» لبدء الرفع. الحد الأقصى 10 MB للملف و10 ملفات للمشروع.</p>
+      <input id="attachmentPicker" type="file" multiple accept=".pdf,.png,.jpg,.jpeg,.webp,.txt,.csv,.doc,.docx,.xls,.xlsx,.ppt,.pptx">
+      <div id="attachmentItems" class="attachment-list"><p class="task-empty">لا توجد مرفقات.</p></div>
+      <div class="dialog-actions"><button type="button" class="btn btn-ghost" id="attachmentsCancel">إغلاق</button><button type="submit" class="btn btn-primary" id="attachmentsSave">حفظ المرفقات</button></div>
+      <p id="attachmentsFeedback" class="account-feedback" role="status"></p>
+    </form>
+  </dialog>
   <input type="file" id="importInput" accept="application/json,.json" hidden>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="supabase-config.js"></script>
