@@ -89,3 +89,12 @@ HTML5 · CSS3 · Vanilla JavaScript · Local Storage · Supabase JS v2
 - Migration الأساسي: `supabase/migrations/20270102000500_harden_admin_rpc_authorization.sql`.
 - Migration نقل التنفيذ إلى المخطط الخاص: `supabase/migrations/20270102000600_move_admin_rpc_implementations_private.sql`.
 - التفاصيل ونتائج التحقق: `docs/database-security-performance-review.md`.
+
+## النسخ السحابية السابقة للمشاريع
+
+- تحفظ قاعدة البيانات لقطة تلقائية من بيانات المشروع السابقة قبل كل تعديل سحابي أو نقل إلى سلة المحذوفات أو استعادة.
+- تحتفظ المنصة بآخر 20 لقطة لكل مستخدم ولكل مشروع، وتحذف الأقدم تلقائياً عند تجاوز الحد.
+- جدول `public.project_backups` محمي بـRLS؛ يستطيع المستخدم النشط قراءة نسخ مشاريعه فقط، ولا يملك العميل صلاحية إدراج النسخ أو تعديلها أو حذفها مباشرة.
+- تُلتقط النسخ بواسطة trigger داخل قاعدة البيانات، لذلك لا تعتمد على بقاء المتصفح مفتوحاً أثناء عملية التحديث.
+- Migration: `supabase/migrations/20270102010000_add_project_version_backups.sql`.
+- ملاحظة: واجهة استعراض النسخ والاستعادة اليدوية لم تُربط بعد؛ الموجود حالياً هو الالتقاط التلقائي والحفظ الآمن في قاعدة البيانات.
