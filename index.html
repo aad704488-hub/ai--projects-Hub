@@ -88,6 +88,15 @@
 <div class="security-panel-heading"><div><b>جلسات الدخول والأجهزة</b><p>راجع الجلسات المرتبطة بحسابك وأنهِ الجلسات الأخرى عند الحاجة.</p></div><div><button class="btn btn-ghost" id="refreshMySecuritySessionsBtn" type="button">تحديث</button><button class="btn btn-ghost" id="revokeOtherSessionsBtn" type="button">إنهاء الجلسات الأخرى</button></div></div>
 <div id="mySecuritySessionsList" class="security-session-list"><p class="activity-empty">جارٍ تحميل الجلسات...</p></div><p class="account-feedback" id="mySecuritySessionsFeedback" role="status" aria-live="polite"></p>
 <p class="security-note">قد تبقى رموز الوصول قصيرة العمر صالحة حتى انتهاء صلاحيتها بعد إلغاء الجلسة. لا تشارك بيانات الدخول أو رموز الجلسات مع أي شخص.</p></section>
+        <section class="account-security-panel mfa-panel" id="mfaPanel" aria-label="المصادقة الثنائية">
+          <div class="security-panel-heading"><div><b>المصادقة الثنائية (MFA)</b><p>استخدم تطبيق مصادقة لإضافة رمز تحقق مؤقت عند تعزيز أمان الحساب.</p></div><button class="btn btn-primary" id="mfaEnrollBtn" type="button">تفعيل تطبيق المصادقة</button></div>
+          <div class="mfa-status-grid"><div><span>مستوى الجلسة الحالية</span><b id="mfaAssuranceLevel">—</b></div><div><span>العوامل المفعّلة</span><b id="mfaFactorCount">0</b></div></div>
+          <div id="mfaFactorsList" class="mfa-factor-list"><p class="activity-empty">جارٍ تحميل وسائل المصادقة...</p></div>
+          <div id="mfaEnrollmentQrPanel" class="mfa-qr-panel" hidden><p><b>امسح رمز QR باستخدام تطبيق المصادقة</b></p><img id="mfaQrCode" alt="رمز QR لإعداد المصادقة الثنائية"><p>المفتاح اليدوي الاحتياطي للإعداد:</p><code id="mfaSecretValue"></code><p class="security-note">هذا المفتاح سري ويظهر أثناء الإعداد فقط. لا تشاركه مع أي شخص، ولا تحفظه في مستودع المشروع.</p></div>
+          <div id="mfaVerifyPanel" class="mfa-verify-panel" hidden><b id="mfaVerifyTitle">تأكيد الرمز</b><p id="mfaVerifyHelp">أدخل الرمز من تطبيق المصادقة.</p><div class="account-action"><input id="mfaCodeInput" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="رمز التحقق"><button class="btn btn-primary" id="mfaVerifyBtn" type="button">تحقق</button><button class="btn btn-ghost" id="mfaCancelBtn" type="button">إلغاء</button></div></div>
+          <p id="mfaFeedback" class="account-feedback" role="status" aria-live="polite"></p>
+          <p class="security-note">التفعيل هنا اختياري. لا نفرض مستوى AAL2 على عمليات قاعدة البيانات أو تسجيل الدخول حالياً؛ سنفعّل سياسة الإلزام بعد استكمال مسار التحقق والاستعادة واختباره حتى لا يُحجب حساب المدير.</p>
+        </section>
         <section class="account-plan-panel" id="accountPlanPanel" aria-label="خطة الحساب">
           <div class="plan-panel-heading"><div><b>خطتك الحالية</b><p id="accountPlanStatus">جارٍ تحميل الاشتراك...</p></div><span class="plan-current-badge" id="accountPlanName">—</span></div>
           <div id="availablePlans" class="available-plans"><p class="activity-empty">جارٍ تحميل الخطط...</p></div>
@@ -164,6 +173,11 @@
         </div>
         <p id="adminNotificationFeedback" class="admin-feedback" role="status" aria-live="polite"></p>
       </section>
+<section class="admin-requests-panel admin-mfa-panel" aria-label="ملخص المصادقة الثنائية">
+<div class="admin-requests-heading"><div><h3>حالة المصادقة الثنائية للحسابات</h3><p>ملخص عوامل TOTP المسجلة. لا يتم عرض الأسرار أو مفاتيح QR.</p></div><button class="btn btn-ghost" id="refreshAdminMfaBtn" type="button">تحديث MFA</button></div>
+<div class="admin-stat-grid security-stat-grid"><article class="admin-stat"><span>إجمالي العوامل</span><strong id="adminMfaFactorCount">—</strong></article><article class="admin-stat"><span>العوامل المؤكدة</span><strong id="adminMfaVerifiedCount">—</strong></article><article class="admin-stat"><span>الحسابات ذات العوامل</span><strong id="adminMfaAccountCount">—</strong></article></div>
+<p class="admin-feedback" id="adminMfaFeedback" role="status" aria-live="polite"></p><div id="adminMfaUsersList" class="mfa-factor-list"><p class="activity-empty">جارٍ تحميل بيانات MFA...</p></div>
+</section>
 <section class="admin-requests-panel admin-security-panel" aria-label="مركز أمان الحسابات">
 <div class="admin-requests-heading"><div><h3>مركز الأمان والجلسات</h3><p>مراجعة سجلات الجلسات وأحداث المصادقة على مستوى المنصة.</p></div><button class="btn btn-ghost" id="refreshAdminSecurityBtn" type="button">تحديث مركز الأمان</button></div>
 <div class="admin-stat-grid security-stat-grid"><article class="admin-stat"><span>سجلات الجلسات</span><strong id="adminSecuritySessionCount">—</strong></article><article class="admin-stat"><span>أحداث فشل صريحة (آخر 100)</span><strong id="adminSecurityFailedCount">—</strong></article><article class="admin-stat"><span>أحداث Auth المحفوظة</span><strong id="adminSecurityAuditCount">—</strong></article></div>
