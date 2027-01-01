@@ -13,6 +13,17 @@ This document records database-side checks performed after moving administrative
 - A SQL call to `public.admin_dashboard_summary()` under the `authenticated` role with a non-existent user UUID was rejected with `Administrator access required`.
 - The authenticated role has SELECT access to profile fields, but UPDATE privilege is limited to `profiles.full_name`; it does not have column UPDATE privilege for `role`, `account_status`, or suspension metadata.
 - The sole profile currently present in the project is an active administrator. There is no non-admin account available for a positive/negative two-user isolation test.
+- The authenticated role has no table-level UPDATE privilege on support tickets, support messages, payment records, subscription records, quotas, profiles, or notifications. Project updates are permitted only subject to the existing ownership RLS policy.
+
+## Support-message role spoofing fix
+
+A review found that the insert policy on `support_ticket_messages` checked the sender identity and ticket access but did not constrain `sender_role`. A user could therefore label a message on their own ticket as an administrator reply.
+
+The policy was updated so `sender_role` must match the result of the database-side administrator check: `admin` for an administrator and `user` otherwise. Ticket ownership/access and open-ticket restrictions remain in place.
+
+- Migration: `supabase/migrations/20270102000700_prevent_support_message_role_spoofing.sql`
+- The updated policy definition was read back from PostgreSQL and confirmed.
+- A rollback-only SQL test using the existing administrator identity successfully exercised the legitimate administrator-message path. A non-administrator spoof attempt could not be executed end-to-end because the project currently has no second Auth user; the policy expression itself now explicitly rejects the mismatch.
 
 ## MFA application-flow review
 
@@ -24,6 +35,7 @@ The following still require a real browser and user-controlled test account:
 - Login with no verified TOTP factor, including the recovery route.
 - Full UI behavior across refresh, token refresh, and network failure.
 - Cross-account RLS isolation using at least two real users.
+- A non-administrator support-message spoof test using a second real Auth user.
 
 ## Remaining project-level advisories
 
@@ -32,4 +44,4 @@ The following still require a real browser and user-controlled test account:
 
 ## Scope and limitations
 
-These are database metadata checks, a SQL authorization-denial test, and a static source review. They are not an end-to-end browser test and do not prove every UI state or user-to-user data-isolation scenario. No production deployment was performed.
+These are database metadata checks, a SQL authorization-denial test, a rollback-only administrator-path test, and a static source review. They are not an end-to-end browser test and do not prove every UI state or user-to-user data-isolation scenario. No production deployment was performed.
