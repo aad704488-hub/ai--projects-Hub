@@ -294,6 +294,20 @@
       <p id="attachmentsFeedback" class="account-feedback" role="status"></p>
     </form>
   </dialog>
+  <div id="mfaLoginGate" class="mfa-login-gate" hidden role="dialog" aria-modal="true" aria-labelledby="mfaLoginTitle">
+    <div class="mfa-login-card">
+      <span class="eyebrow">تحقق أمني إضافي</span>
+      <h2 id="mfaLoginTitle">المصادقة الثنائية</h2>
+      <p>تم التحقق من كلمة المرور. أدخل رمز تطبيق المصادقة لإكمال تسجيل الدخول.</p>
+      <label for="mfaLoginFactor">وسيلة المصادقة</label>
+      <select id="mfaLoginFactor" aria-label="وسيلة المصادقة"></select>
+      <label for="mfaLoginCode">رمز التحقق</label>
+      <input id="mfaLoginCode" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="أدخل الرمز الحالي">
+      <p id="mfaLoginUnsupported" class="security-note" hidden>العامل المسجل ليس من نوع TOTP الذي تدعمه هذه الشاشة حالياً. لا يمكن تجاوز التحقق. استخدم وسيلة الاستعادة الرسمية لحسابك أو تواصل مع مسؤول المنصة.</p>
+      <p id="mfaLoginFeedback" class="account-feedback" role="status" aria-live="polite"></p>
+      <div class="dialog-actions"><button id="mfaLoginSignOutBtn" class="btn btn-ghost" type="button">تسجيل الخروج</button><button id="mfaLoginVerifyBtn" class="btn btn-primary" type="button">تحقق وأكمل الدخول</button></div>
+    </div>
+  </div>
   <input type="file" id="importInput" accept="application/json,.json" hidden>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="supabase-config.js"></script>
