@@ -17,11 +17,28 @@
     try { const url = new URL(value); return ["http:","https:"].includes(url.protocol) ? url.href : ""; }
     catch { return ""; }
   }
+  function renderDeadlines(){
+    const today = new Date();
+    today.setHours(0,0,0,0);
+    const limit = new Date(today);
+    limit.setDate(limit.getDate()+7);
+    const items = projects.filter(p=>p.dueDate && p.status!=="completed").map(p=>{
+      const due = new Date(p.dueDate+"T00:00:00");
+      return {project:p,due,days:Math.round((due-today)/86400000)};
+    }).filter(x=>x.days<=7).sort((a,b)=>a.days-b.days);
+    $("deadlineCount").textContent = items.length+" تنبيه";
+    $("deadlineList").innerHTML = items.length ? items.map(x=>{
+      const label = x.days<0 ? "متأخر "+Math.abs(x.days)+" يوم" : x.days===0 ? "موعده اليوم" : "بعد "+x.days+" أيام";
+      const cls = x.days<0 ? "deadline-late" : x.days===0 ? "deadline-today" : "deadline-soon";
+      return '<button class="deadline-item '+cls+'" type="button" data-deadline-edit="'+escapeHTML(x.project.id)+'"><span class="deadline-dot"></span><span class="deadline-name">'+escapeHTML(x.project.name)+'</span><span class="deadline-date">'+escapeHTML(x.project.dueDate)+'</span><b>'+label+'</b></button>';
+    }).join("") : '<div class="deadline-empty">لا توجد مواعيد عاجلة خلال الأيام السبعة القادمة.</div>';
+  }
   function render(){
     $("totalCount").textContent = projects.length;
     $("activeCount").textContent = projects.filter(p=>p.status==="active").length;
     $("completedCount").textContent = projects.filter(p=>p.status==="completed").length;
     $("pausedCount").textContent = projects.filter(p=>p.status==="paused").length;
+    renderDeadlines();
     const query = $("searchInput").value.trim().toLocaleLowerCase();
     const category = $("categoryFilter").value;
     const status = $("statusFilter").value;
@@ -83,6 +100,10 @@
     const project = {id,name,category:$("projectCategory").value,status:$("projectStatus").value,description:$("projectDescription").value.trim(),priority:$("projectPriority").value,progress:progressValue,dueDate:$("projectDueDate").value,github:githubRaw,website:websiteRaw,createdAt:old?.createdAt||new Date().toISOString(),updatedAt:new Date().toISOString()};
     projects = old ? projects.map(p=>p.id===id?project:p) : [project,...projects];
     persist(); closeDialog(); render();
+  });
+  $("deadlineList").addEventListener("click",event=>{
+    const button=event.target.closest("[data-deadline-edit]");
+    if(button){const p=projects.find(x=>x.id===button.dataset.deadlineEdit);if(p)openDialog(p);}
   });
   $("projectsGrid").addEventListener("click",event=>{
     const edit = event.target.closest("[data-edit]");
