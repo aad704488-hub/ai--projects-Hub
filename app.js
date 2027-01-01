@@ -10,6 +10,7 @@
   let authUser = null;
   let supabaseClient = null;
   let syncInProgress = false;
+  let cloudReady = false;
 
   function loadProjects(){
     try { const data = JSON.parse(localStorage.getItem(KEY) || "[]"); return Array.isArray(data) ? data : []; }
@@ -17,7 +18,7 @@
   }
   function persist(){
     localStorage.setItem(KEY, JSON.stringify(projects));
-    if(authUser) syncAllProjects().catch(error=>setAuthStatus("تم الحفظ محلياً؛ تعذرت المزامنة الآن. ستتم المحاولة عند الاتصال مجدداً.", true));
+    if(authUser && cloudReady) syncAllProjects().catch(error=>setAuthStatus("تم الحفظ محلياً؛ تعذرت المزامنة الآن. ستتم المحاولة عند الاتصال مجدداً.", true));
   }
   function setAuthStatus(message, isError=false){
     const el=$("authStatus"); if(el){el.textContent=message;el.classList.toggle("auth-error",Boolean(isError));}
@@ -112,7 +113,7 @@
     }
   }
   async function syncAllProjects(){
-    if(!authUser || !supabaseClient || syncInProgress) return;
+    if(!authUser || !supabaseClient || !cloudReady || syncInProgress) return;
     syncInProgress=true;
     try{
       const {data:cloudRows,error}=await supabaseClient.from("projects").select("id,data").eq("user_id",authUser.id);
@@ -140,6 +141,7 @@
     projects=[...combined.values()];
     localStorage.setItem(KEY,JSON.stringify(projects));
     for(const project of projects) await syncOneProject(project);
+    cloudReady=true;
     render();
     setAuthStatus("تم تحميل ودمج مشاريعك ومزامنة "+projects.length+" مشروعاً.");
   }
@@ -150,12 +152,13 @@
     const {data,error}=await supabaseClient.auth.getSession();
     if(error){setAuthStatus("تعذر التحقق من جلسة الحساب.",true);return;}
     authUser=data.session?.user||null;
+    cloudReady=false;
     updateAuthUI();
-    if(authUser){try{await loadAccountProfile();await loadAccountProjects(authUser);}catch(e){setAuthStatus("تعذر تحميل بيانات الحساب: "+(e.message||"خطأ اتصال"),true);}}
+    if(authUser){try{await loadAccountProfile();await loadAccountProjects(authUser);}catch(e){cloudReady=false;setAuthStatus("تعذر تحميل بيانات الحساب: "+(e.message||"خطأ اتصال"),true);}}
     supabaseClient.auth.onAuthStateChange((_event,session)=>{
       Promise.resolve().then(async()=>{
-        authUser=session?.user||null; updateAuthUI();
-        if(authUser){try{await loadAccountProfile();await loadAccountProjects(authUser);}catch(e){setAuthStatus("تعذر تحميل بيانات الحساب: "+(e.message||"خطأ اتصال"),true);}}
+        authUser=session?.user||null; cloudReady=false; updateAuthUI();
+        if(authUser){try{await loadAccountProfile();await loadAccountProjects(authUser);}catch(e){cloudReady=false;setAuthStatus("تعذر تحميل بيانات الحساب: "+(e.message||"خطأ اتصال"),true);}}
         else setAuthStatus("تم تسجيل الخروج. مشاريع هذا المتصفح ما زالت محفوظة محلياً.");
       });
     });
