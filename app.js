@@ -162,19 +162,15 @@
     const {data,error}=await supabaseClient.auth.getSession();
     if(error){setAuthStatus("تعذر التحقق من جلسة الحساب.",true);return;}
     authUser=data.session?.user||null;
-    storageKey = authUser ? KEY + ":user:" + authUser.id : KEY + ":guest";
-    window.AIHUB_STORAGE_KEY = storageKey;
-    projects = loadProjects();
+    switchStorageScope(authUser);
     cloudReady=false;
     updateAuthUI();
     if(authUser){try{await loadAccountProfile();await loadAccountProjects(authUser);}catch(e){cloudReady=false;setAuthStatus("تعذر تحميل بيانات الحساب: "+(e.message||"خطأ اتصال"),true);}}
     supabaseClient.auth.onAuthStateChange((_event,session)=>{
       Promise.resolve().then(async()=>{
         authUser=session?.user||null;
-        storageKey = authUser ? KEY + ":user:" + authUser.id : KEY + ":guest";
-        window.AIHUB_STORAGE_KEY = storageKey;
-        projects = loadProjects();
-        cloudReady=false; updateAuthUI(); render();
+        switchStorageScope(authUser);
+        cloudReady=false; updateAuthUI();
         if(authUser){try{await loadAccountProfile();await loadAccountProjects(authUser);}catch(e){cloudReady=false;setAuthStatus("تعذر تحميل بيانات الحساب: "+(e.message||"خطأ اتصال"),true);}}
         else setAuthStatus("تم تسجيل الخروج. مشاريع هذا المتصفح ما زالت محفوظة محلياً.");
       });
