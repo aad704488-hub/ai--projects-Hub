@@ -66,7 +66,8 @@
     if(error){setAccountFeedback("تعذر تحميل الملف الشخصي. تأكد من تنفيذ تحديث قاعدة البيانات: "+error.message,true);return;}
     if(data?.account_status==="suspended"){const reason=data.account_suspension_reason||"لم يحدد المدير سبباً إضافياً.";await supabaseClient.auth.signOut();authUser=null;cloudReady=false;switchStorageScope(null);updateAuthUI();setAuthStatus("هذا الحساب موقوف حالياً. السبب: "+reason,true);return;}
     $("profileName").value=data?.full_name||authUser.user_metadata?.full_name||"";
-    loadNotifications().then(startNotificationRealtime).catch(e=>setNotificationFeedback("تعذر تحميل الإشعارات: "+e.message,true));
+    startNotificationRealtime();
+    loadNotifications().catch(e=>setNotificationFeedback("تعذر تحميل الإشعارات: "+e.message,true));
     loadAccountQuota().catch(e=>setAccountFeedback("تعذر تحميل حصة المشاريع: "+e.message,true));
     loadAccountPlan().catch(e=>setAccountFeedback("تعذر تحميل الخطة: "+e.message,true));
     const isAdmin=data?.role==="admin";
