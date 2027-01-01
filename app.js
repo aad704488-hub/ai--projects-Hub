@@ -197,6 +197,13 @@
       });
     });
   }
+  async function sendLoginPasswordReset(){
+    const email=$("authEmail").value.trim();
+    if(!email||!email.includes("@")){setAuthStatus("أدخل بريدك الإلكتروني أولاً لاستعادة كلمة المرور.",true);$("authEmail").focus();return;}
+    const {error}=await supabaseClient.auth.resetPasswordForEmail(email);
+    if(error){setAuthStatus("تعذر إرسال رابط الاستعادة: "+error.message,true);return;}
+    setAuthStatus("إذا كان البريد مسجلاً، فستصلك رسالة تتضمن رابط إعادة تعيين كلمة المرور. تحقق من البريد الوارد والرسائل غير المرغوب فيها.");
+  }
   async function signIn(){
     const email=$("authEmail").value.trim(),password=$("authPassword").value;
     if(!email||!password){setAuthStatus("أدخل البريد الإلكتروني وكلمة المرور.",true);return;}
@@ -453,6 +460,7 @@
   });
   $("signInBtn").addEventListener("click",()=>signIn().catch(e=>setAuthStatus(e.message,true)));
   $("signUpBtn").addEventListener("click",()=>signUp().catch(e=>setAuthStatus(e.message,true)));
+  $("forgotPasswordBtn").addEventListener("click",()=>sendLoginPasswordReset().catch(e=>setAuthStatus("تعذر إرسال رابط الاستعادة.",true)));
   $("saveProfileBtn").addEventListener("click",()=>saveAccountProfile().catch(e=>setAccountFeedback(e.message,true)));
   $("refreshUsersBtn").addEventListener("click",()=>loadAdminUsers().catch(e=>setAdminFeedback(e.message,true)));
   $("adminUsersBody").addEventListener("click",event=>{
