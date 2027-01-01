@@ -245,12 +245,14 @@
 
       <section class="projects-section">
         <div class="section-heading"><div><h2>قائمة المشاريع</h2><p>أضف مشاريعك وحدّث حالتها وروابطها في أي وقت.</p></div><span class="project-total" id="visibleCount">0 مشروع</span></div>
-        <div class="toolbar">
+        <div class="toolbar" id="projectsToolbar">
           <label class="search-box"><span>⌕</span><input id="searchInput" type="search" placeholder="ابحث عن مشروع..." autocomplete="off"></label>
           <select id="categoryFilter" aria-label="تصفية حسب المجال"><option value="all">كل المجالات</option><option>مواقع ويب</option><option>تطبيقات</option><option>ذكاء اصطناعي</option><option>بوتات وأتمتة</option><option>محتوى رقمي</option><option>أخرى</option></select>
           <select id="statusFilter" aria-label="تصفية حسب الحالة"><option value="all">كل الحالات</option><option value="idea">فكرة</option><option value="active">قيد التنفيذ</option><option value="paused">متوقف</option><option value="completed">مكتمل</option></select>
+          <button class="btn btn-ghost" id="trashToggleBtn" type="button">سلة المحذوفات</button>
         </div>
         <div id="projectsGrid" class="projects-grid"></div>
+        <div id="trashPanel" class="trash-panel" hidden></div>
         <div id="emptyState" class="empty-state" hidden><div class="empty-symbol">✧</div><h3>لا توجد مشاريع هنا بعد</h3><p>ابدأ بإضافة مشروعك الأول لتنظيم عملك.</p><button class="btn btn-primary" id="emptyAddBtn">＋ أضف مشروعاً</button></div>
       </section>
       <footer class="footer"><span>AI Projects Hub</span><span>صُنع لتنظيم عملك الرقمي <b>✦</b></span></footer>
