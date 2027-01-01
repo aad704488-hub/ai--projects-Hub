@@ -164,7 +164,8 @@
     const expiry=subscription?.expires_at?new Date(subscription.expires_at).toLocaleDateString("ar-DZ"):"دون تاريخ انتهاء";
     const isCurrent=subscription?.status==="active"&&(!subscription.expires_at||new Date(subscription.expires_at)>new Date());
     $("accountPlanStatus").textContent=(names[subscription?.status]||"نشطة")+" · "+(isCurrent?"سارية":"تُطبق الحصة المجانية")+" · "+expiry;
-    if(plan&&isCurrent)accountProjectLimit=Number(plan.max_projects)||accountProjectLimit;
+    const freePlan=(plans||[]).find(item=>item.slug==="free");
+    accountProjectLimit=Number(isCurrent?plan?.max_projects:freePlan?.max_projects)||10;
     renderAccountQuota();
     const currentSlug=plan?.slug||"free";
     $("availablePlans").innerHTML=(plans||[]).map(item=>{
