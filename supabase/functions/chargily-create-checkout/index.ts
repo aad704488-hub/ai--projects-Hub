@@ -54,6 +54,19 @@ Deno.serve(async (req: Request) => {
     if (authError || !authData.user) return json({ error: "Invalid session" }, 401, allowedOrigin);
     const userId = authData.user.id;
 
+    // Do not allow suspended, blocked, or unprovisioned accounts to initiate checkout.
+    // This server-side check is intentional: an already-issued access token may remain valid
+    // after an administrator changes the account status.
+    const { data: profile, error: profileError } = await supabaseAdmin
+      .from("profiles")
+      .select("account_status")
+      .eq("id", userId)
+      .maybeSingle();
+    if (profileError) throw profileError;
+    if (!profile || profile.account_status !== "active") {
+      return json({ error: "This account is not allowed to create payments" }, 403, allowedOrigin);
+    }
+
     const body = await req.json().catch(() => ({}));
     const slug = body?.plan_slug;
     if (typeof slug !== "string" || !["pro", "business"].includes(slug)) {
