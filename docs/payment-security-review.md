@@ -47,3 +47,49 @@ The repository source for `supabase/functions/chargily-webhook/index.ts`:
 ## Conclusion
 
 No direct client-side path to mark a payment as paid or assign a subscription was found. The reviewed webhook path requires a valid HMAC signature and routes activation through the atomic, service-role-only database function. Live payment readiness still depends on verifying the deployed Edge Function versions and server-side secrets, then performing a controlled provider sandbox integration test.
+
+
+## Follow-up: checkout and Storage security
+
+Date: 2027-01-02
+
+### Checkout account-status enforcement
+
+The `chargily-create-checkout` Edge Function now checks `profiles.account_status` after validating the bearer token with Supabase Auth and before reading the plan or creating a payment record.
+
+- Only a profile with `account_status = 'active'` can initiate checkout.
+- Missing profiles and non-active statuses are rejected with HTTP 403.
+- Profile lookup errors fail closed through the function's error handler.
+- This covers still-valid access tokens after an administrator suspends or blocks an account.
+- The updated function was committed to GitHub and deployed to Supabase.
+- Supabase reports the function as ACTIVE, version 2, with JWT verification enabled. The deployed source was read back and the account-status check was confirmed.
+
+### Storage bucket configuration
+
+The connected project currently has one bucket:
+
+- Bucket: `project-attachments`
+- Visibility: private
+- Maximum object size: 10 MiB
+- Allowed types: PDF, PNG, JPEG, WebP, plain text, CSV, DOC/DOCX, XLS/XLSX, PPT/PPTX.
+
+### Storage object policies
+
+Four policies exist on `storage.objects`, all scoped to the `authenticated` role:
+
+- INSERT: upload only into a first-level folder matching the caller's `auth.uid()`.
+- SELECT: read only objects whose first-level folder matches the caller's `auth.uid()`.
+- UPDATE: both the existing object and resulting object must remain in the caller's folder.
+- DELETE: delete only objects in the caller's folder.
+
+There are no policies for `anon`. Although standard Storage object table grants include privileges for `anon`, RLS has no anonymous policy permitting access to this private bucket. The bucket's private setting also prevents public object URLs from exposing files.
+
+The application source scan found deletion of attachment paths only when they begin with the authenticated user's UUID and the selected project ID. It did not identify a complete upload/download UI path in the current `app.js` scan, so a full client-side attachment lifecycle review remains open.
+
+### Verification limits and remaining work
+
+- Storage configuration and policy definitions were read directly from PostgreSQL metadata.
+- No real second user was available to run cross-account Storage access tests. A positive/negative two-user test should be completed after creating a separate non-admin test account.
+- No files were uploaded, downloaded, or deleted during this review.
+- No Netlify deployment was performed.
+- Remaining work: inspect and test the actual attachment upload/download workflow when present, then run cross-user Storage isolation tests with two real accounts. Keep the bucket private; do not add public read policies.
