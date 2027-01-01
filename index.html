@@ -67,6 +67,11 @@
         <label class="field">المجال<select id="projectCategory"><option>مواقع ويب</option><option>تطبيقات</option><option>ذكاء اصطناعي</option><option>بوتات وأتمتة</option><option>محتوى رقمي</option><option>أخرى</option></select></label>
         <label class="field">الحالة<select id="projectStatus"><option value="idea">فكرة</option><option value="active">قيد التنفيذ</option><option value="paused">متوقف</option><option value="completed">مكتمل</option></select></label>
       </div>
+      <div class="field-row">
+        <label class="field">الأولوية<select id="projectPriority"><option value="low">منخفضة</option><option value="medium" selected>متوسطة</option><option value="high">عالية</option><option value="urgent">عاجلة</option></select></label>
+        <label class="field">نسبة الإنجاز (%)<input id="projectProgress" type="number" min="0" max="100" value="0" inputmode="numeric"></label>
+      </div>
+      <label class="field">الموعد النهائي<input id="projectDueDate" type="date"></label>
       <label class="field">وصف مختصر<textarea id="projectDescription" rows="3" maxlength="500" placeholder="ما الهدف من هذا المشروع؟"></textarea></label>
       <div class="field-row">
         <label class="field">رابط GitHub<input id="projectGithub" type="url" placeholder="https://github.com/..."></label>
