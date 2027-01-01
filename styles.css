@@ -315,3 +315,26 @@ input,select,textarea{max-width:100%}
 .account-event-row span,.account-event-row small,.account-event-row time{color:var(--muted);overflow-wrap:anywhere}
 .account-event-row time{white-space:nowrap;font-size:.82rem}
 @media(max-width:650px){.account-event-row{flex-direction:column;gap:6px}}
+
+.notification-center{margin:18px 0;padding:20px;border:1px solid var(--border);border-radius:18px;background:var(--panel)}
+.notification-center-head,.notification-item-meta{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.notification-center-head h2{display:flex;align-items:center;gap:9px;margin:0;font-size:1.15rem}
+.notification-center-head p{margin:6px 0 0;color:var(--muted);font-size:.9rem}
+.notification-count{display:inline-flex;align-items:center;justify-content:center;min-width:23px;height:23px;padding:0 6px;border-radius:99px;background:var(--accent);color:white;font-size:.78rem}
+.notification-actions{display:flex;gap:8px;flex-wrap:wrap}
+.notification-feedback{min-height:1.2em;color:var(--muted);font-size:.84rem}
+.notifications-list{display:grid;gap:10px}
+.notification-item{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;padding:14px;border:1px solid var(--border);border-radius:13px}
+.notification-item.is-unread{border-inline-start:4px solid var(--accent);background:var(--surface)}
+.notification-item-main{min-width:0;display:grid;gap:6px}
+.notification-item-meta{justify-content:flex-start;color:var(--muted);font-size:.78rem}
+.notification-item-meta time{margin-inline-start:auto}
+.notification-item b{font-size:.96rem}
+.notification-item p{margin:0;color:var(--muted);line-height:1.65;overflow-wrap:anywhere}
+.notification-compose-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:end}
+.notification-compose-grid .field{display:grid;gap:7px}
+.notification-compose-grid input,.notification-compose-grid select,.notification-compose-grid textarea{width:100%;min-width:0}
+.notification-compose-body{grid-column:1 / -1}
+.notification-compose-grid textarea{resize:vertical}
+.notification-compose-grid button{justify-self:start}
+@media(max-width:650px){.notification-center-head{align-items:flex-start;flex-direction:column}.notification-item{flex-direction:column}.notification-compose-grid{grid-template-columns:1fr}.notification-compose-body{grid-column:auto}}
