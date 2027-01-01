@@ -160,6 +160,12 @@
         </div>
         <p id="adminNotificationFeedback" class="admin-feedback" role="status" aria-live="polite"></p>
       </section>
+<section class="admin-requests-panel admin-support-panel" aria-label="إدارة تذاكر الدعم">
+<div class="admin-requests-heading"><div><h3>تذاكر الدعم الفني</h3><p>راجع طلبات المستخدمين، أجب عنها، وحدّث الحالة والأولوية.</p></div><div class="admin-payment-tools"><select id="adminSupportStatusFilter" aria-label="تصفية تذاكر الدعم"><option value="all">كل الحالات</option><option value="open">مفتوحة</option><option value="in_progress">قيد المعالجة</option><option value="waiting_user">بانتظار المستخدم</option><option value="resolved">تم الحل</option><option value="closed">مغلقة</option></select><button class="btn btn-ghost" id="refreshAdminSupportBtn" type="button">تحديث</button></div></div>
+<p class="admin-feedback" id="adminSupportFeedback" role="status" aria-live="polite"></p><div class="support-layout"><div id="adminSupportTicketsList" class="support-ticket-list"><p class="activity-empty">جارٍ تحميل التذاكر...</p></div>
+<div class="support-thread" id="adminSupportThread" hidden><div class="support-thread-head"><div><h3 id="adminSupportThreadTitle">المحادثة</h3><p id="adminSupportThreadMeta"></p></div></div>
+<div class="support-admin-controls"><label class="field">الحالة<select id="adminSupportStatus"><option value="open">مفتوحة</option><option value="in_progress">قيد المعالجة</option><option value="waiting_user">بانتظار المستخدم</option><option value="resolved">تم الحل</option><option value="closed">مغلقة</option></select></label><label class="field">الأولوية<select id="adminSupportPriority"><option value="low">منخفضة</option><option value="normal">عادية</option><option value="high">عالية</option></select></label><button class="btn btn-ghost" id="adminSupportSaveBtn" type="button">حفظ الحالة والأولوية</button></div>
+<div id="adminSupportThreadMessages" class="support-thread-messages"></div><textarea id="adminSupportReply" rows="3" maxlength="5000" placeholder="اكتب رد فريق الدعم..."></textarea><button class="btn btn-primary" id="adminSupportReplyBtn" type="button">إرسال الرد</button><p class="support-feedback" id="adminSupportThreadFeedback" role="status"></p></div></div></section>
 </section>
 
       
@@ -189,6 +195,17 @@
         </div>
       </section>
 
+<section class="support-panel" id="userSupportPanel" hidden aria-label="الدعم الفني">
+<div class="section-heading"><div><h2>الدعم الفني</h2><p>أنشئ تذكرة جديدة وتابع ردود فريق الدعم من هنا.</p></div><button class="btn btn-ghost" id="refreshUserSupportBtn" type="button">تحديث التذاكر</button></div>
+<div class="support-create-grid">
+<label class="field">عنوان المشكلة<input id="newSupportSubject" maxlength="160" placeholder="مثال: مشكلة في حفظ المشروع"></label>
+<label class="field">نوع الطلب<select id="newSupportCategory"><option value="general">استفسار عام</option><option value="technical">مشكلة تقنية</option><option value="billing">الفواتير والاشتراك</option><option value="account">الحساب</option><option value="feature">اقتراح ميزة</option></select></label>
+<label class="field">الأولوية<select id="newSupportPriority"><option value="normal">عادية</option><option value="low">منخفضة</option><option value="high">عالية</option></select></label>
+<label class="field support-description-field">وصف المشكلة<textarea id="newSupportDescription" rows="3" maxlength="5000" placeholder="اشرح المشكلة والخطوات التي أدت إليها..."></textarea></label>
+<button class="btn btn-primary" id="createSupportTicketBtn" type="button">إرسال التذكرة</button></div>
+<p class="support-feedback" id="userSupportFeedback" role="status" aria-live="polite"></p>
+<div class="support-layout"><div><h3>تذاكري</h3><div id="userSupportTicketsList" class="support-ticket-list"><p class="activity-empty">لا توجد تذاكر بعد.</p></div></div>
+<div class="support-thread" id="userSupportThread" hidden><div class="support-thread-head"><div><h3 id="userSupportThreadTitle">المحادثة</h3><p id="userSupportThreadMeta"></p></div></div><div id="userSupportThreadMessages" class="support-thread-messages"></div><textarea id="userSupportReply" rows="3" maxlength="5000" placeholder="اكتب ردك هنا..."></textarea><button class="btn btn-primary" id="userSupportReplyBtn" type="button">إرسال الرد</button><p class="support-feedback" id="userSupportThreadFeedback" role="status"></p></div></div></section>
       <section class="activity-panel" id="activityPanel" hidden aria-label="سجل نشاط الحساب">
         <div class="section-heading"><div><h2>سجل النشاط</h2><p>متابعة آخر عمليات إنشاء المشاريع وتعديلها وحذفها في حسابك.</p></div><button class="btn btn-ghost" id="refreshActivityBtn" type="button">تحديث السجل</button></div>
         <p class="activity-feedback" id="activityFeedback" role="status" aria-live="polite"></p>
