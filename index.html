@@ -76,6 +76,15 @@
 
       <section class="admin-panel" id="adminPanel" hidden aria-label="لوحة إدارة المستخدمين">
         <div class="section-heading"><div><h2>إدارة المستخدمين</h2><p>عرض الحسابات وتعيين الأدوار. لا يمكن للمستخدم العادي الوصول إلى هذه البيانات.</p></div><button class="btn btn-ghost" id="refreshUsersBtn" type="button">تحديث القائمة</button></div>
+        <div class="admin-dashboard">
+          <div class="admin-dashboard-head"><div><h3>نظرة عامة على المنصة</h3><p>إحصاءات مجمّعة وآخر الأنشطة المسجلة لجميع الحسابات.</p></div><button class="btn btn-ghost" id="refreshAdminDashboardBtn" type="button">تحديث الملخص</button></div>
+          <div class="admin-stat-grid">
+            <article class="admin-stat"><span>إجمالي المستخدمين</span><strong id="adminUserCount">—</strong></article>
+            <article class="admin-stat"><span>إجمالي المشاريع</span><strong id="adminProjectCount">—</strong></article>
+            <article class="admin-stat"><span>المشاريع المكتملة</span><strong id="adminCompletedProjectCount">—</strong></article>
+          </div>
+          <div class="admin-global-activity"><div class="admin-global-activity-head"><h3>أحدث أنشطة المنصة</h3><p id="adminDashboardFeedback" class="admin-feedback" role="status" aria-live="polite"></p></div><div id="adminActivityList" class="activity-list"><p class="activity-empty">اضغط تحديث الملخص لتحميل الأنشطة.</p></div></div>
+        </div>
         <div class="admin-toolbar">
           <label class="admin-search"><span aria-hidden="true">⌕</span><input id="adminSearch" type="search" placeholder="ابحث بالبريد أو الاسم..." autocomplete="off" aria-label="البحث عن مستخدم"></label>
           <select id="adminRoleFilter" aria-label="تصفية حسب الدور"><option value="all">كل الأدوار</option><option value="admin">المديرون</option><option value="user">المستخدمون</option></select>
