@@ -48,9 +48,12 @@
     $("attachmentPicker").value="";draw();
   });
   async function signedOpen(item){
+    const popup=window.open("about:blank","_blank");
+    if(!popup){feedback("اسمح بالنوافذ المنبثقة لفتح المرفق، ثم أعد المحاولة.",true);return;}
     const {data,error}=await client.storage.from(BUCKET).createSignedUrl(item.path,60);
-    if(error){feedback("تعذر فتح الملف: "+error.message,true);return;}
-    window.open(data.signedUrl,"_blank","noopener,noreferrer");
+    if(error){popup.close();feedback("تعذر فتح الملف: "+error.message,true);return;}
+    popup.opener=null;
+    popup.location.href=data.signedUrl;
   }
   $("attachmentItems").addEventListener("click",async e=>{
     const row=e.target.closest(".attachment-item");
