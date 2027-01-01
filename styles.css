@@ -356,3 +356,19 @@ input,select,textarea{max-width:100%}
 .support-message-head{display:flex;justify-content:space-between;gap:8px}.support-admin-controls{display:flex;gap:10px;align-items:end;flex-wrap:wrap;padding:10px 0}
 .support-admin-controls .field{display:grid;gap:5px}.support-admin-controls select{min-width:135px}
 @media(max-width:760px){.support-layout,.support-create-grid{grid-template-columns:1fr}.support-description-field{grid-column:auto}.support-ticket-row{align-items:flex-start}}
+
+.account-security-panel{margin:16px 0;padding:18px;border:1px solid var(--line);border-radius:16px;background:#fff}
+.security-panel-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}.security-panel-heading p{margin:6px 0;color:var(--muted);font-size:.85rem}
+.security-panel-heading>div:last-child{display:flex;gap:8px;flex-wrap:wrap}
+.security-session-list,.security-event-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;margin:12px 0}
+.security-session-card,.security-event-row{padding:12px;border:1px solid var(--line);border-radius:12px;background:#fff;min-width:0}
+.security-session-top{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.security-session-card p{margin:7px 0;color:var(--muted);font-size:.82rem;overflow-wrap:anywhere}
+.security-session-card small{color:var(--muted);font-size:.74rem;overflow-wrap:anywhere}
+.security-session-badge{font-size:.72rem;padding:4px 8px;border-radius:30px;background:#eef1f6;color:#465064;white-space:nowrap}
+.security-session-badge.current{background:#e8f5ee;color:#23764d}.security-session-badge.security-failed{background:#fff0ef;color:#a63d35}
+.security-event-row{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.security-event-row>div{display:grid;gap:5px;min-width:0}.security-event-row small{color:var(--muted);font-size:.76rem;overflow-wrap:anywhere}
+.security-note{font-size:.78rem;color:var(--muted);line-height:1.7;margin-top:12px}
+.admin-security-panel h4{margin:18px 0 8px}
+@media(max-width:640px){.security-panel-heading{display:grid}.security-panel-heading>div:last-child{width:100%}.security-panel-heading button{flex:1}}
