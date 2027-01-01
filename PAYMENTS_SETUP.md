@@ -50,3 +50,23 @@
 - يرفض معالج قاعدة البيانات المبلغ غير المطابق، ويمنع معالجة الحدث المكرر.
 - لا تضع مفاتيح API أو ملفات `.env` في المستودع.
 - لم يتم نشر واجهة الموقع على Netlify ضمن هذا العمل.
+
+
+## Administrator payment management
+
+The administrator panel includes a payment-management section with status filtering and summary totals. It displays the customer email/name, plan, amount in DZD, provider, payment status, creation date, and confirmed payment date. It does not expose checkout URLs, provider checkout identifiers, signatures, or API secrets.
+
+The frontend calls `public.admin_list_subscription_payments(p_status, p_limit)`. The function:
+- Requires a signed-in user whose `profiles.role` is `admin`.
+- Accepts only `all`, `pending`, `paid`, `failed`, `canceled`, or `expired`.
+- Caps the visible list at 200 rows (the dashboard requests 100).
+- Returns aggregate counts and the total amount of confirmed payments across all records.
+- Is executable by `authenticated` because the administrator UI calls it; the function enforces the administrator check internally. It is revoked from `anon` and `public`.
+
+The `subscription_payments` table has RLS enabled and a SELECT policy limiting ordinary authenticated users to their own payment rows. The administrator RPC is a separate, guarded path.
+
+Verification performed:
+- Confirmed RLS is enabled and the owner-only SELECT policy exists.
+- Confirmed anonymous execution is denied.
+- Confirmed a non-administrator authenticated identity receives SQLSTATE `42501` (Administrator access required).
+- Confirmed the payment table currently contains no transaction rows; no live or test payment was initiated.
