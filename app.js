@@ -529,16 +529,33 @@
   }
   async function syncOneProject(project, owner=authUser){
     if(!owner || !supabaseClient || !authUser || authUser.id!==owner.id) return;
-    const {data:rows,error:findError}=await supabaseClient.from("projects").select("id").eq("user_id",owner.id).filter("data->>id","eq",String(project.id)).limit(1);
+    const {data:rows,error:findError}=await supabaseClient.from("projects").select("id,version").eq("user_id",owner.id).filter("data->>id","eq",String(project.id)).limit(1);
     if(findError) throw findError;
     if(!authUser || authUser.id!==owner.id) return;
+    const cloudData={...project};
+    delete cloudData._cloudVersion;
     if(rows && rows.length){
-      const {error}=await supabaseClient.from("projects").update({data:project,updated_at:new Date().toISOString()}).eq("id",rows[0].id).eq("user_id",owner.id);
+      const currentVersion=Number(rows[0].version);
+      const expectedVersion=Number(project._cloudVersion??currentVersion);
+      if(expectedVersion!==currentVersion){
+        const conflict=new Error("SYNC_CONFLICT: تغيّر هذا المشروع على جهاز آخر. لم يتم استبدال النسخة السحابية.");
+        conflict.code="SYNC_CONFLICT";
+        throw conflict;
+      }
+      const {data:updatedRows,error}=await supabaseClient.from("projects").update({data:cloudData}).eq("id",rows[0].id).eq("user_id",owner.id).eq("version",expectedVersion).select("version");
       if(error) throw error;
+      if(!updatedRows||updatedRows.length!==1){
+        const conflict=new Error("SYNC_CONFLICT: وصل تعديل أحدث من جهاز آخر. أعد تحميل المشروع قبل المتابعة.");
+        conflict.code="SYNC_CONFLICT";
+        throw conflict;
+      }
+      project._cloudVersion=Number(updatedRows[0].version);
     } else {
-      const {error}=await supabaseClient.from("projects").insert({user_id:owner.id,data:project});
+      const {data:inserted,error}=await supabaseClient.from("projects").insert({user_id:owner.id,data:cloudData}).select("version").single();
       if(error) throw error;
+      project._cloudVersion=Number(inserted.version);
     }
+    localStorage.setItem(storageKey,JSON.stringify(projects));
   }
   async function syncAllProjects(){
     if(!authUser || !supabaseClient || !cloudReady) return;
@@ -547,7 +564,7 @@
     const snapshot=projects.slice();
     syncInProgress=true;
     try{
-      const {data:cloudRows,error}=await supabaseClient.from("projects").select("id,data").eq("user_id",owner.id);
+      const {data:cloudRows,error}=await supabaseClient.from("projects").select("id,data,version").eq("user_id",owner.id);
       if(error) throw error;
       if(!authUser || authUser.id!==owner.id) return;
       const {data:quotaRow,error:quotaError}=await supabaseClient.from("user_project_quotas").select("max_projects").eq("user_id",owner.id).maybeSingle();
@@ -577,15 +594,15 @@
     }
   }
   async function loadAccountProjects(user){
-    const {data:rows,error}=await supabaseClient.from("projects").select("data").eq("user_id",user.id);
+    const {data:rows,error}=await supabaseClient.from("projects").select("data,version").eq("user_id",user.id);
     if(error) throw error;
     if(!authUser || authUser.id!==user.id) return;
     const local=loadProjects();
     const combined=new Map();
-    for(const row of (rows||[])) if(row.data && typeof row.data.id==="string") combined.set(row.data.id,row.data);
+    for(const row of (rows||[])) if(row.data && typeof row.data.id==="string") combined.set(row.data.id,{...row.data,_cloudVersion:Number(row.version)});
     for(const item of local){
       const cloud=combined.get(item.id);
-      if(!cloud || String(item.updatedAt||"")>=String(cloud.updatedAt||"")) combined.set(item.id,item);
+      if(!cloud || String(item.updatedAt||"")>=String(cloud.updatedAt||"")) combined.set(item.id,{...item,...(cloud?{_cloudVersion:Number(cloud._cloudVersion)}:{})});
     }
     if(!authUser || authUser.id!==user.id) return;
     projects=[...combined.values()];
