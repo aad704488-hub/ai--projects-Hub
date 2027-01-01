@@ -1,6 +1,6 @@
 (() => {
   "use strict";
-  const KEY="ai-projects-hub-v1", BUCKET="project-attachments", LIMIT=10*1024*1024;
+  const KEY="ai-projects-hub-v1", BUCKET="project-attachments", LIMIT=10*1024*1024, ACCOUNT_LIMIT=100*1024*1024;
   const mimeByExt={pdf:"application/pdf",png:"image/png",jpg:"image/jpeg",jpeg:"image/jpeg",webp:"image/webp",txt:"text/plain",csv:"text/csv",doc:"application/msword",docx:"application/vnd.openxmlformats-officedocument.wordprocessingml.document",xls:"application/vnd.ms-excel",xlsx:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",ppt:"application/vnd.ms-powerpoint",pptx:"application/vnd.openxmlformats-officedocument.presentationml.presentation"};
   const $=id=>document.getElementById(id);
   let client=null,user=null,projectId=null,existing=[],pending=[],removed=[];
@@ -17,12 +17,15 @@
   function safeName(name){return String(name).normalize("NFKD").replace(/[^a-zA-Z0-9._-]/g,"_").replace(/^\.+/,"").slice(-100)||"file";}
   function escape(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
   function feedback(msg,error){$("attachmentsFeedback").textContent=msg;$("attachmentsFeedback").classList.toggle("auth-error",!!error);}
+  function storageUsage(){return getProjects().reduce((sum,p)=>sum+(Array.isArray(p.attachments)?p.attachments.reduce((n,a)=>n+Math.max(0,Number(a.size)||0),0):0),0);}
+  function renderStorageSummary(){const projects=getProjects();const files=projects.reduce((n,p)=>n+(Array.isArray(p.attachments)?p.attachments.length:0),0);const used=storageUsage();const percent=Math.min(100,used/ACCOUNT_LIMIT*100);const text=$("cloudStorageText");if(text)text.textContent=used>=ACCOUNT_LIMIT?"اكتملت المساحة المخصصة للحساب. احذف ملفات غير ضرورية لتحرير مساحة.":"المساحة المخصصة للحساب: 100 MB. يمكنك إدارة الملفات من أزرار المرفقات داخل المشاريع.";if($("cloudStoragePercent"))$("cloudStoragePercent").textContent=Math.round(percent)+"%";if($("cloudStorageBar"))$("cloudStorageBar").style.width=percent+"%";if($("cloudStorageFiles"))$("cloudStorageFiles").textContent=files+" ملف";if($("cloudStorageUsed"))$("cloudStorageUsed").textContent=(used/1048576).toFixed(2)+" MB من 100 MB";}
   function draw(){
     const rows=existing.map((a,i)=>'<div class="attachment-item"><span class="attachment-name">📎 '+escape(a.name)+'<small>'+(Number(a.size||0)/1048576).toFixed(2)+' MB</small></span><button type="button" class="attachment-remove" data-remove-existing="'+i+'">إزالة</button></div>');
     const fresh=pending.map((a,i)=>'<div class="attachment-item attachment-pending"><span class="attachment-name">＋ '+escape(a.name)+'<small>'+(a.size/1048576).toFixed(2)+' MB · لم يُرفع بعد</small></span><button type="button" class="attachment-remove" data-remove-pending="'+i+'">إزالة</button></div>');
     $("attachmentItems").innerHTML=rows.concat(fresh).join("")||'<p class="task-empty">لا توجد مرفقات.</p>';
   }
   async function openDialog(id){
+    renderStorageSummary();
     if(!client){alert("إعداد Supabase غير متاح حالياً.");return;}
     try{
       await authReady;
@@ -48,6 +51,7 @@
       const ext=file.name.split(".").pop().toLowerCase();
       if(!mimeByExt[ext]){feedback("نوع الملف غير مسموح: "+file.name,true);continue;}
       if(file.size>LIMIT){feedback("الملف يتجاوز الحد الأقصى 10 MB: "+file.name,true);continue;}
+      if(storageUsage()+pending.reduce((n,f)=>n+f.size,0)+file.size>ACCOUNT_LIMIT){feedback("لن تتم إضافة الملف: ستتجاوز مساحة الحساب المخصصة البالغة 100 MB.",true);continue;}
       if(existing.length+pending.length>=10){feedback("الحد الأقصى 10 ملفات لكل مشروع.",true);break;}
       pending.push(file);
     }
@@ -102,7 +106,7 @@
         if(error)throw error;
       }
       databaseSaved=true;
-      saveLocal(list);
+      saveLocal(list);renderStorageSummary();
       existing=nextAttachments.slice();pending=[];removed=[];draw();$("attachmentPicker").value="";
       if(removedAfterSave.length){
         const ownedRemoved=removedAfterSave.map(a=>a.path).filter(path=>typeof path==="string"&&path.startsWith(user.id+"/"+projectId+"/"));
@@ -117,6 +121,8 @@
       feedback("تعذر إكمال العملية: "+(err.message||"خطأ غير معروف")+".",true);
     }finally{$("attachmentsSave").disabled=false;}
   });
+  window.addEventListener("aihub:projects-updated",renderStorageSummary);
+  authReady.then(renderStorageSummary).catch(()=>{});
   function close(){if($("attachmentsDialog").open)$("attachmentsDialog").close();}
   $("attachmentsClose").addEventListener("click",close);$("attachmentsCancel").addEventListener("click",close);
 })();
