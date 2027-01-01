@@ -43,7 +43,8 @@
     localStorage.setItem(storageKey, JSON.stringify(projects));
     if(authUser && cloudReady) syncAllProjects().catch(error=>{
       const quotaError=String(error.message||"").includes("PROJECT_QUOTA_EXCEEDED");
-      setAuthStatus(quotaError?"تم الحفظ محلياً، لكن تجاوزت حصة المشاريع السحابية. احذف مشروعاً أو اطلب من المدير زيادة الحصة.":"تم الحفظ محلياً؛ تعذرت المزامنة الآن. ستتم المحاولة عند الاتصال مجدداً.",true);
+      const conflictError=error.code==="SYNC_CONFLICT"||String(error.message||"").includes("SYNC_CONFLICT");
+      setAuthStatus(quotaError?"تم الحفظ محلياً، لكن تجاوزت حصة المشاريع السحابية. احذف مشروعاً أو اطلب من المدير زيادة الحصة.":conflictError?"تم الاحتفاظ بالتعديل المحلي. يوجد تعارض مع نسخة سحابية أحدث؛ أوقفنا المزامنة التلقائية لهذا التعديل لتجنب فقدان البيانات.":"تم الحفظ محلياً؛ تعذرت المزامنة الآن. ستتم المحاولة عند عودة الاتصال.",true);
     });
   }
   function setAuthStatus(message, isError=false){
@@ -602,6 +603,11 @@
     for(const row of (rows||[])) if(row.data && typeof row.data.id==="string") combined.set(row.data.id,{...row.data,_cloudVersion:Number(row.version)});
     for(const item of local){
       const cloud=combined.get(item.id);
+      if(cloud && Number.isFinite(Number(item._cloudVersion)) && Number(item._cloudVersion)!==Number(cloud._cloudVersion)){
+        const conflict=new Error("SYNC_CONFLICT: توجد نسخة أحدث من هذا المشروع في السحابة. احتفظنا بالنسخة المحلية ولم ندمجها تلقائياً.");
+        conflict.code="SYNC_CONFLICT";
+        throw conflict;
+      }
       if(!cloud || String(item.updatedAt||"")>=String(cloud.updatedAt||"")) combined.set(item.id,{...item,...(cloud?{_cloudVersion:Number(cloud._cloudVersion)}:{})});
     }
     if(!authUser || authUser.id!==user.id) return;
