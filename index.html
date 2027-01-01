@@ -75,6 +75,10 @@
           <div class="quota-copy"><b>حصة المشاريع</b><span id="accountQuotaText">جارٍ تحميل الحصة...</span></div>
           <div class="quota-track"><span id="accountQuotaBar"></span></div>
         </div>
+        <section class="account-plan-panel" id="accountPlanPanel" aria-label="خطة الحساب">
+          <div class="plan-panel-heading"><div><b>خطتك الحالية</b><p id="accountPlanStatus">جارٍ تحميل الاشتراك...</p></div><span class="plan-current-badge" id="accountPlanName">—</span></div>
+          <div id="availablePlans" class="available-plans"><p class="activity-empty">جارٍ تحميل الخطط...</p></div>
+        </section>
         <p class="account-feedback" id="accountFeedback" role="status" aria-live="polite"></p>
       </section>
 
@@ -94,7 +98,7 @@
           <select id="adminRoleFilter" aria-label="تصفية حسب الدور"><option value="all">كل الأدوار</option><option value="admin">المديرون</option><option value="user">المستخدمون</option></select>
         </div>
         <p class="admin-feedback" id="adminFeedback" role="status" aria-live="polite"></p>
-        <div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>البريد الإلكتروني</th><th>الاسم</th><th>الدور</th><th>تاريخ التسجيل</th><th>المشاريع / الحصة</th><th>الإجراء</th></tr></thead><tbody id="adminUsersBody"><tr><td colspan="6">اضغط تحديث القائمة لتحميل الحسابات.</td></tr></tbody></table></div>
+        <div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>البريد الإلكتروني</th><th>الاسم</th><th>الدور</th><th>تاريخ التسجيل</th><th>الخطة</th><th>المشاريع / الحصة</th><th>الإجراء</th></tr></thead><tbody id="adminUsersBody"><tr><td colspan="7">اضغط تحديث القائمة لتحميل الحسابات.</td></tr></tbody></table></div>
       </section>
 
       <section class="welcome-strip">
