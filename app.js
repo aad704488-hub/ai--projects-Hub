@@ -26,7 +26,50 @@
     $("authTitle").textContent=authUser ? "الحساب متصل" : "المزامنة السحابية";
     $("authControls").hidden=Boolean(authUser);
     $("signOutBtn").hidden=!authUser;
-    if(authUser) setAuthStatus("تم تسجيل الدخول: "+authUser.email+" — مزامنة المشاريع مفعّلة.");
+    $("accountPanel").hidden=!authUser;
+    if(authUser){
+      $("profileEmail").value=authUser.email||"";
+      setAuthStatus("تم تسجيل الدخول: "+authUser.email+" — مزامنة المشاريع مفعّلة.");
+    }
+  }
+  function setAccountFeedback(message,isError=false){
+    const el=$("accountFeedback");el.textContent=message;el.classList.toggle("auth-error",Boolean(isError));
+  }
+  async function loadAccountProfile(){
+    if(!authUser||!supabaseClient)return;
+    const {data,error}=await supabaseClient.from("profiles").select("full_name,role").eq("id",authUser.id).maybeSingle();
+    if(error){setAccountFeedback("تعذر تحميل الملف الشخصي. تأكد من تنفيذ تحديث قاعدة البيانات: "+error.message,true);return;}
+    $("profileName").value=data?.full_name||authUser.user_metadata?.full_name||"";
+    $("accountRole").textContent=data?.role==="admin"?"مدير":"مستخدم";
+  }
+  async function saveAccountProfile(){
+    const fullName=$("profileName").value.trim();
+    if(fullName.length>80){setAccountFeedback("الاسم طويل جداً.",true);return;}
+    const {error}=await supabaseClient.from("profiles").update({full_name:fullName}).eq("id",authUser.id);
+    if(error){setAccountFeedback("تعذر حفظ الاسم: "+error.message,true);return;}
+    setAccountFeedback("تم حفظ الاسم.");
+  }
+  async function changeAccountEmail(){
+    const email=$("newEmail").value.trim();
+    if(!email||!email.includes("@")){setAccountFeedback("أدخل بريداً إلكترونياً صحيحاً.",true);return;}
+    const {error}=await supabaseClient.auth.updateUser({email});
+    if(error){setAccountFeedback("تعذر تحديث البريد: "+error.message,true);return;}
+    $("newEmail").value="";
+    setAccountFeedback("أُرسل طلب تأكيد البريد الجديد إذا كان التأكيد مطلوباً. تحقق من صندوق الوارد.");
+  }
+  async function changeAccountPassword(){
+    const password=$("newPassword").value;
+    if(password.length<8){setAccountFeedback("كلمة المرور يجب أن تتكون من 8 أحرف على الأقل.",true);return;}
+    const {error}=await supabaseClient.auth.updateUser({password});
+    if(error){setAccountFeedback("تعذر تحديث كلمة المرور: "+error.message,true);return;}
+    $("newPassword").value="";
+    setAccountFeedback("تم تحديث كلمة المرور بنجاح.");
+  }
+  async function sendPasswordReset(){
+    if(!authUser?.email)return;
+    const {error}=await supabaseClient.auth.resetPasswordForEmail(authUser.email);
+    if(error){setAccountFeedback("تعذر إرسال رابط الاستعادة: "+error.message,true);return;}
+    setAccountFeedback("تم طلب إرسال رابط إعادة التعيين إلى "+authUser.email+".");
   }
   async function syncOneProject(project){
     if(!authUser || !supabaseClient) return;
@@ -80,11 +123,11 @@
     if(error){setAuthStatus("تعذر التحقق من جلسة الحساب.",true);return;}
     authUser=data.session?.user||null;
     updateAuthUI();
-    if(authUser){try{await loadAccountProjects(authUser);}catch(e){setAuthStatus("تعذر تحميل المشاريع السحابية: "+(e.message||"خطأ اتصال"),true);}}
+    if(authUser){try{await loadAccountProfile();await loadAccountProjects(authUser);}catch(e){setAuthStatus("تعذر تحميل بيانات الحساب: "+(e.message||"خطأ اتصال"),true);}}
     supabaseClient.auth.onAuthStateChange((_event,session)=>{
       Promise.resolve().then(async()=>{
         authUser=session?.user||null; updateAuthUI();
-        if(authUser){try{await loadAccountProjects(authUser);}catch(e){setAuthStatus("تعذر تحميل المشاريع: "+(e.message||"خطأ اتصال"),true);}}
+        if(authUser){try{await loadAccountProfile();await loadAccountProjects(authUser);}catch(e){setAuthStatus("تعذر تحميل بيانات الحساب: "+(e.message||"خطأ اتصال"),true);}}
         else setAuthStatus("تم تسجيل الخروج. مشاريع هذا المتصفح ما زالت محفوظة محلياً.");
       });
     });
@@ -298,6 +341,10 @@
   });
   $("signInBtn").addEventListener("click",()=>signIn().catch(e=>setAuthStatus(e.message,true)));
   $("signUpBtn").addEventListener("click",()=>signUp().catch(e=>setAuthStatus(e.message,true)));
+  $("saveProfileBtn").addEventListener("click",()=>saveAccountProfile().catch(e=>setAccountFeedback(e.message,true)));
+  $("changeEmailBtn").addEventListener("click",()=>changeAccountEmail().catch(e=>setAccountFeedback(e.message,true)));
+  $("changePasswordBtn").addEventListener("click",()=>changeAccountPassword().catch(e=>setAccountFeedback(e.message,true)));
+  $("resetPasswordBtn").addEventListener("click",()=>sendPasswordReset().catch(e=>setAccountFeedback(e.message,true)));
   $("signOutBtn").addEventListener("click",async()=>{const {error}=await supabaseClient.auth.signOut();if(error)setAuthStatus(error.message,true);});
   render();
   initializeCloud().catch(e=>setAuthStatus("تعذر الاتصال بـ Supabase: "+(e.message||"خطأ غير متوقع"),true));
