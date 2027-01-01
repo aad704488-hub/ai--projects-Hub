@@ -96,9 +96,8 @@
     a.href=url; a.download="ai-projects-backup-"+new Date().toISOString().slice(0,10)+".json"; a.click();
     URL.revokeObjectURL(url);
   });
-  // Import is intentionally available through the file picker shortcut in the browser console-free UI.
   const importInput=$("importInput");
-  $("exportBtn").addEventListener("contextmenu",event=>{event.preventDefault();importInput.click();});
+  $("importBtn").addEventListener("click",()=>importInput.click());
   importInput.addEventListener("change",async()=>{
     const file=importInput.files?.[0]; if(!file)return;
     try{
