@@ -140,3 +140,73 @@ drop policy if exists "Users can delete own project attachments" on storage.obje
 create policy "Users can delete own project attachments" on storage.objects
 for delete to authenticated
 using (bucket_id='project-attachments' and (storage.foldername(name))[1]=auth.uid()::text);
+
+
+-- Admin-only RPCs. The browser never receives service_role privileges.
+create or replace function public.admin_list_users()
+returns table (
+  id uuid,
+  email text,
+  full_name text,
+  role text,
+  created_at timestamptz
+)
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if not exists (
+    select 1 from public.profiles p
+    where p.id = auth.uid() and p.role = 'admin'
+  ) then
+    raise exception 'Administrator access required' using errcode = '42501';
+  end if;
+
+  return query
+    select u.id, u.email::text, coalesce(p.full_name, ''), coalesce(p.role, 'user'), u.created_at
+    from auth.users u
+    left join public.profiles p on p.id = u.id
+    order by u.created_at desc;
+end;
+$$;
+
+create or replace function public.admin_set_user_role(
+  p_target_user_id uuid,
+  p_new_role text
+)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if not exists (
+    select 1 from public.profiles p
+    where p.id = auth.uid() and p.role = 'admin'
+  ) then
+    raise exception 'Administrator access required' using errcode = '42501';
+  end if;
+
+  if p_new_role not in ('user', 'admin') then
+    raise exception 'Invalid role' using errcode = '22023';
+  end if;
+
+  if p_target_user_id = auth.uid() then
+    raise exception 'You cannot change your own role here' using errcode = '42501';
+  end if;
+
+  update public.profiles
+  set role = p_new_role, updated_at = now()
+  where id = p_target_user_id;
+
+  if not found then
+    raise exception 'User profile not found' using errcode = 'P0002';
+  end if;
+end;
+$$;
+
+revoke all on function public.admin_list_users() from public, anon;
+revoke all on function public.admin_set_user_role(uuid, text) from public, anon;
+grant execute on function public.admin_list_users() to authenticated;
+grant execute on function public.admin_set_user_role(uuid, text) to authenticated;
