@@ -62,3 +62,12 @@ HTML5 · CSS3 · Vanilla JavaScript · Local Storage · Supabase JS v2
 - لتسجيل أحداث Auth في قاعدة البيانات: Authentication → Audit Logs → تفعيل Write audit logs to the database.
 - تُحتسب أحداث الفشل الصريحة فقط ضمن أحدث 100 حدث Auth؛ لا يُستنتج فشل تسجيل الدخول من مجرد وجود حدث login.
 - التفاصيل: `docs/security-sessions.md`.
+
+## المصادقة الثنائية (MFA)
+
+- إعداد اختياري لعامل TOTP باستخدام تطبيق مصادقة، مع QR ومفتاح إعداد يدوي وتأكيد الرمز.
+- عرض مستوى AAL للجلسة والعوامل المسجلة، وإزالة العامل بعد تحقق إضافي.
+- لوحة المدير تعرض حالة عوامل MFA من دون قراءة أسرار TOTP أو مفاتيح QR.
+- لا تُفرض AAL2 على تسجيل الدخول أو عمليات قاعدة البيانات في هذه المرحلة؛ راجع خطة الإطلاق الآمن في `docs/mfa-security.md`.
+- TOTP متاح مجاناً في مشاريع Supabase وفق دليل Supabase الرسمي.
+- التفاصيل: `docs/mfa-security.md`.
