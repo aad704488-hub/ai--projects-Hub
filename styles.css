@@ -103,3 +103,15 @@
 .attachment-remove{border:0;border-radius:6px;padding:5px 9px;cursor:pointer;font:10px Cairo;background:#fff0f0;color:#c65360}
 .attachment-pending{border-style:dashed}
 #attachmentsDialog form{padding:24px}
+
+/* Admin user management */
+.admin-panel{background:#fff;border:1px solid #e8edf4;border-radius:14px;padding:18px;margin:18px 0;box-shadow:0 5px 20px rgba(25,42,70,.035)}
+.admin-feedback{font-size:11px;color:#328765;min-height:18px;margin:8px 0}
+.admin-table-wrap{width:100%;overflow-x:auto}
+.admin-table{width:100%;border-collapse:collapse;min-width:680px;font-size:11px}
+.admin-table th,.admin-table td{padding:10px 9px;text-align:right;border-bottom:1px solid #edf0f5;white-space:nowrap}
+.admin-table th{color:#778399;font-weight:700;background:#f8f9fc}
+.admin-table td select{padding:6px;border:1px solid #e1e6ef;border-radius:7px;background:#fff;font:11px Cairo;margin-left:5px}
+.admin-save-role{padding:6px 10px!important;font-size:10px!important}
+.admin-table button:disabled,.admin-table select:disabled{opacity:.5;cursor:not-allowed}
+@media(max-width:760px){.admin-panel{padding:12px}.admin-table{min-width:640px}}
