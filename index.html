@@ -298,6 +298,19 @@
       <p id="attachmentsFeedback" class="account-feedback" role="status"></p>
     </form>
   </dialog>
+  <dialog id="projectBackupsDialog" class="project-dialog backup-dialog">
+    <div class="dialog-head"><div><span class="eyebrow">استعادة الإصدارات</span><h2 id="backupsTitle">النسخ السابقة للمشروع</h2></div><button type="button" class="close-btn" id="closeProjectBackupsBtn" aria-label="إغلاق">×</button></div>
+    <p class="attachment-help">تُحفظ النسخ تلقائياً قبل التعديلات السحابية. اختر نسخة لمعاينتها قبل الاستعادة.</p>
+    <div id="projectBackupsList" class="project-backups-list"><p class="activity-empty">جارٍ تحميل النسخ...</p></div>
+    <p id="projectBackupsFeedback" class="account-feedback" role="status" aria-live="polite"></p>
+  </dialog>
+  <dialog id="backupPreviewDialog" class="project-dialog backup-dialog">
+    <div class="dialog-head"><div><span class="eyebrow">معاينة النسخة</span><h2 id="backupPreviewName">نسخة المشروع</h2></div><button type="button" class="close-btn" id="closeBackupPreviewBtn" aria-label="إغلاق">×</button></div>
+    <p id="backupPreviewMeta" class="attachment-help"></p>
+    <details class="backup-json-details"><summary>عرض بيانات النسخة كاملة</summary><pre id="backupPreviewBody"></pre></details>
+    <p class="security-note">ستُحفظ الحالة الحالية تلقائياً قبل الاستعادة. إذا حدث تعديل متزامن من جهاز آخر فستُرفض العملية بدلاً من الكتابة فوقه.</p>
+    <div class="dialog-actions"><button type="button" class="btn btn-ghost" id="closeBackupPreviewBtn2" onclick="document.getElementById('backupPreviewDialog').close()">إلغاء</button><button type="button" class="btn btn-primary" id="restoreProjectBackupBtn">تأكيد استعادة هذه النسخة</button></div>
+  </dialog>
   <div id="mfaLoginGate" class="mfa-login-gate" hidden role="dialog" aria-modal="true" aria-labelledby="mfaLoginTitle">
     <div class="mfa-login-card">
       <span class="eyebrow">تحقق أمني إضافي</span>
