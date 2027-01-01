@@ -1,6 +1,8 @@
 (() => {
   "use strict";
   const KEY = "ai-projects-hub-v1";
+  let storageKey = KEY + ":guest";
+  window.AIHUB_STORAGE_KEY = storageKey;
   const labels = {idea:"فكرة",active:"قيد التنفيذ",paused:"متوقف",completed:"مكتمل"};
   const symbols = {"مواقع ويب":"⌘","تطبيقات":"▣","ذكاء اصطناعي":"✧","بوتات وأتمتة":"⌁","محتوى رقمي":"▤","أخرى":"◇"};
   const $ = id => document.getElementById(id);
@@ -13,11 +15,17 @@
   let cloudReady = false;
 
   function loadProjects(){
-    try { const data = JSON.parse(localStorage.getItem(KEY) || "[]"); return Array.isArray(data) ? data : []; }
+    try { const data = JSON.parse(localStorage.getItem(storageKey) || "[]"); return Array.isArray(data) ? data : []; }
     catch { return []; }
   }
+  function switchStorageScope(user){
+    storageKey = user ? KEY + ":user:" + user.id : KEY + ":guest";
+    window.AIHUB_STORAGE_KEY = storageKey;
+    projects = loadProjects();
+    render();
+  }
   function persist(){
-    localStorage.setItem(KEY, JSON.stringify(projects));
+    localStorage.setItem(storageKey, JSON.stringify(projects));
     if(authUser && cloudReady) syncAllProjects().catch(error=>setAuthStatus("تم الحفظ محلياً؛ تعذرت المزامنة الآن. ستتم المحاولة عند الاتصال مجدداً.", true));
   }
   function setAuthStatus(message, isError=false){
@@ -131,6 +139,7 @@
   async function loadAccountProjects(user){
     const {data:rows,error}=await supabaseClient.from("projects").select("data").eq("user_id",user.id);
     if(error) throw error;
+    if(!authUser || authUser.id!==user.id) return;
     const local=loadProjects();
     const combined=new Map();
     for(const row of (rows||[])) if(row.data && typeof row.data.id==="string") combined.set(row.data.id,row.data);
@@ -138,8 +147,9 @@
       const cloud=combined.get(item.id);
       if(!cloud || String(item.updatedAt||"")>=String(cloud.updatedAt||"")) combined.set(item.id,item);
     }
+    if(!authUser || authUser.id!==user.id) return;
     projects=[...combined.values()];
-    localStorage.setItem(KEY,JSON.stringify(projects));
+    localStorage.setItem(storageKey,JSON.stringify(projects));
     for(const project of projects) await syncOneProject(project);
     cloudReady=true;
     render();
@@ -152,12 +162,19 @@
     const {data,error}=await supabaseClient.auth.getSession();
     if(error){setAuthStatus("تعذر التحقق من جلسة الحساب.",true);return;}
     authUser=data.session?.user||null;
+    storageKey = authUser ? KEY + ":user:" + authUser.id : KEY + ":guest";
+    window.AIHUB_STORAGE_KEY = storageKey;
+    projects = loadProjects();
     cloudReady=false;
     updateAuthUI();
     if(authUser){try{await loadAccountProfile();await loadAccountProjects(authUser);}catch(e){cloudReady=false;setAuthStatus("تعذر تحميل بيانات الحساب: "+(e.message||"خطأ اتصال"),true);}}
     supabaseClient.auth.onAuthStateChange((_event,session)=>{
       Promise.resolve().then(async()=>{
-        authUser=session?.user||null; cloudReady=false; updateAuthUI();
+        authUser=session?.user||null;
+        storageKey = authUser ? KEY + ":user:" + authUser.id : KEY + ":guest";
+        window.AIHUB_STORAGE_KEY = storageKey;
+        projects = loadProjects();
+        cloudReady=false; updateAuthUI(); render();
         if(authUser){try{await loadAccountProfile();await loadAccountProjects(authUser);}catch(e){cloudReady=false;setAuthStatus("تعذر تحميل بيانات الحساب: "+(e.message||"خطأ اتصال"),true);}}
         else setAuthStatus("تم تسجيل الخروج. مشاريع هذا المتصفح ما زالت محفوظة محلياً.");
       });
