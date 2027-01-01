@@ -279,7 +279,7 @@
     $("projectsGrid").innerHTML = filtered.map(p => {
       const github = safeUrl(p.github), website = safeUrl(p.website);
       return `<article class="project-card">
-        <div class="card-top"><span class="project-symbol">${symbols[p.category]||"◇"}</span><span class="status status-${p.status}">${labels[p.status]||"فكرة"}</span></div>
+        <div class="card-top"><span class="project-symbol">${symbols[p.category]||"◇"}</span><span class="status status-${escapeHTML(p.status)}">${labels[p.status]||"فكرة"}</span></div>
         <h3>${escapeHTML(p.name)}</h3><span class="project-category">${escapeHTML(p.category)}</span>
         <p class="project-description">${escapeHTML(p.description||"لا يوجد وصف لهذا المشروع بعد.")}</p>
         <div class="task-summary">${Array.isArray(p.tasks)?p.tasks.filter(t=>t.done).length:0} / ${Array.isArray(p.tasks)?p.tasks.length:0} مهام مكتملة</div>
