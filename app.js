@@ -40,7 +40,34 @@
     const {data,error}=await supabaseClient.from("profiles").select("full_name,role").eq("id",authUser.id).maybeSingle();
     if(error){setAccountFeedback("تعذر تحميل الملف الشخصي. تأكد من تنفيذ تحديث قاعدة البيانات: "+error.message,true);return;}
     $("profileName").value=data?.full_name||authUser.user_metadata?.full_name||"";
-    $("accountRole").textContent=data?.role==="admin"?"مدير":"مستخدم";
+    const isAdmin=data?.role==="admin";
+    $("accountRole").textContent=isAdmin?"مدير":"مستخدم";
+    $("adminPanel").hidden=!isAdmin;
+    if(isAdmin) loadAdminUsers().catch(e=>setAdminFeedback("تعذر تحميل المستخدمين: "+e.message,true));
+  }
+  function setAdminFeedback(message,isError=false){
+    const el=$("adminFeedback");el.textContent=message;el.classList.toggle("auth-error",Boolean(isError));
+  }
+  async function loadAdminUsers(){
+    if(!authUser||!supabaseClient)return;
+    setAdminFeedback("جارٍ تحميل الحسابات...");
+    const {data,error}=await supabaseClient.rpc("admin_list_users");
+    if(error)throw error;
+    const rows=Array.isArray(data)?data:[];
+    $("adminUsersBody").innerHTML=rows.length?rows.map(user=>{
+      const own=user.id===authUser.id;
+      const date=user.created_at?new Date(user.created_at).toLocaleDateString("ar-DZ"):"—";
+      return '<tr><td>'+escapeHTML(user.email||"—")+'</td><td>'+escapeHTML(user.full_name||"—")+'</td><td><span class="role-chip">'+(user.role==="admin"?"مدير":"مستخدم")+'</span></td><td>'+escapeHTML(date)+'</td><td><select data-admin-role="'+escapeHTML(user.id)+'" aria-label="دور الحساب" '+(own?'disabled':'')+'><option value="user" '+(user.role==="user"?"selected":"")+'>مستخدم</option><option value="admin" '+(user.role==="admin"?"selected":"")+'>مدير</option></select><button class="btn btn-ghost admin-save-role" data-admin-save="'+escapeHTML(user.id)+'" type="button" '+(own?'disabled':'')+'>حفظ</button></td></tr>';
+    }).join(""):'<tr><td colspan="5">لا توجد حسابات لعرضها.</td></tr>';
+    setAdminFeedback("عدد الحسابات: "+rows.length+". لا يمكن تغيير دور حساب المدير الحالي من هذه الشاشة.");
+  }
+  async function updateUserRole(userId){
+    const select=document.querySelector('[data-admin-role="'+CSS.escape(userId)+'"]');
+    if(!select)return;
+    const {error}=await supabaseClient.rpc("admin_set_user_role",{p_target_user_id:userId,p_new_role:select.value});
+    if(error)throw error;
+    setAdminFeedback("تم تحديث دور الحساب.");
+    await loadAdminUsers();
   }
   async function saveAccountProfile(){
     const fullName=$("profileName").value.trim();
@@ -342,6 +369,11 @@
   $("signInBtn").addEventListener("click",()=>signIn().catch(e=>setAuthStatus(e.message,true)));
   $("signUpBtn").addEventListener("click",()=>signUp().catch(e=>setAuthStatus(e.message,true)));
   $("saveProfileBtn").addEventListener("click",()=>saveAccountProfile().catch(e=>setAccountFeedback(e.message,true)));
+  $("refreshUsersBtn").addEventListener("click",()=>loadAdminUsers().catch(e=>setAdminFeedback(e.message,true)));
+  $("adminUsersBody").addEventListener("click",event=>{
+    const button=event.target.closest("[data-admin-save]");
+    if(button)updateUserRole(button.dataset.adminSave).catch(e=>setAdminFeedback("تعذر تغيير الدور: "+e.message,true));
+  });
   $("changeEmailBtn").addEventListener("click",()=>changeAccountEmail().catch(e=>setAccountFeedback(e.message,true)));
   $("changePasswordBtn").addEventListener("click",()=>changeAccountPassword().catch(e=>setAccountFeedback(e.message,true)));
   $("resetPasswordBtn").addEventListener("click",()=>sendPasswordReset().catch(e=>setAccountFeedback(e.message,true)));
