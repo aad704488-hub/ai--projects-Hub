@@ -7,12 +7,93 @@
   let projects = loadProjects();
   let currentView = "all";
   let draftTasks = [];
+  let authUser = null;
+  let supabaseClient = null;
+  let syncInProgress = false;
 
   function loadProjects(){
     try { const data = JSON.parse(localStorage.getItem(KEY) || "[]"); return Array.isArray(data) ? data : []; }
     catch { return []; }
   }
-  function persist(){ localStorage.setItem(KEY, JSON.stringify(projects)); }
+  function persist(){
+    localStorage.setItem(KEY, JSON.stringify(projects));
+    if(authUser) syncAllProjects().catch(error=>setAuthStatus("تم الحفظ محلياً؛ تعذرت المزامنة الآن. ستتم المحاولة عند الاتصال مجدداً.", true));
+  }
+  function setAuthStatus(message, isError=false){
+    const el=$("authStatus"); if(el){el.textContent=message;el.classList.toggle("auth-error",Boolean(isError));}
+  }
+  function updateAuthUI(){
+    $("authTitle").textContent=authUser ? "الحساب متصل" : "المزامنة السحابية";
+    $("authControls").hidden=Boolean(authUser);
+    $("signOutBtn").hidden=!authUser;
+    if(authUser) setAuthStatus("تم تسجيل الدخول: "+authUser.email+" — مزامنة المشاريع مفعّلة.");
+  }
+  async function syncOneProject(project){
+    if(!authUser || !supabaseClient) return;
+    const {data:rows,error:findError}=await supabaseClient.from("projects").select("id").eq("user_id",authUser.id).filter("data->>id","eq",String(project.id)).limit(1);
+    if(findError) throw findError;
+    if(rows && rows.length){
+      const {error}=await supabaseClient.from("projects").update({data:project,updated_at:new Date().toISOString()}).eq("id",rows[0].id).eq("user_id",authUser.id);
+      if(error) throw error;
+    } else {
+      const {error}=await supabaseClient.from("projects").insert({user_id:authUser.id,data:project});
+      if(error) throw error;
+    }
+  }
+  async function syncAllProjects(){
+    if(!authUser || !supabaseClient || syncInProgress) return;
+    syncInProgress=true;
+    try{
+      for(const project of projects) await syncOneProject(project);
+      setAuthStatus("تمت مزامنة "+projects.length+" مشروعاً مع حسابك.");
+    } finally { syncInProgress=false; }
+  }
+  async function loadAccountProjects(user){
+    const {data:rows,error}=await supabaseClient.from("projects").select("data").eq("user_id",user.id);
+    if(error) throw error;
+    const local=loadProjects();
+    const combined=new Map();
+    for(const row of (rows||[])) if(row.data && typeof row.data.id==="string") combined.set(row.data.id,row.data);
+    for(const item of local){
+      const cloud=combined.get(item.id);
+      if(!cloud || String(item.updatedAt||"")>=String(cloud.updatedAt||"")) combined.set(item.id,item);
+    }
+    projects=[...combined.values()];
+    localStorage.setItem(KEY,JSON.stringify(projects));
+    for(const project of projects) await syncOneProject(project);
+    render();
+    setAuthStatus("تم تحميل ودمج مشاريعك ومزامنة "+projects.length+" مشروعاً.");
+  }
+  async function initializeCloud(){
+    const cfg=window.SUPABASE_CONFIG;
+    if(!window.supabase || !cfg || !cfg.url || !cfg.publishableKey){setAuthStatus("إعداد Supabase غير مكتمل. تحقق من ملف supabase-config.js.",true);return;}
+    supabaseClient=window.supabase.createClient(cfg.url,cfg.publishableKey);
+    const {data,error}=await supabaseClient.auth.getSession();
+    if(error){setAuthStatus("تعذر التحقق من جلسة الحساب.",true);return;}
+    authUser=data.session?.user||null;
+    updateAuthUI();
+    if(authUser){try{await loadAccountProjects(authUser);}catch(e){setAuthStatus("تعذر تحميل المشاريع السحابية: "+(e.message||"خطأ اتصال"),true);}}
+    supabaseClient.auth.onAuthStateChange((_event,session)=>{
+      Promise.resolve().then(async()=>{
+        authUser=session?.user||null; updateAuthUI();
+        if(authUser){try{await loadAccountProjects(authUser);}catch(e){setAuthStatus("تعذر تحميل المشاريع: "+(e.message||"خطأ اتصال"),true);}}
+        else setAuthStatus("تم تسجيل الخروج. مشاريع هذا المتصفح ما زالت محفوظة محلياً.");
+      });
+    });
+  }
+  async function signIn(){
+    const email=$("authEmail").value.trim(),password=$("authPassword").value;
+    if(!email||!password){setAuthStatus("أدخل البريد الإلكتروني وكلمة المرور.",true);return;}
+    const {error}=await supabaseClient.auth.signInWithPassword({email,password});
+    if(error) setAuthStatus(error.message,true);
+  }
+  async function signUp(){
+    const email=$("authEmail").value.trim(),password=$("authPassword").value;
+    if(!email||password.length<6){setAuthStatus("أدخل بريداً صحيحاً وكلمة مرور من 6 أحرف على الأقل.",true);return;}
+    const {data,error}=await supabaseClient.auth.signUp({email,password});
+    if(error) setAuthStatus(error.message,true);
+    else if(!data.session) setAuthStatus("تم إنشاء الحساب. تحقق من بريدك الإلكتروني لتأكيد التسجيل ثم سجّل الدخول.");
+  }
   function escapeHTML(value=""){ return String(value).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
   function safeUrl(value=""){
     try { const url = new URL(value); return ["http:","https:"].includes(url.protocol) ? url.href : ""; }
@@ -207,5 +288,9 @@
     }catch{alert("تعذر استيراد الملف. تأكد أنه نسخة احتياطية صحيحة من AI Projects Hub.");}
     importInput.value="";
   });
+  $("signInBtn").addEventListener("click",()=>signIn().catch(e=>setAuthStatus(e.message,true)));
+  $("signUpBtn").addEventListener("click",()=>signUp().catch(e=>setAuthStatus(e.message,true)));
+  $("signOutBtn").addEventListener("click",async()=>{const {error}=await supabaseClient.auth.signOut();if(error)setAuthStatus(error.message,true);});
   render();
+  initializeCloud().catch(e=>setAuthStatus("تعذر الاتصال بـ Supabase: "+(e.message||"خطأ غير متوقع"),true));
 })();
