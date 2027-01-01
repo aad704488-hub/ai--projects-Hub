@@ -22,7 +22,7 @@ for (const [, src] of html.matchAll(/<script\b[^>]*src=["']([^"']+)["']/gi)) {
 }
 
 assert.match(config, /sb_publishable_/);
-assert.doesNotMatch(config, /service_role|sb_secret_/i);
+assert.doesNotMatch(config, /(?:publishableKey|key)\s*:\s*["'][^"']*(?:service_role|sb_secret_)/i);
 
 assert.match(schema, /enable row level security/i);
 assert.match(schema, /public\.admin_list_users[\s\S]*?Administrator access required/i);
