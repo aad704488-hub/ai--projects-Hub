@@ -18,6 +18,35 @@
     try { const url = new URL(value); return ["http:","https:"].includes(url.protocol) ? url.href : ""; }
     catch { return ""; }
   }
+
+  function renderReports(){
+    const total=projects.length;
+    const average=total?Math.round(projects.reduce((sum,p)=>sum+Math.max(0,Math.min(100,Number(p.progress)||0)),0)/total):0;
+    const tasks=projects.flatMap(p=>Array.isArray(p.tasks)?p.tasks:[]);
+    const done=tasks.filter(t=>t.done).length;
+    const dated=projects.filter(p=>p.dueDate && p.status!=="completed");
+    const today=new Date(); today.setHours(0,0,0,0);
+    const overdue=dated.filter(p=>new Date(p.dueDate+"T00:00:00")<today).length;
+    $("averageProgress").textContent=average+"%";
+    $("averageProgressBar").style.width=average+"%";
+    $("completedTasks").textContent=done+" / "+tasks.length;
+    $("taskCompletionRate").textContent=(tasks.length?Math.round(done/tasks.length*100):0)+"% من المهام";
+    $("projectsWithDates").textContent=projects.filter(p=>Boolean(p.dueDate)).length;
+    $("overdueProjects").textContent=overdue+" مشروع متأخر";
+    const statusItems=[["قيد التنفيذ","active","#438bd0"],["مكتملة","completed","#35a477"],["متوقفة","paused","#dc9847"],["أفكار","idea","#929cad"]];
+    $("statusReport").innerHTML=statusItems.map(([label,key,color])=>{
+      const count=projects.filter(p=>p.status===key).length;
+      const width=total?Math.round(count/total*100):0;
+      return '<div class="report-bar-row"><div><span>'+label+'</span><b>'+count+'</b></div><div class="report-bar-track"><span style="width:'+width+'%;background:'+color+'"></span></div></div>';
+    }).join("");
+    const categories=[...new Set(projects.map(p=>p.category||"أخرى"))].sort((a,b)=>a.localeCompare(b,"ar"));
+    $("categoryReport").innerHTML=categories.length?categories.map((label,index)=>{
+      const count=projects.filter(p=>(p.category||"أخرى")===label).length;
+      const width=total?Math.round(count/total*100):0;
+      return '<div class="report-bar-row"><div><span>'+escapeHTML(label)+'</span><b>'+count+'</b></div><div class="report-bar-track"><span style="width:'+width+'%;background:hsl('+(250+index*37)%360+' 55% 65%)"></span></div></div>';
+    }).join(""):'<p class="report-empty">أضف مشروعاً لعرض التوزيع حسب المجال.</p>';
+  }
+
   function renderDeadlines(){
     const today = new Date();
     today.setHours(0,0,0,0);
@@ -40,6 +69,7 @@
     $("completedCount").textContent = projects.filter(p=>p.status==="completed").length;
     $("pausedCount").textContent = projects.filter(p=>p.status==="paused").length;
     renderDeadlines();
+    renderReports();
     const query = $("searchInput").value.trim().toLocaleLowerCase();
     const category = $("categoryFilter").value;
     const status = $("statusFilter").value;
