@@ -434,6 +434,7 @@
     localStorage.setItem(storageKey,JSON.stringify(projects));
     if(projects.length>accountProjectLimit){
       cloudReady=true;
+      updateAuthUI();
       render();
       setAuthStatus("مشاريعك المحلية تتجاوز الحصة الحالية ("+accountProjectLimit+"). لم نغيّر بيانات السحابة؛ احذف مشروعاً أو اطلب زيادة الحصة ثم أعد المحاولة.",true);
       return;
