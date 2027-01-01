@@ -108,32 +108,39 @@
     if(error){setAccountFeedback("تعذر إرسال رابط الاستعادة: "+error.message,true);return;}
     setAccountFeedback("تم طلب إرسال رابط إعادة التعيين إلى "+authUser.email+".");
   }
-  async function syncOneProject(project){
-    if(!authUser || !supabaseClient) return;
-    const {data:rows,error:findError}=await supabaseClient.from("projects").select("id").eq("user_id",authUser.id).filter("data->>id","eq",String(project.id)).limit(1);
+  async function syncOneProject(project, owner=authUser){
+    if(!owner || !supabaseClient || !authUser || authUser.id!==owner.id) return;
+    const {data:rows,error:findError}=await supabaseClient.from("projects").select("id").eq("user_id",owner.id).filter("data->>id","eq",String(project.id)).limit(1);
     if(findError) throw findError;
+    if(!authUser || authUser.id!==owner.id) return;
     if(rows && rows.length){
-      const {error}=await supabaseClient.from("projects").update({data:project,updated_at:new Date().toISOString()}).eq("id",rows[0].id).eq("user_id",authUser.id);
+      const {error}=await supabaseClient.from("projects").update({data:project,updated_at:new Date().toISOString()}).eq("id",rows[0].id).eq("user_id",owner.id);
       if(error) throw error;
     } else {
-      const {error}=await supabaseClient.from("projects").insert({user_id:authUser.id,data:project});
+      const {error}=await supabaseClient.from("projects").insert({user_id:owner.id,data:project});
       if(error) throw error;
     }
   }
   async function syncAllProjects(){
     if(!authUser || !supabaseClient || !cloudReady || syncInProgress) return;
+    const owner=authUser;
+    const snapshot=projects.slice();
     syncInProgress=true;
     try{
-      const {data:cloudRows,error}=await supabaseClient.from("projects").select("id,data").eq("user_id",authUser.id);
+      const {data:cloudRows,error}=await supabaseClient.from("projects").select("id,data").eq("user_id",owner.id);
       if(error) throw error;
-      const localIds=new Set(projects.map(p=>String(p.id)));
+      if(!authUser || authUser.id!==owner.id) return;
+      const localIds=new Set(snapshot.map(p=>String(p.id)));
       const removed=(cloudRows||[]).filter(row=>row.data && !localIds.has(String(row.data.id))).map(row=>row.id);
       if(removed.length){
-        const {error:deleteError}=await supabaseClient.from("projects").delete().eq("user_id",authUser.id).in("id",removed);
+        const {error:deleteError}=await supabaseClient.from("projects").delete().eq("user_id",owner.id).in("id",removed);
         if(deleteError) throw deleteError;
       }
-      for(const project of projects) await syncOneProject(project);
-      setAuthStatus("تمت مزامنة "+projects.length+" مشروعاً مع حسابك.");
+      for(const project of snapshot){
+        if(!authUser || authUser.id!==owner.id) return;
+        await syncOneProject(project,owner);
+      }
+      if(authUser && authUser.id===owner.id) setAuthStatus("تمت مزامنة "+snapshot.length+" مشروعاً مع حسابك.");
     } finally { syncInProgress=false; }
   }
   async function loadAccountProjects(user){
@@ -150,7 +157,11 @@
     if(!authUser || authUser.id!==user.id) return;
     projects=[...combined.values()];
     localStorage.setItem(storageKey,JSON.stringify(projects));
-    for(const project of projects) await syncOneProject(project);
+    for(const project of projects){
+      if(!authUser || authUser.id!==user.id) return;
+      await syncOneProject(project,user);
+    }
+    if(!authUser || authUser.id!==user.id) return;
     cloudReady=true;
     render();
     setAuthStatus("تم تحميل ودمج مشاريعك ومزامنة "+projects.length+" مشروعاً.");
