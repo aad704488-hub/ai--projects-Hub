@@ -59,7 +59,8 @@
     if(!authUser||!supabaseClient)return;
     const {data,error}=await supabaseClient.from("profiles").select("full_name,role,account_status,account_suspension_reason").eq("id",authUser.id).maybeSingle();
     if(error){setAccountFeedback("تعذر تحميل الملف الشخصي. تأكد من تنفيذ تحديث قاعدة البيانات: "+error.message,true);return;}
-    if(data?.account_status==="suspended"){const reason=data.account_suspension_reason||"لم يحدد المدير سبباً إضافياً.";await supabaseClient.auth.signOut();authUser=null;cloudReady=false;switchStorageScope(null);updateAuthUI();setAuthStatus("هذا الحساب موقوف حالياً. السبب: "+reason,true);return;}\n    $("profileName").value=data?.full_name||authUser.user_metadata?.full_name||"";
+    if(data?.account_status==="suspended"){const reason=data.account_suspension_reason||"لم يحدد المدير سبباً إضافياً.";await supabaseClient.auth.signOut();authUser=null;cloudReady=false;switchStorageScope(null);updateAuthUI();setAuthStatus("هذا الحساب موقوف حالياً. السبب: "+reason,true);return;}
+    $("profileName").value=data?.full_name||authUser.user_metadata?.full_name||"";
     loadAccountQuota().catch(e=>setAccountFeedback("تعذر تحميل حصة المشاريع: "+e.message,true));
     loadAccountPlan().catch(e=>setAccountFeedback("تعذر تحميل الخطة: "+e.message,true));
     const isAdmin=data?.role==="admin";
@@ -835,7 +836,8 @@
   $("refreshActivityBtn").addEventListener("click",()=>loadAccountActivity().catch(e=>setActivityFeedback(e.message,true)));
   $("refreshUsersBtn").addEventListener("click",()=>loadAdminUsers().catch(e=>setAdminFeedback(e.message,true)));
   $("refreshAdminDashboardBtn").addEventListener("click",()=>loadAdminDashboard().catch(e=>setAdminDashboardFeedback(e.message,true)));
-  $("refreshAdminActivityBtn").addEventListener("click",()=>loadAdminActivityHistory().catch(e=>setAdminActivityFeedback(e.message,true)));\n  $("refreshAdminAccountEventsBtn").addEventListener("click",()=>loadAdminAccountEvents().catch(e=>setAdminFeedback("تعذر تحديث سجل القرارات: "+e.message,true)));
+  $("refreshAdminActivityBtn").addEventListener("click",()=>loadAdminActivityHistory().catch(e=>setAdminActivityFeedback(e.message,true)));
+  $("refreshAdminAccountEventsBtn").addEventListener("click",()=>loadAdminAccountEvents().catch(e=>setAdminFeedback("تعذر تحديث سجل القرارات: "+e.message,true)));
   $("adminActivityFilter").addEventListener("change",()=>loadAdminActivityHistory().catch(e=>setAdminActivityFeedback(e.message,true)));
   $("exportAdminActivityBtn").addEventListener("click",exportAdminActivityHistory);
   $("adminSearch").addEventListener("input",renderAdminUsers);
@@ -863,7 +865,9 @@
   $("adminUsersBody").addEventListener("click",event=>{
     const roleButton=event.target.closest("[data-admin-save]");
     const quotaButton=event.target.closest("[data-admin-quota-save]");
-    const planButton=event.target.closest("[data-admin-plan-save]");\n    const accountButton=event.target.closest("[data-admin-account-action]");\n    if(accountButton)setAdminAccountStatus(accountButton.dataset.adminAccountUser,accountButton.dataset.adminAccountAction).catch(e=>setAdminFeedback("تعذر تغيير حالة الحساب: "+e.message,true));
+    const planButton=event.target.closest("[data-admin-plan-save]");
+    const accountButton=event.target.closest("[data-admin-account-action]");
+    if(accountButton)setAdminAccountStatus(accountButton.dataset.adminAccountUser,accountButton.dataset.adminAccountAction).catch(e=>setAdminFeedback("تعذر تغيير حالة الحساب: "+e.message,true));
     if(planButton)updateUserSubscription(planButton.dataset.adminPlanSave).catch(e=>setAdminFeedback("تعذر تحديث الاشتراك: "+e.message,true));
     if(roleButton)updateUserRole(roleButton.dataset.adminSave).catch(e=>setAdminFeedback("تعذر تغيير الدور: "+e.message,true));
     if(quotaButton)updateUserQuota(quotaButton.dataset.adminQuotaSave).catch(e=>setAdminFeedback("تعذر تحديث الحصة: "+e.message,true));
