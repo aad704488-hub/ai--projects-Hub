@@ -31,3 +31,18 @@
 .deadline-soon b{color:#5276b2}
 .deadline-empty{padding:17px;border:1px dashed #d9dfeb;border-radius:10px;color:#929cad;font-size:11px;text-align:center;background:#fff}
 @media(max-width:600px){.deadline-item{flex-wrap:wrap;gap:7px}.deadline-name{flex-basis:calc(100% - 25px)}.deadline-date{margin-right:19px}}
+
+/* Subtask management */
+.task-editor{border:1px solid var(--line);background:#fafbfe;border-radius:11px;padding:12px;margin:5px 0 15px}
+.task-editor-head{display:flex;justify-content:space-between;align-items:center;color:#536077;font-size:11px;margin-bottom:9px}
+.task-editor-head span,.task-summary{color:#929cad;font-size:9px}
+.task-add-row{display:flex;gap:7px}
+.task-add-row input{flex:1;min-width:0;border:1px solid #e4e8f0;border-radius:8px;padding:9px 10px;font:11px "Cairo";outline:0}
+.task-editor-list{display:grid;gap:5px;margin-top:8px}
+.task-edit-item{display:flex;align-items:center;gap:8px;padding:6px 8px;background:#fff;border:1px solid #edf0f5;border-radius:7px;font-size:10px;color:#536077}
+.task-edit-item input{accent-color:#6958d8}
+.task-edit-item span{flex:1;overflow-wrap:anywhere}
+.task-edit-item .task-done{text-decoration:line-through;color:#9aa4b3}
+.task-edit-item button{border:0;background:transparent;color:#a0a9b7;font-size:18px;cursor:pointer}
+.task-empty{font-size:10px;color:#a0a9b7;text-align:center;margin:8px}
+.task-summary{margin:8px 0 4px}
