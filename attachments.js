@@ -26,7 +26,7 @@
     try{await authReady;}catch{alert("تعذر التحقق من جلسة الحساب. أعد تحميل الصفحة.");return;}
     if(!user){alert("تسجيل الدخول إلى Supabase مطلوب لاستخدام المرفقات السحابية.");return;}
     projectId=id;const p=getProjects().find(x=>x.id===id);if(!p)return;
-    existing=Array.isArray(p.attachments)?p.attachments.map(x=>({...x})):[];pending=[];removed=[];
+    existing=Array.isArray(p.attachments)?p.attachments.filter(x=>x&&typeof x.path==="string"&&x.path.startsWith(user.id+"/"+projectId+"/")&&typeof x.name==="string").map(x=>({...x})):[];pending=[];removed=[];
     $("attachmentsTitle").textContent="مرفقات: "+p.name;$("attachmentPicker").value="";feedback("");draw();$("attachmentsDialog").showModal();
   }
   document.addEventListener("click",async e=>{
@@ -89,7 +89,8 @@
       saveLocal(list);
       existing=nextAttachments.slice();pending=[];removed=[];draw();$("attachmentPicker").value="";
       if(removedAfterSave.length){
-        const {error}=await client.storage.from(BUCKET).remove(removedAfterSave.map(a=>a.path));
+        const ownedRemoved=removedAfterSave.map(a=>a.path).filter(path=>typeof path==="string"&&path.startsWith(user.id+"/"+projectId+"/"));
+        const {error}=ownedRemoved.length?await client.storage.from(BUCKET).remove(ownedRemoved):{error:null};
         if(error){feedback("حُفظت التغييرات، لكن تعذر حذف بعض الملفات القديمة من التخزين: "+error.message,true);return;}
       }
       feedback("تم حفظ المرفقات ومزامنتها مع حسابك.");
