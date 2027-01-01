@@ -118,3 +118,10 @@ HTML5 · CSS3 · Vanilla JavaScript · Local Storage · Supabase JS v2
 - سجلات السلة معزولة بسياسات RLS لكل مستخدم، ومسارات التخزين مقيدة بمعرّف الحساب والمشروع.
 - الملفات في السلة تظل محتسبة ضمن حد 100 MB حتى الحذف النهائي.
 - لا توجد حالياً عملية حذف تلقائي بعد مدة؛ الحذف النهائي يدوي حتى لا تُفقد ملفات المستخدم دون علمه.
+
+
+### Account activity center
+
+- The account activity panel loads up to 500 recent project events and supports filtering by event type and searching by project name.
+- The currently filtered results can be exported as a UTF-8 CSV file for local recordkeeping.
+- The activity feed uses the existing owner-scoped `activity_logs` table; no additional activity table or database permissions were introduced.
