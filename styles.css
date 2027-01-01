@@ -241,3 +241,20 @@ input,select,textarea{max-width:100%}
 .subscription-admin-control select,.subscription-admin-control input{width:100%;min-width:0;padding:6px;border:1px solid #dfe4ec;border-radius:7px;font-size:10px}
 .subscription-admin-control button{font-size:10px;padding:6px 8px;white-space:nowrap}
 @media(max-width:700px){.available-plans{grid-template-columns:1fr}.available-plan p{min-height:0}.account-plan-panel{padding:11px}}
+
+/* Plan upgrade requests */
+.plan-request-btn{margin-top:10px;width:100%;font-size:10px;padding:7px}
+.admin-requests-panel{margin:14px 0;padding:14px;border:1px solid #e7ebf2;border-radius:11px;background:#fbfcff}
+.admin-requests-heading{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.admin-requests-heading h3{margin:0;font-size:13px;color:#344057}
+.admin-requests-heading p{margin:4px 0 0;color:#8993a3;font-size:10px}
+.admin-plan-requests{display:grid;gap:9px;margin-top:10px}
+.admin-plan-request{display:grid;grid-template-columns:minmax(0,1fr) minmax(180px,1fr);gap:12px;padding:11px;border:1px solid #e9edf4;border-radius:9px;background:#fff}
+.admin-plan-request-info{display:grid;align-content:start;gap:4px}
+.admin-plan-request-info b{font-size:12px;color:#344057}
+.admin-plan-request-info span,.admin-plan-request-info small{font-size:10px;color:#8993a3;overflow-wrap:anywhere}
+.admin-plan-request-actions{display:grid;gap:6px}
+.admin-plan-request-actions input{width:100%;min-width:0;padding:7px;border:1px solid #dfe4ec;border-radius:7px;font-size:10px}
+.admin-plan-request-actions>div{display:flex;gap:6px;flex-wrap:wrap}
+.admin-plan-request-actions button{font-size:10px;padding:7px 10px}
+@media(max-width:650px){.admin-requests-heading{align-items:flex-start;flex-direction:column}.admin-plan-request{grid-template-columns:1fr}.admin-plan-request-actions>div button{flex:1}}
