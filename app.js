@@ -337,11 +337,22 @@
     persist();
     render();
   });
-  $("projectsGrid").addEventListener("click",event=>{
+  $("projectsGrid").addEventListener("click",async event=>{
     const edit = event.target.closest("[data-edit]");
     const del = event.target.closest("[data-delete]");
     if(edit){ const p=projects.find(x=>x.id===edit.dataset.edit); if(p) openDialog(p); }
-    if(del){ const p=projects.find(x=>x.id===del.dataset.delete); if(p && confirm('هل تريد حذف المشروع "'+p.name+'"? لا يمكن التراجع عن هذا الإجراء.')){ projects=projects.filter(x=>x.id!==p.id); persist(); render(); } }
+    if(del){
+      const p=projects.find(x=>x.id===del.dataset.delete);
+      if(!p || !confirm('هل تريد حذف المشروع "'+p.name+'"? لا يمكن التراجع عن هذا الإجراء.')) return;
+      const paths=Array.isArray(p.attachments)?p.attachments.map(a=>a&&a.path).filter(path=>typeof path==="string"&&path.startsWith((authUser?.id||"")+"/")):[];
+      if(authUser && supabaseClient && paths.length){
+        const {error}=await supabaseClient.storage.from("project-attachments").remove(paths);
+        if(error){setAuthStatus("تعذر حذف مرفقات المشروع؛ لم يُحذف المشروع. "+error.message,true);return;}
+      }
+      projects=projects.filter(x=>x.id!==p.id);
+      persist();
+      render();
+    }
   });
   ["searchInput","categoryFilter","statusFilter"].forEach(id=>$(id).addEventListener(id==="searchInput"?"input":"change",render));
   document.querySelectorAll(".nav-item").forEach(button=>button.addEventListener("click",()=>{
