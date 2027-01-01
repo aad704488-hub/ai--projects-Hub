@@ -85,6 +85,7 @@
           <div class="quota-track"><span id="accountQuotaBar"></span></div>
         </div>
         <div class="cloud-storage-panel" id="cloudStoragePanel" aria-label="مساحة التخزين السحابي"><div class="cloud-storage-heading"><div><b>مساحة التخزين السحابي</b><p id="cloudStorageText">جارٍ حساب الملفات المحفوظة...</p></div><strong id="cloudStoragePercent">—</strong></div><div class="quota-track"><span id="cloudStorageBar"></span></div><div class="cloud-storage-meta"><span id="cloudStorageFiles">0 ملف</span><span id="cloudStorageUsed">0 MB من 100 MB</span></div></div>
+        <button class="btn btn-ghost" id="openAttachmentTrashBtn" type="button">🗑️ سلة الملفات المحذوفة</button>
         <section class="account-security-panel" id="mySecurityPanel" hidden aria-label="جلسات وأجهزة الحساب">
 <div class="security-panel-heading"><div><b>جلسات الدخول والأجهزة</b><p>راجع الجلسات المرتبطة بحسابك وأنهِ الجلسات الأخرى عند الحاجة.</p></div><div><button class="btn btn-ghost" id="refreshMySecuritySessionsBtn" type="button">تحديث</button><button class="btn btn-ghost" id="revokeOtherSessionsBtn" type="button">إنهاء الجلسات الأخرى</button></div></div>
 <div id="mySecuritySessionsList" class="security-session-list"><p class="activity-empty">جارٍ تحميل الجلسات...</p></div><p class="account-feedback" id="mySecuritySessionsFeedback" role="status" aria-live="polite"></p>
@@ -298,6 +299,12 @@
       <div class="dialog-actions"><button type="button" class="btn btn-ghost" id="attachmentsCancel">إغلاق</button><button type="submit" class="btn btn-primary" id="attachmentsSave">حفظ المرفقات</button></div>
       <p id="attachmentsFeedback" class="account-feedback" role="status"></p>
     </form>
+  </dialog>
+  <dialog id="attachmentTrashDialog" class="project-dialog backup-dialog">
+    <div class="dialog-head"><div><span class="eyebrow">إدارة الملفات</span><h2>سلة الملفات المحذوفة</h2></div><button type="button" class="close-btn" id="attachmentTrashClose" aria-label="إغلاق">×</button></div>
+    <p class="attachment-help">تبقى الملفات هنا في التخزين الخاص حتى تستعيدها أو تحذفها نهائياً. الملفات في السلة ما زالت تُحتسب ضمن مساحة حسابك.</p>
+    <div id="attachmentTrashList" class="attachment-trash-list"><p class="trash-empty">جارٍ تحميل الملفات...</p></div>
+    <p id="attachmentTrashFeedback" class="account-feedback" role="status" aria-live="polite"></p>
   </dialog>
   <dialog id="projectBackupsDialog" class="project-dialog backup-dialog">
     <div class="dialog-head"><div><span class="eyebrow">استعادة الإصدارات</span><h2 id="backupsTitle">النسخ السابقة للمشروع</h2></div><button type="button" class="close-btn" id="closeProjectBackupsBtn" aria-label="إغلاق">×</button></div>
