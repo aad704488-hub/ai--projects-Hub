@@ -7,6 +7,7 @@
   const symbols = {"مواقع ويب":"⌘","تطبيقات":"▣","ذكاء اصطناعي":"✧","بوتات وأتمتة":"⌁","محتوى رقمي":"▤","أخرى":"◇"};
   const $ = id => document.getElementById(id);
   let projects = loadProjects();
+  let deletedProjects = loadDeletedProjects();
   let currentView = "all";
   let draftTasks = [];
   let authUser = null;
@@ -33,14 +34,22 @@
     try { const data = JSON.parse(localStorage.getItem(storageKey) || "[]"); return Array.isArray(data) ? data : []; }
     catch { return []; }
   }
+  function deletedStorageKey(){ return storageKey + ":tombstones"; }
+  function loadDeletedProjects(){
+    try { const data=JSON.parse(localStorage.getItem(deletedStorageKey())||"[]"); return Array.isArray(data)?data:[]; }
+    catch { return []; }
+  }
+  function saveDeletedProjects(){ localStorage.setItem(deletedStorageKey(),JSON.stringify(deletedProjects)); }
   function switchStorageScope(user){
     storageKey = user ? KEY + ":user:" + user.id : KEY + ":guest";
     window.AIHUB_STORAGE_KEY = storageKey;
     projects = loadProjects();
+    deletedProjects = loadDeletedProjects();
     render();
   }
   function persist(){
     localStorage.setItem(storageKey, JSON.stringify(projects));
+    saveDeletedProjects();
     if(authUser && cloudReady) syncAllProjects().catch(error=>{
       const quotaError=String(error.message||"").includes("PROJECT_QUOTA_EXCEEDED");
       const conflictError=error.code==="SYNC_CONFLICT"||String(error.message||"").includes("SYNC_CONFLICT");
@@ -529,108 +538,109 @@
     setAccountFeedback("تم طلب إرسال رابط إعادة التعيين إلى "+authUser.email+".");
   }
   async function syncOneProject(project, owner=authUser){
-    if(!owner || !supabaseClient || !authUser || authUser.id!==owner.id) return;
-    const {data:rows,error:findError}=await supabaseClient.from("projects").select("id,version").eq("user_id",owner.id).filter("data->>id","eq",String(project.id)).limit(1);
-    if(findError) throw findError;
-    if(!authUser || authUser.id!==owner.id) return;
-    const cloudData={...project};
-    delete cloudData._cloudVersion;
-    if(rows && rows.length){
-      const currentVersion=Number(rows[0].version);
-      const expectedVersion=Number(project._cloudVersion??currentVersion);
-      if(expectedVersion!==currentVersion){
-        const conflict=new Error("SYNC_CONFLICT: تغيّر هذا المشروع على جهاز آخر. لم يتم استبدال النسخة السحابية.");
-        conflict.code="SYNC_CONFLICT";
-        throw conflict;
-      }
-      const {data:updatedRows,error}=await supabaseClient.from("projects").update({data:cloudData}).eq("id",rows[0].id).eq("user_id",owner.id).eq("version",expectedVersion).select("version");
-      if(error) throw error;
-      if(!updatedRows||updatedRows.length!==1){
-        const conflict=new Error("SYNC_CONFLICT: وصل تعديل أحدث من جهاز آخر. أعد تحميل المشروع قبل المتابعة.");
-        conflict.code="SYNC_CONFLICT";
-        throw conflict;
-      }
-      project._cloudVersion=Number(updatedRows[0].version);
-    } else {
+    if(!owner||!supabaseClient||!authUser||authUser.id!==owner.id)return;
+    if(deletedProjects.some(item=>item.id===project.id))return;
+    const {data:rows,error:findError}=await supabaseClient.from("projects").select("id,version,deleted_at").eq("user_id",owner.id).filter("data->>id","eq",String(project.id)).limit(1);
+    if(findError)throw findError;
+    if(!authUser||authUser.id!==owner.id)return;
+    const cloudData={...project};delete cloudData._cloudVersion;
+    if(rows&&rows.length){
+      const row=rows[0];
+      if(row.deleted_at){const e=new Error("SYNC_CONFLICT: المشروع موجود في سلة المحذوفات السحابية.");e.code="SYNC_CONFLICT";throw e;}
+      const current=Number(row.version),expected=Number(project._cloudVersion??current);
+      if(expected!==current){const e=new Error("SYNC_CONFLICT: تغيّر المشروع على جهاز آخر.");e.code="SYNC_CONFLICT";throw e;}
+      const {data:updated,error}=await supabaseClient.from("projects").update({data:cloudData}).eq("id",row.id).eq("user_id",owner.id).eq("version",expected).is("deleted_at",null).select("version");
+      if(error)throw error;
+      if(!updated||updated.length!==1){const e=new Error("SYNC_CONFLICT: وصل تعديل أحدث من جهاز آخر.");e.code="SYNC_CONFLICT";throw e;}
+      project._cloudVersion=Number(updated[0].version);
+    }else{
       const {data:inserted,error}=await supabaseClient.from("projects").insert({user_id:owner.id,data:cloudData}).select("version").single();
-      if(error) throw error;
-      project._cloudVersion=Number(inserted.version);
+      if(error)throw error;project._cloudVersion=Number(inserted.version);
     }
     localStorage.setItem(storageKey,JSON.stringify(projects));
   }
   async function syncAllProjects(){
-    if(!authUser || !supabaseClient || !cloudReady) return;
+    if(!authUser||!supabaseClient||!cloudReady)return;
     if(syncInProgress){syncPending=true;return;}
-    const owner=authUser;
-    const snapshot=projects.slice();
-    syncInProgress=true;
+    const owner=authUser;syncInProgress=true;
     try{
-      const {data:cloudRows,error}=await supabaseClient.from("projects").select("id,data,version").eq("user_id",owner.id);
-      if(error) throw error;
-      if(!authUser || authUser.id!==owner.id) return;
-      const {data:quotaRow,error:quotaError}=await supabaseClient.from("user_project_quotas").select("max_projects").eq("user_id",owner.id).maybeSingle();
-      if(quotaError)throw quotaError;
-      accountProjectLimit=Number(quotaRow?.max_projects)||10;
-      renderAccountQuota();
-      if(snapshot.length>accountProjectLimit){
-        throw new Error("PROJECT_QUOTA_EXCEEDED: "+accountProjectLimit);
+      const {data:cloudRows,error}=await supabaseClient.from("projects").select("id,data,version,deleted_at").eq("user_id",owner.id);
+      if(error)throw error;if(!authUser||authUser.id!==owner.id)return;
+      const cloudById=new Map((cloudRows||[]).filter(r=>r.data&&typeof r.data.id==="string").map(r=>[String(r.data.id),r]));
+      for(const row of cloudRows||[]){
+        if(row.deleted_at&&row.data&&typeof row.data.id==="string"&&!deletedProjects.some(t=>t.id===row.data.id)){
+          deletedProjects.push({id:row.data.id,project:row.data,deletedAt:row.deleted_at,_cloudVersion:Number(row.version),restoreRequested:false});
+          projects=projects.filter(p=>p.id!==row.data.id);
+        }
       }
-      const localIds=new Set(snapshot.map(p=>String(p.id)));
-      const removed=(cloudRows||[]).filter(row=>row.data && !localIds.has(String(row.data.id))).map(row=>row.id);
-      if(removed.length){
-        const {error:deleteError}=await supabaseClient.from("projects").delete().eq("user_id",owner.id).in("id",removed);
-        if(deleteError) throw deleteError;
+      for(const tomb of [...deletedProjects]){
+        if(!authUser||authUser.id!==owner.id)return;
+        const row=cloudById.get(String(tomb.id));
+        if(tomb.restoreRequested){
+          if(row&&row.deleted_at){
+            const expected=Number(tomb._cloudVersion);
+            if(!Number.isFinite(expected)||expected!==Number(row.version)){const e=new Error("SYNC_CONFLICT: تغيّرت النسخة السحابية قبل الاستعادة.");e.code="SYNC_CONFLICT";throw e;}
+            const {data:restored,error:restoreError}=await supabaseClient.from("projects").update({deleted_at:null}).eq("id",row.id).eq("user_id",owner.id).eq("version",expected).not("deleted_at","is",null).select("version");
+            if(restoreError)throw restoreError;
+            if(!restored||restored.length!==1){const e=new Error("SYNC_CONFLICT: تعذر تأكيد الاستعادة.");e.code="SYNC_CONFLICT";throw e;}
+            tomb._cloudVersion=Number(restored[0].version);
+          }
+          const restoredProject={...(tomb.project||{}),id:tomb.id};
+          if(row)restoredProject._cloudVersion=Number(row.version)+(row.deleted_at?1:0);else delete restoredProject._cloudVersion;
+          if(!projects.some(p=>p.id===restoredProject.id))projects.unshift(restoredProject);
+          deletedProjects=deletedProjects.filter(t=>t.id!==tomb.id);continue;
+        }
+        if(row){
+          if(row.deleted_at){
+            tomb.deletedAt=row.deleted_at;tomb._cloudVersion=Number(row.version);tomb.project={...(tomb.project||{}),...(row.data||{})};
+          }else{
+            const expected=Number(tomb._cloudVersion);
+            if(!Number.isFinite(expected)||expected!==Number(row.version)){const e=new Error("SYNC_CONFLICT: تغيّر المشروع على جهاز آخر قبل تأكيد الحذف؛ لم نحذف النسخة السحابية.");e.code="SYNC_CONFLICT";throw e;}
+            const deletedAt=tomb.deletedAt||new Date().toISOString();
+            const {data:deleted,error:deleteError}=await supabaseClient.from("projects").update({deleted_at:deletedAt}).eq("id",row.id).eq("user_id",owner.id).eq("version",expected).is("deleted_at",null).select("version,deleted_at");
+            if(deleteError)throw deleteError;
+            if(!deleted||deleted.length!==1){const e=new Error("SYNC_CONFLICT: وصل تحديث أحدث قبل الحذف.");e.code="SYNC_CONFLICT";throw e;}
+            tomb.deletedAt=deleted[0].deleted_at;tomb._cloudVersion=Number(deleted[0].version);
+          }
+        }
       }
-      for(const project of snapshot){
-        if(!authUser || authUser.id!==owner.id) return;
-        await syncOneProject(project,owner);
-      }
-      if(authUser && authUser.id===owner.id) setAuthStatus("تمت مزامنة "+snapshot.length+" مشروعاً مع حسابك.");
-    } finally {
+      projects=projects.filter(p=>!deletedProjects.some(t=>t.id===p.id));saveDeletedProjects();
+      const {data:quota,error:quotaError}=await supabaseClient.from("user_project_quotas").select("max_projects").eq("user_id",owner.id).maybeSingle();
+      if(quotaError)throw quotaError;accountProjectLimit=Number(quota?.max_projects)||10;renderAccountQuota();
+      const snapshot=projects.slice();if(snapshot.length>accountProjectLimit)throw new Error("PROJECT_QUOTA_EXCEEDED: "+accountProjectLimit);
+      for(const project of snapshot){if(!authUser||authUser.id!==owner.id)return;await syncOneProject(project,owner);}
+      localStorage.setItem(storageKey,JSON.stringify(projects));
+      if(authUser&&authUser.id===owner.id)setAuthStatus("تمت مزامنة "+snapshot.length+" مشروعاً؛ في السلة "+deletedProjects.length+".");
+    }finally{
       syncInProgress=false;
-      if(syncPending){
-        syncPending=false;
-        if(authUser && cloudReady) Promise.resolve().then(()=>syncAllProjects()).catch(error=>setAuthStatus("تعذرت إعادة المزامنة: "+(error.message||"خطأ اتصال"),true));
-      }
+      if(syncPending){syncPending=false;if(authUser&&cloudReady)Promise.resolve().then(()=>syncAllProjects()).catch(error=>setAuthStatus("تعذرت إعادة المزامنة: "+(error.message||"خطأ اتصال"),true));}
     }
   }
   async function loadAccountProjects(user){
-    const {data:rows,error}=await supabaseClient.from("projects").select("data,version").eq("user_id",user.id);
-    if(error) throw error;
-    if(!authUser || authUser.id!==user.id) return;
-    const local=loadProjects();
-    const combined=new Map();
-    for(const row of (rows||[])) if(row.data && typeof row.data.id==="string") combined.set(row.data.id,{...row.data,_cloudVersion:Number(row.version)});
-    for(const item of local){
-      const cloud=combined.get(item.id);
-      if(cloud && Number.isFinite(Number(item._cloudVersion)) && Number(item._cloudVersion)!==Number(cloud._cloudVersion)){
-        const conflict=new Error("SYNC_CONFLICT: توجد نسخة أحدث من هذا المشروع في السحابة. احتفظنا بالنسخة المحلية ولم ندمجها تلقائياً.");
-        conflict.code="SYNC_CONFLICT";
-        throw conflict;
+    const {data:rows,error}=await supabaseClient.from("projects").select("data,version,deleted_at").eq("user_id",user.id);
+    if(error)throw error;if(!authUser||authUser.id!==user.id)return;
+    const local=loadProjects(),tombById=new Map(deletedProjects.map(t=>[t.id,t])),combined=new Map();
+    for(const row of rows||[]){
+      if(!row.data||typeof row.data.id!=="string")continue;const id=row.data.id;
+      if(row.deleted_at){
+        const existing=tombById.get(id);
+        if(existing){existing.deletedAt=row.deleted_at;existing._cloudVersion=Number(row.version);existing.project={...(existing.project||{}),...row.data};}
+        else{const t={id,project:row.data,deletedAt:row.deleted_at,_cloudVersion:Number(row.version),restoreRequested:false};deletedProjects.push(t);tombById.set(id,t);}
+        continue;
       }
-      if(!cloud || String(item.updatedAt||"")>=String(cloud.updatedAt||"")) combined.set(item.id,{...item,...(cloud?{_cloudVersion:Number(cloud._cloudVersion)}:{})});
+      if(!tombById.has(id))combined.set(id,{...row.data,_cloudVersion:Number(row.version)});
     }
-    if(!authUser || authUser.id!==user.id) return;
-    projects=[...combined.values()];
-    localStorage.setItem(storageKey,JSON.stringify(projects));
-    if(projects.length>accountProjectLimit){
-      cloudReady=true;
-      updateAuthUI();
-      render();
-      setAuthStatus("مشاريعك المحلية تتجاوز الحصة الحالية ("+accountProjectLimit+"). لم نغيّر بيانات السحابة؛ احذف مشروعاً أو اطلب زيادة الحصة ثم أعد المحاولة.",true);
-      return;
+    for(const item of local){
+      if(tombById.has(item.id))continue;const cloud=combined.get(item.id);
+      if(cloud&&Number.isFinite(Number(item._cloudVersion))&&Number(item._cloudVersion)!==Number(cloud._cloudVersion)){const e=new Error("SYNC_CONFLICT: توجد نسخة أحدث من هذا المشروع في السحابة.");e.code="SYNC_CONFLICT";throw e;}
+      if(!cloud||String(item.updatedAt||"")>=String(cloud.updatedAt||""))combined.set(item.id,{...item,...(cloud?{_cloudVersion:Number(cloud._cloudVersion)}:{})});
     }
-    for(const project of projects){
-      if(!authUser || authUser.id!==user.id) return;
-      await syncOneProject(project,user);
-    }
-    if(!authUser || authUser.id!==user.id) return;
-    cloudReady=true;
-    updateAuthUI();
-    await syncAllProjects();
-    if(!authUser || authUser.id!==user.id) return;
-    render();
-    setAuthStatus("تم تحميل ودمج مشاريعك ومزامنة "+projects.length+" مشروعاً.");
+    if(!authUser||authUser.id!==user.id)return;
+    projects=[...combined.values()];localStorage.setItem(storageKey,JSON.stringify(projects));saveDeletedProjects();
+    if(projects.length>accountProjectLimit){cloudReady=true;updateAuthUI();render();setAuthStatus("مشاريعك المحلية تتجاوز الحصة الحالية؛ لم نغيّر بيانات السحابة.",true);return;}
+    cloudReady=true;updateAuthUI();await syncAllProjects();
+    if(!authUser||authUser.id!==user.id)return;render();renderTrash();
+    setAuthStatus("تم تحميل المشاريع ومزامنتها؛ سلة المحذوفات: "+deletedProjects.length+".");
   }
 
   const supportStatusLabels={open:"مفتوحة",in_progress:"قيد المعالجة",waiting_user:"بانتظار المستخدم",resolved:"تم الحل",closed:"مغلقة"};
@@ -1046,6 +1056,24 @@
       return '<button class="deadline-item '+cls+'" type="button" data-deadline-edit="'+escapeHTML(x.project.id)+'"><span class="deadline-dot"></span><span class="deadline-name">'+escapeHTML(x.project.name)+'</span><span class="deadline-date">'+escapeHTML(x.project.dueDate)+'</span><b>'+label+'</b></button>';
     }).join("") : '<div class="deadline-empty">لا توجد مواعيد عاجلة خلال الأيام السبعة القادمة.</div>';
   }
+  function renderTrash(){
+    const panel=$("trashPanel");if(!panel)return;
+    $("trashCount").textContent=String(deletedProjects.length);
+    panel.innerHTML=deletedProjects.length?deletedProjects.slice().sort((a,b)=>String(b.deletedAt||"").localeCompare(String(a.deletedAt||""))).map(item=>{
+      const p=item.project||{},date=item.deletedAt?new Date(item.deletedAt).toLocaleString("ar-DZ",{dateStyle:"medium",timeStyle:"short"}):"بانتظار المزامنة";
+      return '<article class="trash-item"><div><b>'+escapeHTML(p.name||"مشروع محذوف")+'</b><small>'+escapeHTML(p.category||"")+' · '+escapeHTML(date)+'</small><p>'+escapeHTML(p.description||"")+'</p></div><button class="btn btn-ghost" type="button" data-restore="'+escapeHTML(item.id)+'" '+(item.restoreRequested?'disabled':'')+'>'+(item.restoreRequested?'بانتظار المزامنة…':'استعادة المشروع')+'</button></article>';
+    }).join(""):'<div class="trash-empty">سلة المحذوفات فارغة.</div>';
+  }
+  async function restoreDeletedProject(id){
+    const item=deletedProjects.find(t=>t.id===id);if(!item)return;
+    item.restoreRequested=true;saveDeletedProjects();renderTrash();
+    try{
+      if(authUser&&supabaseClient&&cloudReady)await syncAllProjects();
+      else if(!authUser){const p={...(item.project||{}),id:item.id};delete p._cloudVersion;projects.unshift(p);deletedProjects=deletedProjects.filter(t=>t.id!==id);persist();}
+      else setAuthStatus("تم حفظ طلب الاستعادة محلياً؛ سيكتمل عند عودة الاتصال.");
+      render();renderTrash();
+    }catch(error){item.restoreRequested=false;saveDeletedProjects();renderTrash();setAuthStatus("تعذرت الاستعادة: "+(error.message||"خطأ غير معروف"),true);}
+  }
   function render(){
     renderAccountQuota();
     $("totalCount").textContent = projects.length;
@@ -1063,6 +1091,9 @@
       return (!query || haystack.includes(query)) && (category==="all" || p.category===category) && (status==="all" || p.status===status) && (viewStatus==="all" || p.status===viewStatus);
     }).sort((a,b)=>(b.updatedAt||"").localeCompare(a.updatedAt||""));
     $("visibleCount").textContent = filtered.length + " مشروع";
+    $("projectsToolbar").hidden=currentView==="trash";
+    $("trashPanel").hidden=currentView!=="trash";
+    renderTrash();
     $("projectsGrid").innerHTML = filtered.map(p => {
       const github = safeUrl(p.github), website = safeUrl(p.website);
       return `<article class="project-card">
@@ -1078,8 +1109,8 @@
         <div class="card-actions"><button class="icon-btn" data-attachments="${escapeHTML(p.id)}" title="المرفقات" aria-label="مرفقات المشروع">📎</button><button class="icon-btn" data-edit="${escapeHTML(p.id)}" title="تعديل" aria-label="تعديل المشروع">✎</button><button class="icon-btn" data-delete="${escapeHTML(p.id)}" title="حذف" aria-label="حذف المشروع">⌫</button></div></div>
       </article>`;
     }).join("");
-    $("emptyState").hidden = filtered.length !== 0;
-    $("projectsGrid").hidden = filtered.length === 0;
+    $("emptyState").hidden = filtered.length !== 0 || currentView==="trash";
+    $("projectsGrid").hidden = filtered.length === 0 || currentView==="trash";
   }
   function renderTaskEditor(){
     $("taskCount").textContent = draftTasks.length+" مهمة";
@@ -1168,23 +1199,28 @@
     if(edit){ const p=projects.find(x=>x.id===edit.dataset.edit); if(p) openDialog(p); }
     if(del){
       const p=projects.find(x=>x.id===del.dataset.delete);
-      if(!p || !confirm('هل تريد حذف المشروع "'+p.name+'"? لا يمكن التراجع عن هذا الإجراء.')) return;
-      const ownerFolder=authUser ? authUser.id+"/"+p.id+"/" : null;
-      const paths=ownerFolder&&Array.isArray(p.attachments)?p.attachments.map(a=>a&&a.path).filter(path=>typeof path==="string"&&path.startsWith(ownerFolder)):[];
-      if(authUser && supabaseClient && paths.length){
-        const {error}=await supabaseClient.storage.from("project-attachments").remove(paths);
-        if(error){setAuthStatus("تعذر حذف مرفقات المشروع؛ لم يُحذف المشروع. "+error.message,true);return;}
-      }
-      projects=projects.filter(x=>x.id!==p.id);
-      persist();
-      render();
+      if(!p||!confirm('نقل المشروع "'+p.name+'" إلى سلة المحذوفات؟ يمكنك استعادته لاحقاً.'))return;
+      deletedProjects=deletedProjects.filter(t=>t.id!==p.id);
+      deletedProjects.push({id:p.id,project:{...p},deletedAt:new Date().toISOString(),_cloudVersion:p._cloudVersion,restoreRequested:false});
+      projects=projects.filter(x=>x.id!==p.id);persist();render();renderTrash();
+      if(authUser&&cloudReady)syncAllProjects().catch(error=>{
+        const conflict=error.code==="SYNC_CONFLICT"||String(error.message||"").includes("SYNC_CONFLICT");
+        setAuthStatus(conflict?"حُفظ المشروع في السلة محلياً، لكن الحذف السحابي تعارض مع تعديل أحدث. لم تُحذف النسخة السحابية.":"حُفظ الحذف محلياً؛ ستتم مزامنته عند عودة الاتصال.",true);
+      });
     }
   });
+  $("trashToggleBtn").addEventListener("click",()=>{
+    currentView=currentView==="trash"?"all":"trash";
+    $("pageTitle").textContent=currentView==="trash"?"سلة المحذوفات":"كل المشاريع";
+    $("trashToggleBtn").textContent=currentView==="trash"?"العودة إلى المشاريع":"سلة المحذوفات";render();
+  });
+  $("trashPanel").addEventListener("click",event=>{const b=event.target.closest("[data-restore]");if(b)restoreDeletedProject(b.dataset.restore);});
   ["searchInput","categoryFilter","statusFilter"].forEach(id=>$(id).addEventListener(id==="searchInput"?"input":"change",render));
   document.querySelectorAll(".nav-item").forEach(button=>button.addEventListener("click",()=>{
     currentView=button.dataset.view;
     document.querySelectorAll(".nav-item").forEach(b=>b.classList.toggle("active",b===button));
-    $("pageTitle").textContent=({all:"كل المشاريع",active:"قيد التنفيذ",completed:"المشاريع المكتملة",paused:"المشاريع المتوقفة"})[currentView];
+    $("pageTitle").textContent=({all:"كل المشاريع",active:"قيد التنفيذ",completed:"المشاريع المكتملة",paused:"المشاريع المتوقفة"})[currentView]||"كل المشاريع";
+    $("trashToggleBtn").textContent="سلة المحذوفات";
     $("statusFilter").value="all"; render();
   }));
   $("exportBtn").addEventListener("click",()=>{
