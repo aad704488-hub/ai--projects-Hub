@@ -27,6 +27,7 @@
     $("authControls").hidden=Boolean(authUser);
     $("signOutBtn").hidden=!authUser;
     $("accountPanel").hidden=!authUser;
+    if(!authUser) $("adminPanel").hidden=true;
     if(authUser){
       $("profileEmail").value=authUser.email||"";
       setAuthStatus("تم تسجيل الدخول: "+authUser.email+" — مزامنة المشاريع مفعّلة.");
