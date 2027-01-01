@@ -67,6 +67,7 @@
       loadAdminDashboard().catch(e=>setAdminDashboardFeedback("تعذر تحميل الملخص: "+e.message,true));
       loadAdminPlanRequests().catch(e=>setPlanRequestsFeedback("تعذر تحميل الطلبات: "+e.message,true));
       loadAdminPlanPricing().catch(e=>setPlanPricingFeedback("تعذر تحميل الأسعار: "+e.message,true));
+      loadAdminPayments().catch(e=>setAdminPaymentsFeedback("تعذر تحميل المدفوعات: "+e.message,true));
     }
     loadAccountActivity().catch(e=>setActivityFeedback("تعذر تحميل سجل النشاط: "+e.message,true));
   }
@@ -153,6 +154,7 @@
     accountProjectLimit=Number(data?.max_projects)||10;
     renderAccountQuota();
   }
+  function setAdminPaymentsFeedback(message,isError=false){const el=$("adminPaymentsFeedback");if(el){el.textContent=message;el.classList.toggle("auth-error",Boolean(isError));}}
   function setPlanPricingFeedback(message,isError=false){
     const el=$("planPricingFeedback");if(el){el.textContent=message;el.classList.toggle("auth-error",Boolean(isError));}
   }
@@ -241,6 +243,31 @@
       return '<div class="payment-history-item"><span>'+escapeHTML(date)+'</span><b>'+Number(item.amount_dzd).toLocaleString("ar-DZ")+' دج</b><small class="payment-status payment-status-'+escapeHTML(item.status)+'">'+(labels[item.status]||escapeHTML(item.status))+'</small></div>';
     }).join(""):'<p class="activity-empty">لا توجد عمليات دفع بعد.</p>';
   }
+
+  async function loadAdminPayments(){
+    if(!authUser||!supabaseClient)return;
+    const status=$("adminPaymentStatusFilter")?.value||"all";
+    $("adminPaymentsFeedback").textContent="جارٍ تحميل معاملات الدفع...";
+    const {data,error}=await supabaseClient.rpc("admin_list_subscription_payments",{p_status:status,p_limit:100});
+    if(error)throw error;
+    const result=data||{},summary=result.summary||{},rows=Array.isArray(result.payments)?result.payments:[];
+    const money=value=>Number(value||0).toLocaleString("ar-DZ")+" دج";
+    $("adminPaymentSummary").innerHTML=[
+      ["كل المعاملات",summary.total_count||0],
+      ["مدفوعة",summary.paid_count||0],
+      ["بانتظار الدفع",summary.pending_count||0],
+      ["إجمالي المقبوضات",money(summary.paid_total_dzd)]
+    ].map(([label,value])=>'<article class="admin-stat"><span>'+label+'</span><strong>'+escapeHTML(value)+'</strong></article>').join("");
+    const labels={pending:"بانتظار الدفع",paid:"مدفوعة",failed:"فشلت",canceled:"أُلغيت",expired:"منتهية"};
+    $("adminPaymentsList").innerHTML=rows.length?rows.map(item=>{
+      const date=item.created_at?new Date(item.created_at).toLocaleString("ar-DZ",{dateStyle:"medium",timeStyle:"short"}):"—";
+      const paid=item.paid_at?new Date(item.paid_at).toLocaleString("ar-DZ",{dateStyle:"medium",timeStyle:"short"}):"—";
+      const customer=item.full_name||item.email||"مستخدم";
+      return '<article class="admin-payment-row"><div class="admin-payment-main"><b>'+escapeHTML(customer)+'</b><span>'+escapeHTML(item.email||"")+' · '+escapeHTML(item.plan_name||"خطة")+'</span><small>إنشاء: '+escapeHTML(date)+' · الدفع: '+escapeHTML(paid)+'</small></div><div class="admin-payment-meta"><b>'+money(item.amount_dzd)+'</b><span>'+Number(item.billing_period_days||0)+' يوم · '+escapeHTML(item.provider||"")+'</span><small class="payment-status payment-status-'+escapeHTML(item.status)+'">'+(labels[item.status]||escapeHTML(item.status))+'</small></div></article>';
+    }).join(""):'<p class="activity-empty">لا توجد معاملات ضمن هذا التصنيف.</p>';
+    $("adminPaymentsFeedback").textContent="عُرضت "+rows.length+" معاملة كحد أقصى 100 سجل في القائمة. إجمالي المقبوضات يشمل جميع المعاملات المدفوعة.";
+  }
+
   async function loadAccountPlan(){
     if(!authUser||!supabaseClient)return;
     const [{data:subscription,error:subError},{data:plans,error:plansError}]=await Promise.all([
@@ -756,6 +783,8 @@
   });
   $("refreshPlanRequestsBtn").addEventListener("click",()=>loadAdminPlanRequests().catch(e=>setPlanRequestsFeedback("تعذر تحديث الطلبات: "+e.message,true)));
   $("refreshPlanPricingBtn").addEventListener("click",()=>loadAdminPlanPricing().catch(e=>setPlanPricingFeedback("تعذر تحديث الأسعار: "+e.message,true)));
+  $("refreshAdminPaymentsBtn").addEventListener("click",()=>loadAdminPayments().catch(e=>setAdminPaymentsFeedback("تعذر تحديث المدفوعات: "+e.message,true)));
+  $("adminPaymentStatusFilter").addEventListener("change",()=>loadAdminPayments().catch(e=>setAdminPaymentsFeedback("تعذر تصفية المدفوعات: "+e.message,true)));
   $("adminPlanPricingList").addEventListener("click",event=>{
     const button=event.target.closest("[data-plan-price-save]");
     if(button)savePlanPricing(button.dataset.planPriceSave).catch(e=>setPlanPricingFeedback("تعذر حفظ السعر: "+e.message,true));
