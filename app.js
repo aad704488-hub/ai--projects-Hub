@@ -616,6 +616,64 @@
     if(error){setAccountFeedback("تعذر إرسال رابط الاستعادة: "+error.message,true);return;}
     setAccountFeedback("تم طلب إرسال رابط إعادة التعيين إلى "+authUser.email+".");
   }
+  let backupProjectId = null;
+  async function openProjectBackups(projectId){
+    if(!authUser || !supabaseClient){setAuthStatus("سجّل الدخول لعرض النسخ الاحتياطية.",true);return;}
+    const project=projects.find(p=>p.id===projectId)||deletedProjects.find(t=>t.id===projectId)?.project;
+    if(!project)return;
+    backupProjectId=projectId;
+    $("backupsTitle").textContent="النسخ السابقة: "+(project.name||"المشروع");
+    $("projectBackupsFeedback").textContent="";
+    $("projectBackupsList").innerHTML='<p class="activity-empty">جارٍ تحميل النسخ...</p>';
+    $("projectBackupsDialog").showModal();
+    const {data,error}=await supabaseClient.from("project_backups").select("id,project_key,project_data,source_version,backup_reason,created_at").eq("user_id",authUser.id).eq("project_key",projectId).order("created_at",{ascending:false}).limit(20);
+    if(error){$("projectBackupsList").innerHTML='<p class="activity-empty">تعذر تحميل النسخ الاحتياطية.</p>';$("projectBackupsFeedback").textContent=error.message;return;}
+    if(backupProjectId!==projectId)return;
+    if(!data || !data.length){$("projectBackupsList").innerHTML='<p class="activity-empty">لا توجد نسخ سابقة لهذا المشروع حتى الآن. ستُنشأ أول نسخة تلقائياً عند أول تعديل سحابي.</p>';return;}
+    const reasonLabels={project_updated:"قبل تعديل المشروع",project_deleted:"قبل نقله إلى سلة المحذوفات",project_restored:"قبل استعادة المشروع",project_removed:"قبل الحذف النهائي"};
+    $("projectBackupsList").innerHTML=data.map(row=>{
+      const snapshot=row.project_data||{};
+      const date=row.created_at?new Date(row.created_at).toLocaleString("ar-DZ",{dateStyle:"medium",timeStyle:"short"}):"—";
+      return '<article class="backup-row"><div class="backup-row-main"><b>'+escapeHTML(snapshot.name||"مشروع بدون اسم")+'</b><small>'+escapeHTML(reasonLabels[row.backup_reason]||"نسخة محفوظة")+' · الإصدار '+escapeHTML(String(row.source_version))+'</small><small>'+escapeHTML(date)+'</small><p>'+escapeHTML(snapshot.description||"لا يوجد وصف")+'</p></div><button class="btn btn-ghost" type="button" data-backup-restore="'+escapeHTML(row.id)+'">معاينة واستعادة</button></article>';
+    }).join("");
+    $("projectBackupsList").querySelectorAll("[data-backup-restore]").forEach(button=>button.addEventListener("click",()=>{
+      const row=data.find(item=>item.id===button.dataset.backupRestore);
+      if(!row)return;
+      const snapshot=row.project_data||{};
+      $("backupPreviewName").textContent=snapshot.name||"مشروع بدون اسم";
+      $("backupPreviewMeta").textContent=(reasonLabels[row.backup_reason]||"نسخة محفوظة")+" · "+new Date(row.created_at).toLocaleString("ar-DZ");
+      $("backupPreviewBody").textContent=JSON.stringify(snapshot,null,2);
+      $("backupPreviewDialog").dataset.backupId=row.id;
+      $("backupPreviewDialog").showModal();
+    }));
+  }
+  async function restoreProjectBackup(){
+    const backupId=$("backupPreviewDialog").dataset.backupId;
+    if(!backupId||!backupProjectId||!authUser||!supabaseClient)return;
+    const button=$("restoreProjectBackupBtn");button.disabled=true;
+    try{
+      const {data:backup,error:backupError}=await supabaseClient.from("project_backups").select("project_data").eq("id",backupId).eq("user_id",authUser.id).eq("project_key",backupProjectId).maybeSingle();
+      if(backupError)throw backupError;
+      if(!backup?.project_data)throw new Error("النسخة الاحتياطية غير موجودة أو لم تعد متاحة.");
+      const {data:rows,error:findError}=await supabaseClient.from("projects").select("id,data,version,deleted_at").eq("user_id",authUser.id).filter("data->>id","eq",backupProjectId).limit(1);
+      if(findError)throw findError;
+      if(!rows?.length)throw new Error("لم يتم العثور على سجل المشروع في السحابة. لا يمكن الاستعادة الآمنة.");
+      const row=rows[0];
+      const restoredData={...backup.project_data,id:backupProjectId,updatedAt:new Date().toISOString()};
+      delete restoredData._cloudVersion;
+      const {data:updated,error:updateError}=await supabaseClient.from("projects").update({data:restoredData,deleted_at:null}).eq("id",row.id).eq("user_id",authUser.id).eq("version",Number(row.version)).select("version");
+      if(updateError)throw updateError;
+      if(!updated||updated.length!==1)throw new Error("تغير المشروع أثناء الاستعادة من جلسة أخرى. لم يتم استبدال البيانات؛ حدّث الصفحة ثم حاول مجدداً.");
+      const restored={...restoredData,_cloudVersion:Number(updated[0].version)};
+      projects=projects.filter(item=>item.id!==backupProjectId);projects.unshift(restored);
+      deletedProjects=deletedProjects.filter(item=>item.id!==backupProjectId);saveDeletedProjects();
+      localStorage.setItem(storageKey,JSON.stringify(projects));
+      $("backupPreviewDialog").close();$("projectBackupsDialog").close();
+      render();renderTrash();
+      setAuthStatus("تمت استعادة النسخة السابقة. وحُفظت الحالة التي سبقت الاستعادة تلقائياً كنسخة جديدة.");
+    }catch(error){$("projectBackupsFeedback").textContent="تعذرت الاستعادة: "+(error.message||"خطأ غير معروف");}
+    finally{button.disabled=false;}
+  }
   async function syncOneProject(project, owner=authUser){
     if(!owner||!supabaseClient||!authUser||authUser.id!==owner.id)return;
     if(deletedProjects.some(item=>item.id===project.id))return;
@@ -1220,7 +1278,7 @@
         <div class="progress-track"><span style="width:${Math.max(0,Math.min(100,Number(p.progress)||0))}%"></span></div>
         <div class="project-meta"><span class="priority priority-${escapeHTML(p.priority||"medium")}">الأولوية: ${({low:"منخفضة",medium:"متوسطة",high:"عالية",urgent:"عاجلة"}[p.priority||"medium"]||"متوسطة")}</span>${p.dueDate?("<span>الموعد: "+escapeHTML(p.dueDate)+"</span>"):""}</div>
         <div class="card-bottom"><div class="card-links">${github?'<a href="'+github+'" target="_blank" rel="noopener noreferrer">GitHub ↗</a>':""}${website?'<a href="'+website+'" target="_blank" rel="noopener noreferrer">الموقع ↗</a>':""}</div>
-        <div class="card-actions"><button class="icon-btn" data-attachments="${escapeHTML(p.id)}" title="المرفقات" aria-label="مرفقات المشروع">📎</button><button class="icon-btn" data-edit="${escapeHTML(p.id)}" title="تعديل" aria-label="تعديل المشروع">✎</button><button class="icon-btn" data-delete="${escapeHTML(p.id)}" title="حذف" aria-label="حذف المشروع">⌫</button></div></div>
+        <div class="card-actions"><button class="icon-btn" data-attachments="${escapeHTML(p.id)}" title="المرفقات" aria-label="مرفقات المشروع">📎</button><button class="icon-btn" data-backups="${escapeHTML(p.id)}" title="النسخ السابقة" aria-label="النسخ الاحتياطية">↶</button><button class="icon-btn" data-edit="${escapeHTML(p.id)}" title="تعديل" aria-label="تعديل المشروع">✎</button><button class="icon-btn" data-delete="${escapeHTML(p.id)}" title="حذف" aria-label="حذف المشروع">⌫</button></div></div>
       </article>`;
     }).join("");
     $("emptyState").hidden = filtered.length !== 0 || currentView==="trash" || currentView==="conflicts";
@@ -1309,7 +1367,9 @@
   });
   $("projectsGrid").addEventListener("click",async event=>{
     const edit = event.target.closest("[data-edit]");
+    const backups = event.target.closest("[data-backups]");
     const del = event.target.closest("[data-delete]");
+    if(backups){openProjectBackups(backups.dataset.backups).catch(error=>setAuthStatus("تعذر تحميل النسخ الاحتياطية: "+(error.message||"خطأ"),true));return;}
     if(edit){ const p=projects.find(x=>x.id===edit.dataset.edit); if(p) openDialog(p); }
     if(del){
       const p=projects.find(x=>x.id===del.dataset.delete);
@@ -1323,6 +1383,9 @@
       });
     }
   });
+  $("closeProjectBackupsBtn").addEventListener("click",()=>$("projectBackupsDialog").close());
+  $("closeBackupPreviewBtn").addEventListener("click",()=>$("backupPreviewDialog").close());
+  $("restoreProjectBackupBtn").addEventListener("click",()=>restoreProjectBackup());
   $("trashToggleBtn").addEventListener("click",()=>{
     currentView=currentView==="trash"?"all":"trash";
     $("pageTitle").textContent=currentView==="trash"?"سلة المحذوفات":"كل المشاريع";
