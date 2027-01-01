@@ -217,6 +217,13 @@
       const {data:cloudRows,error}=await supabaseClient.from("projects").select("id,data").eq("user_id",owner.id);
       if(error) throw error;
       if(!authUser || authUser.id!==owner.id) return;
+      const {data:quotaRow,error:quotaError}=await supabaseClient.from("user_project_quotas").select("max_projects").eq("user_id",owner.id).maybeSingle();
+      if(quotaError)throw quotaError;
+      accountProjectLimit=Number(quotaRow?.max_projects)||10;
+      renderAccountQuota();
+      if(snapshot.length>accountProjectLimit){
+        throw new Error("PROJECT_QUOTA_EXCEEDED: "+accountProjectLimit);
+      }
       const localIds=new Set(snapshot.map(p=>String(p.id)));
       const removed=(cloudRows||[]).filter(row=>row.data && !localIds.has(String(row.data.id))).map(row=>row.id);
       if(removed.length){
