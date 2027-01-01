@@ -650,6 +650,7 @@
   async function restoreProjectBackup(){
     const backupId=$("backupPreviewDialog").dataset.backupId;
     if(!backupId||!backupProjectId||!authUser||!supabaseClient)return;
+    if(!confirm("هل تريد استعادة هذه النسخة؟ ستُستبدل بيانات المشروع الحالية، مع حفظ الحالة الحالية تلقائياً كنسخة احتياطية."))return;
     const button=$("restoreProjectBackupBtn");button.disabled=true;
     try{
       const {data:backup,error:backupError}=await supabaseClient.from("project_backups").select("project_data").eq("id",backupId).eq("user_id",authUser.id).eq("project_key",backupProjectId).maybeSingle();
