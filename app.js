@@ -254,7 +254,7 @@
         <div class="progress-track"><span style="width:${Math.max(0,Math.min(100,Number(p.progress)||0))}%"></span></div>
         <div class="project-meta"><span class="priority priority-${escapeHTML(p.priority||"medium")}">الأولوية: ${({low:"منخفضة",medium:"متوسطة",high:"عالية",urgent:"عاجلة"}[p.priority||"medium"]||"متوسطة")}</span>${p.dueDate?("<span>الموعد: "+escapeHTML(p.dueDate)+"</span>"):""}</div>
         <div class="card-bottom"><div class="card-links">${github?'<a href="'+github+'" target="_blank" rel="noopener noreferrer">GitHub ↗</a>':""}${website?'<a href="'+website+'" target="_blank" rel="noopener noreferrer">الموقع ↗</a>':""}</div>
-        <div class="card-actions"><button class="icon-btn" data-attachments="${p.id}" title="المرفقات" aria-label="مرفقات المشروع">📎</button><button class="icon-btn" data-edit="${p.id}" title="تعديل" aria-label="تعديل المشروع">✎</button><button class="icon-btn" data-delete="${p.id}" title="حذف" aria-label="حذف المشروع">⌫</button></div></div>
+        <div class="card-actions"><button class="icon-btn" data-attachments="${escapeHTML(p.id)}" title="المرفقات" aria-label="مرفقات المشروع">📎</button><button class="icon-btn" data-edit="${escapeHTML(p.id)}" title="تعديل" aria-label="تعديل المشروع">✎</button><button class="icon-btn" data-delete="${escapeHTML(p.id)}" title="حذف" aria-label="حذف المشروع">⌫</button></div></div>
       </article>`;
     }).join("");
     $("emptyState").hidden = filtered.length !== 0;
