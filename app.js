@@ -66,6 +66,7 @@
       loadAdminUsers().catch(e=>setAdminFeedback("تعذر تحميل المستخدمين: "+e.message,true));
       loadAdminDashboard().catch(e=>setAdminDashboardFeedback("تعذر تحميل الملخص: "+e.message,true));
       loadAdminPlanRequests().catch(e=>setPlanRequestsFeedback("تعذر تحميل الطلبات: "+e.message,true));
+      loadAdminPlanPricing().catch(e=>setPlanPricingFeedback("تعذر تحميل الأسعار: "+e.message,true));
     }
     loadAccountActivity().catch(e=>setActivityFeedback("تعذر تحميل سجل النشاط: "+e.message,true));
   }
@@ -152,6 +153,32 @@
     accountProjectLimit=Number(data?.max_projects)||10;
     renderAccountQuota();
   }
+  function setPlanPricingFeedback(message,isError=false){
+    const el=$("planPricingFeedback");if(el){el.textContent=message;el.classList.toggle("auth-error",Boolean(isError));}
+  }
+  async function loadAdminPlanPricing(){
+    if(!authUser||!supabaseClient)return;
+    const {data,error}=await supabaseClient.from("subscription_plans").select("slug,name,price_amount,billing_period_days,is_active").order("display_order");
+    if(error)throw error;
+    $("adminPlanPricingList").innerHTML=(data||[]).map(plan=>{
+      const free=plan.slug==="free";
+      return '<div class="admin-plan-price-row"><div><b>'+escapeHTML(plan.name)+'</b><small>'+(free?'الخطة الأساسية':'خطة مدفوعة')+'</small></div><label>السعر (دج)<input type="number" min="'+(free?'0':'1')+'" max="100000000" step="1" value="'+(plan.price_amount??(free?0:""))+'" data-plan-price="'+escapeHTML(plan.slug)+'" '+(free?'readonly':'')+'></label><label>المدة (يوم)<input type="number" min="1" max="3650" step="1" value="'+Number(plan.billing_period_days||30)+'" data-plan-days="'+escapeHTML(plan.slug)+'"></label><button class="btn btn-ghost" data-plan-price-save="'+escapeHTML(plan.slug)+'" type="button">حفظ السعر</button></div>';
+    }).join("");
+    setPlanPricingFeedback("الأسعار قابلة للتعديل هنا. لم يتم تفعيل التحصيل الإلكتروني بعد.");
+  }
+  async function savePlanPricing(slug){
+    const amountInput=document.querySelector('[data-plan-price="'+CSS.escape(slug)+'"]');
+    const daysInput=document.querySelector('[data-plan-days="'+CSS.escape(slug)+'"]');
+    const amount=slug==="free"?0:Number(amountInput?.value);
+    const days=Number(daysInput?.value||30);
+    if(slug!=="free"&&(!Number.isInteger(amount)||amount<1||amount>100000000))throw new Error("أدخل سعراً صحيحاً بالدينار الجزائري.");
+    if(!Number.isInteger(days)||days<1||days>3650)throw new Error("مدة الاشتراك يجب أن تكون بين يوم و3650 يوماً.");
+    const {error}=await supabaseClient.rpc("admin_update_plan_pricing",{p_plan_slug:slug,p_price_amount:amount,p_billing_period_days:days});
+    if(error)throw error;
+    setPlanPricingFeedback("تم حفظ سعر ومدة "+slug+".");
+    await loadAdminPlanPricing();
+    await loadAccountPlan();
+  }
   function setPlanRequestsFeedback(message,isError=false){
     const el=$("planRequestsFeedback");if(el){el.textContent=message;el.classList.toggle("auth-error",Boolean(isError));}
   }
@@ -196,7 +223,7 @@
     if(!authUser||!supabaseClient)return;
     const [{data:subscription,error:subError},{data:plans,error:plansError}]=await Promise.all([
       supabaseClient.from("user_subscriptions").select("status,started_at,expires_at,subscription_plans(slug,name,description,max_projects,price_label,features)").eq("user_id",authUser.id).maybeSingle(),
-      supabaseClient.from("subscription_plans").select("slug,name,description,max_projects,price_label,features").eq("is_active",true).order("display_order")
+      supabaseClient.from("subscription_plans").select("slug,name,description,max_projects,price_label,price_amount,billing_period_days,features").eq("is_active",true).order("display_order")
     ]);
     if(subError)throw subError;if(plansError)throw plansError;
     const plan=subscription?.subscription_plans||null;
@@ -700,6 +727,11 @@
     if(reject)reviewPlanRequest(reject.dataset.requestReject,"rejected").catch(e=>setPlanRequestsFeedback("تعذر معالجة الطلب: "+e.message,true));
   });
   $("refreshPlanRequestsBtn").addEventListener("click",()=>loadAdminPlanRequests().catch(e=>setPlanRequestsFeedback("تعذر تحديث الطلبات: "+e.message,true)));
+  $("refreshPlanPricingBtn").addEventListener("click",()=>loadAdminPlanPricing().catch(e=>setPlanPricingFeedback("تعذر تحديث الأسعار: "+e.message,true)));
+  $("adminPlanPricingList").addEventListener("click",event=>{
+    const button=event.target.closest("[data-plan-price-save]");
+    if(button)savePlanPricing(button.dataset.planPriceSave).catch(e=>setPlanPricingFeedback("تعذر حفظ السعر: "+e.message,true));
+  });
   $("adminUsersBody").addEventListener("click",event=>{
     const roleButton=event.target.closest("[data-admin-save]");
     const quotaButton=event.target.closest("[data-admin-quota-save]");
