@@ -433,7 +433,7 @@
           Number.isFinite(Number(a.size))&&Number(a.size)>=0&&Number(a.size)<=10*1024*1024
         ).map(a=>({name:a.name,path:a.path,size:Number(a.size),type:typeof a.type==="string"?a.type.slice(0,120):"",createdAt:typeof a.createdAt==="string"?a.createdAt:now})): [];
         const progress=Number(p.progress);
-        const dateValid=value=>typeof value==="string"&&/^\\d{4}-\\d{2}-\\d{2}$/.test(value)&&!Number.isNaN(Date.parse(value+"T00:00:00"));
+        const dateValid=value=>typeof value==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(value)&&!Number.isNaN(Date.parse(value+"T00:00:00"));
         const timestamp=value=>typeof value==="string"&&!Number.isNaN(Date.parse(value))?value:now;
         return {
           id:p.id,name:p.name.trim(),category:allowedCategories.includes(p.category)?p.category:"أخرى",
