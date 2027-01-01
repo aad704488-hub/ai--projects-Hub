@@ -1325,7 +1325,8 @@
     try{
       await syncAllProjects();
     }catch(error){
-      setAuthStatus("تعذرت المزامنة: "+(error.message||"خطأ اتصال")+". بياناتك المحلية لم تُحذف.",true);
+      const conflictError=error.code==="SYNC_CONFLICT"||String(error.message||"").includes("SYNC_CONFLICT");
+      setAuthStatus(conflictError?"تم إيقاف المزامنة بسبب تعارض إصدار. بقيت بياناتك المحلية محفوظة ولم نستبدل النسخة السحابية.": "تعذرت المزامنة: "+(error.message||"خطأ اتصال")+". بياناتك المحلية لم تُحذف.",true);
     }finally{
       button.textContent="↻ مزامنة الآن";
       button.disabled=!authUser||!cloudReady||!navigator.onLine;
