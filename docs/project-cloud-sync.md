@@ -20,3 +20,7 @@ Attachments are intentionally retained on deletion so a restored project can con
 - Client-side source changes were statically reviewed; no browser end-to-end test was run.
 - A second real Auth user and multi-device browser test are still unavailable.
 - No Netlify deployment was performed.
+
+
+## Conflict review and resolution
+Pending project conflicts are stored per signed-in account in local storage. The conflict view displays key fields and the full JSON for local and cloud payloads. Choosing the cloud copy replaces the local copy. Choosing the local copy performs an UPDATE constrained by the freshly re-read cloud version and owner ID; if the version changes again, no overwrite occurs and the conflict is refreshed for review. Projects with pending conflicts are skipped by automatic synchronization until an explicit choice is made.
