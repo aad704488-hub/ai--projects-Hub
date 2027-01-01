@@ -42,6 +42,8 @@
     $("authTitle").textContent=authUser ? "الحساب متصل" : "المزامنة السحابية";
     $("authControls").hidden=Boolean(authUser);
     $("signOutBtn").hidden=!authUser;
+    $("syncNowBtn").hidden=!authUser;
+    $("syncNowBtn").disabled=!authUser || !cloudReady || !navigator.onLine;
     $("accountPanel").hidden=!authUser;
     $("activityPanel").hidden=!authUser;
     if(authUser){
@@ -442,6 +444,7 @@
     }
     if(!authUser || authUser.id!==user.id) return;
     cloudReady=true;
+    updateAuthUI();
     await syncAllProjects();
     if(!authUser || authUser.id!==user.id) return;
     render();
@@ -800,6 +803,33 @@
   $("changeEmailBtn").addEventListener("click",()=>changeAccountEmail().catch(e=>setAccountFeedback(e.message,true)));
   $("changePasswordBtn").addEventListener("click",()=>changeAccountPassword().catch(e=>setAccountFeedback(e.message,true)));
   $("resetPasswordBtn").addEventListener("click",()=>sendPasswordReset().catch(e=>setAccountFeedback(e.message,true)));
+  $("syncNowBtn").addEventListener("click",async()=>{
+    const button=$("syncNowBtn");
+    if(!authUser||!supabaseClient){setAuthStatus("سجّل الدخول أولاً لتفعيل المزامنة.",true);return;}
+    if(!navigator.onLine){setAuthStatus("لا يوجد اتصال بالإنترنت. ستبقى التغييرات محفوظة محلياً.",true);return;}
+    if(!cloudReady){setAuthStatus("الحساب ما زال يحمّل بياناته. حاول بعد لحظات.",true);return;}
+    if(syncInProgress){syncPending=true;setAuthStatus("المزامنة جارية بالفعل؛ أُضيف طلبك إلى قائمة المزامنة.");return;}
+    button.disabled=true;
+    button.textContent="جارٍ المزامنة...";
+    try{
+      await syncAllProjects();
+    }catch(error){
+      setAuthStatus("تعذرت المزامنة: "+(error.message||"خطأ اتصال")+". بياناتك المحلية لم تُحذف.",true);
+    }finally{
+      button.textContent="↻ مزامنة الآن";
+      button.disabled=!authUser||!cloudReady||!navigator.onLine;
+    }
+  });
+  window.addEventListener("offline",()=>{
+    if(authUser)setAuthStatus("لا يوجد اتصال بالإنترنت. تُحفظ التغييرات محلياً وستتمكن من المزامنة عند عودة الاتصال.",true);
+    $("syncNowBtn").disabled=true;
+  });
+  window.addEventListener("online",()=>{
+    if(!authUser)return;
+    setAuthStatus("عاد الاتصال بالإنترنت. جارٍ التحقق من المزامنة...");
+    $("syncNowBtn").disabled=!cloudReady;
+    if(cloudReady&&!syncInProgress)syncAllProjects().catch(error=>setAuthStatus("تعذرت المزامنة التلقائية: "+(error.message||"خطأ اتصال"),true));
+  });
   $("signOutBtn").addEventListener("click",async()=>{const {error}=await supabaseClient.auth.signOut();if(error)setAuthStatus(error.message,true);});
   window.addEventListener("aihub:projects-updated",()=>{projects=loadProjects();render();});
   render();
