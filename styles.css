@@ -398,3 +398,6 @@ input,select,textarea{max-width:100%}
 .mfa-login-card input,.mfa-login-card select{width:100%;min-height:44px}
 .mfa-login-card .dialog-actions{display:flex;justify-content:space-between;gap:10px;margin-top:16px}
 @media(max-width:480px){.mfa-login-card{padding:18px}.mfa-login-card .dialog-actions{flex-direction:column-reverse}.mfa-login-card .dialog-actions button{width:100%}}
+
+/* Cloud project recycle bin */
+.trash-panel{display:grid;gap:10px;margin-top:12px}.trash-panel[hidden]{display:none}.trash-item{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:16px;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow)}.trash-item>div{min-width:0}.trash-item b{display:block;font-size:13px}.trash-item small{display:block;color:var(--muted);font-size:10px;margin-top:4px}.trash-item p{color:var(--muted);font-size:11px;margin:6px 0 0;overflow-wrap:anywhere}.trash-empty{padding:32px;text-align:center;border:1px dashed var(--line);border-radius:12px;background:#fff;color:var(--muted);font-size:12px}@media(max-width:640px){.trash-item{align-items:stretch;flex-direction:column}.trash-item button{width:100%}}
