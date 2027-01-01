@@ -108,6 +108,12 @@
           <p class="admin-feedback" id="planPricingFeedback" role="status" aria-live="polite"></p>
           <div id="adminPlanPricingList" class="admin-plan-pricing"><p class="activity-empty">جارٍ تحميل الأسعار...</p></div>
         </section>
+        <section class="admin-requests-panel admin-payments-panel" aria-label="إدارة معاملات الدفع">
+          <div class="admin-requests-heading"><div><h3>معاملات الدفع</h3><p>متابعة مدفوعات الاشتراكات وحالاتها وإجمالي المبالغ المؤكدة.</p></div><div class="admin-payment-tools"><select id="adminPaymentStatusFilter" aria-label="تصفية معاملات الدفع"><option value="all">كل الحالات</option><option value="paid">مدفوعة</option><option value="pending">بانتظار الدفع</option><option value="failed">فاشلة</option><option value="canceled">ملغاة</option><option value="expired">منتهية</option></select><button class="btn btn-ghost" id="refreshAdminPaymentsBtn" type="button">تحديث المعاملات</button></div></div>
+          <div id="adminPaymentSummary" class="admin-stat-grid admin-payment-summary"><article class="admin-stat"><span>كل المعاملات</span><strong>—</strong></article><article class="admin-stat"><span>مدفوعة</span><strong>—</strong></article><article class="admin-stat"><span>بانتظار الدفع</span><strong>—</strong></article><article class="admin-stat"><span>إجمالي المقبوضات</span><strong>—</strong></article></div>
+          <p class="admin-feedback" id="adminPaymentsFeedback" role="status" aria-live="polite"></p>
+          <div id="adminPaymentsList" class="admin-payments-list"><p class="activity-empty">سجلات الدفع ستظهر هنا.</p></div>
+        </section>
         <div class="admin-toolbar">
           <label class="admin-search"><span aria-hidden="true">⌕</span><input id="adminSearch" type="search" placeholder="ابحث بالبريد أو الاسم..." autocomplete="off" aria-label="البحث عن مستخدم"></label>
           <select id="adminRoleFilter" aria-label="تصفية حسب الدور"><option value="all">كل الأدوار</option><option value="admin">المديرون</option><option value="user">المستخدمون</option></select>
