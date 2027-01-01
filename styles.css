@@ -10,3 +10,24 @@
 .priority-medium{background:#edf2ff;color:#6378bd}
 .priority-high{background:#fff3e7;color:#c78639}
 .priority-urgent{background:#ffeded;color:#c65c66}
+
+/* Deadline alerts */
+.deadline-section{margin:0 0 30px}
+.deadline-list{display:grid;gap:8px}
+.deadline-item{display:flex;align-items:center;gap:11px;width:100%;text-align:right;border:1px solid var(--line);border-radius:10px;background:#fff;padding:11px 13px;color:#59667b;font:11px "Cairo";cursor:pointer}
+.deadline-item:hover{border-color:#c9c1f5;background:#fcfbff}
+.deadline-dot{width:8px;height:8px;border-radius:50%;background:#8b95a5;flex:0 0 auto}
+.deadline-name{font-weight:700;color:#26334a;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.deadline-date{color:#929cad;direction:ltr}
+.deadline-item b{font-size:10px;white-space:nowrap}
+.deadline-late{border-right:3px solid #d96870}
+.deadline-late .deadline-dot{background:#d96870}
+.deadline-late b{color:#c65360}
+.deadline-today{border-right:3px solid #d99a42}
+.deadline-today .deadline-dot{background:#d99a42}
+.deadline-today b{color:#b77b28}
+.deadline-soon{border-right:3px solid #6389c9}
+.deadline-soon .deadline-dot{background:#6389c9}
+.deadline-soon b{color:#5276b2}
+.deadline-empty{padding:17px;border:1px dashed #d9dfeb;border-radius:10px;color:#929cad;font-size:11px;text-align:center;background:#fff}
+@media(max-width:600px){.deadline-item{flex-wrap:wrap;gap:7px}.deadline-name{flex-basis:calc(100% - 25px)}.deadline-date{margin-right:19px}}
