@@ -99,6 +99,23 @@
           </div>
           <div class="admin-global-activity"><div class="admin-global-activity-head"><h3>أحدث أنشطة المنصة</h3><p id="adminDashboardFeedback" class="admin-feedback" role="status" aria-live="polite"></p></div><div id="adminActivityList" class="activity-list"><p class="activity-empty">اضغط تحديث الملخص لتحميل الأنشطة.</p></div></div>
         </div>
+        <section class="admin-requests-panel admin-activity-history" aria-label="سجل أنشطة المستخدمين">
+          <div class="admin-requests-heading">
+            <div><h3>سجل أنشطة المستخدمين</h3><p>استعراض أحدث عمليات إنشاء المشاريع وتعديلها وحذفها عبر جميع الحسابات.</p></div>
+            <div class="admin-payment-tools">
+              <select id="adminActivityFilter" aria-label="تصفية نوع النشاط">
+                <option value="all">كل الأنشطة</option>
+                <option value="project_created">إنشاء مشروع</option>
+                <option value="project_updated">تعديل مشروع</option>
+                <option value="project_deleted">حذف مشروع</option>
+              </select>
+              <button class="btn btn-ghost" id="refreshAdminActivityBtn" type="button">تحديث السجل</button>
+              <button class="btn btn-ghost" id="exportAdminActivityBtn" type="button" disabled>تصدير CSV</button>
+            </div>
+          </div>
+          <p class="admin-feedback" id="adminActivityHistoryFeedback" role="status" aria-live="polite"></p>
+          <div id="adminActivityHistoryList" class="admin-activity-history-list"><p class="activity-empty">جارٍ تحميل السجل...</p></div>
+        </section>
         <section class="admin-requests-panel" aria-label="طلبات ترقية الخطط">
           <div class="admin-requests-heading"><div><h3>طلبات ترقية الاشتراك</h3><p>راجع الطلبات وفعّل الخطة عند الموافقة.</p></div><button class="btn btn-ghost" id="refreshPlanRequestsBtn" type="button">تحديث الطلبات</button></div>
           <p class="admin-feedback" id="planRequestsFeedback" role="status" aria-live="polite"></p>
