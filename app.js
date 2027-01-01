@@ -39,6 +39,7 @@
     $("authControls").hidden=Boolean(authUser);
     $("signOutBtn").hidden=!authUser;
     $("accountPanel").hidden=!authUser;
+    $("activityPanel").hidden=!authUser;
     if(authUser){
       $("profileEmail").value=authUser.email||"";
       setAuthStatus("تم تسجيل الدخول: "+authUser.email+" — مزامنة المشاريع مفعّلة.");
@@ -56,6 +57,24 @@
     $("accountRole").textContent=isAdmin?"مدير":"مستخدم";
     $("adminPanel").hidden=!isAdmin;
     if(isAdmin) loadAdminUsers().catch(e=>setAdminFeedback("تعذر تحميل المستخدمين: "+e.message,true));
+    loadAccountActivity().catch(e=>setActivityFeedback("تعذر تحميل سجل النشاط: "+e.message,true));
+  }
+  function setActivityFeedback(message,isError=false){
+    const el=$("activityFeedback");el.textContent=message;el.classList.toggle("auth-error",Boolean(isError));
+  }
+  async function loadAccountActivity(){
+    if(!authUser||!supabaseClient)return;
+    setActivityFeedback("جارٍ تحميل سجل النشاط...");
+    const {data,error}=await supabaseClient.from("activity_logs").select("id,action,entity_name,created_at").eq("user_id",authUser.id).order("created_at",{ascending:false}).limit(20);
+    if(error)throw error;
+    const labels={project_created:"إنشاء مشروع",project_updated:"تعديل مشروع",project_deleted:"حذف مشروع"};
+    const icons={project_created:"＋",project_updated:"✎",project_deleted:"−"};
+    const rows=Array.isArray(data)?data:[];
+    $("activityList").innerHTML=rows.length?rows.map(item=>{
+      const date=item.created_at?new Date(item.created_at).toLocaleString("ar-DZ",{dateStyle:"medium",timeStyle:"short"}):"—";
+      return '<article class="activity-item"><span class="activity-icon">'+icons[item.action]+'</span><div class="activity-copy"><b>'+labels[item.action]+'</b><span>'+escapeHTML(item.entity_name||"مشروع")+'</span></div><time datetime="'+escapeHTML(item.created_at||"")+'">'+escapeHTML(date)+'</time></article>';
+    }).join(""):'<p class="activity-empty">لا توجد عمليات مسجلة بعد. ستظهر هنا أنشطة مشاريعك تلقائياً.</p>';
+    setActivityFeedback("آخر "+rows.length+" عملية من سجل نشاط حسابك.");
   }
   function setAdminFeedback(message,isError=false){
     const el=$("adminFeedback");el.textContent=message;el.classList.toggle("auth-error",Boolean(isError));
@@ -498,6 +517,7 @@
   $("forgotPasswordBtn").addEventListener("click",()=>sendLoginPasswordReset().catch(e=>setAuthStatus("تعذر إرسال رابط الاستعادة.",true)));
   $("completeRecoveryBtn").addEventListener("click",()=>completePasswordRecovery().catch(e=>setAuthStatus("تعذر تحديث كلمة المرور.",true)));
   $("saveProfileBtn").addEventListener("click",()=>saveAccountProfile().catch(e=>setAccountFeedback(e.message,true)));
+  $("refreshActivityBtn").addEventListener("click",()=>loadAccountActivity().catch(e=>setActivityFeedback(e.message,true)));
   $("refreshUsersBtn").addEventListener("click",()=>loadAdminUsers().catch(e=>setAdminFeedback(e.message,true)));
   $("adminSearch").addEventListener("input",renderAdminUsers);
   $("adminRoleFilter").addEventListener("change",renderAdminUsers);
