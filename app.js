@@ -56,7 +56,10 @@
     const isAdmin=data?.role==="admin";
     $("accountRole").textContent=isAdmin?"مدير":"مستخدم";
     $("adminPanel").hidden=!isAdmin;
-    if(isAdmin) loadAdminUsers().catch(e=>setAdminFeedback("تعذر تحميل المستخدمين: "+e.message,true));
+    if(isAdmin){
+      loadAdminUsers().catch(e=>setAdminFeedback("تعذر تحميل المستخدمين: "+e.message,true));
+      loadAdminDashboard().catch(e=>setAdminDashboardFeedback("تعذر تحميل الملخص: "+e.message,true));
+    }
     loadAccountActivity().catch(e=>setActivityFeedback("تعذر تحميل سجل النشاط: "+e.message,true));
   }
   function setActivityFeedback(message,isError=false){
@@ -100,6 +103,29 @@
     if(error)throw error;
     adminUsersCache=Array.isArray(data)?data:[];
     renderAdminUsers();
+  }
+  function setAdminDashboardFeedback(message,isError=false){
+    const el=$("adminDashboardFeedback");
+    if(el){el.textContent=message;el.classList.toggle("auth-error",Boolean(isError));}
+  }
+  async function loadAdminDashboard(){
+    if(!authUser||!supabaseClient)return;
+    const {data,error}=await supabaseClient.rpc("admin_dashboard_summary");
+    if(error)throw error;
+    const summary=data||{};
+    $("adminUserCount").textContent=Number(summary.user_count||0).toLocaleString("ar-DZ");
+    $("adminProjectCount").textContent=Number(summary.project_count||0).toLocaleString("ar-DZ");
+    $("adminCompletedProjectCount").textContent=Number(summary.completed_project_count||0).toLocaleString("ar-DZ");
+    const labels={project_created:"إنشاء مشروع",project_updated:"تعديل مشروع",project_deleted:"حذف مشروع"};
+    const icons={project_created:"＋",project_updated:"✎",project_deleted:"−"};
+    const rows=Array.isArray(summary.recent_activity)?summary.recent_activity:[];
+    $("adminActivityList").innerHTML=rows.length?rows.map(item=>{
+      const date=item.created_at?new Date(item.created_at).toLocaleString("ar-DZ",{dateStyle:"medium",timeStyle:"short"}):"—";
+      const owner=item.full_name||item.email||"مستخدم";
+      return '<article class="activity-item"><span class="activity-icon">'+(icons[item.action]||"•")+'</span><div class="activity-copy"><b>'+escapeHTML(labels[item.action]||"نشاط")+' · '+escapeHTML(owner)+'</b><span>'+escapeHTML(item.entity_name||"مشروع")+(item.email&&item.full_name?" — "+escapeHTML(item.email):"")+'</span></div><time datetime="'+escapeHTML(item.created_at||"")+'">'+escapeHTML(date)+'</time></article>';
+    }).join(""):'<p class="activity-empty">لا توجد أنشطة مسجلة حتى الآن.</p>';
+    const feedback=$("adminDashboardFeedback");
+    if(feedback)feedback.textContent="تم تحديث الإحصاءات وعرض "+rows.length+" من أحدث الأنشطة.";
   }
   async function updateUserRole(userId){
     const select=document.querySelector('[data-admin-role="'+CSS.escape(userId)+'"]');
@@ -519,6 +545,7 @@
   $("saveProfileBtn").addEventListener("click",()=>saveAccountProfile().catch(e=>setAccountFeedback(e.message,true)));
   $("refreshActivityBtn").addEventListener("click",()=>loadAccountActivity().catch(e=>setActivityFeedback(e.message,true)));
   $("refreshUsersBtn").addEventListener("click",()=>loadAdminUsers().catch(e=>setAdminFeedback(e.message,true)));
+  $("refreshAdminDashboardBtn").addEventListener("click",()=>loadAdminDashboard().catch(e=>setAdminDashboardFeedback(e.message,true)));
   $("adminSearch").addEventListener("input",renderAdminUsers);
   $("adminRoleFilter").addEventListener("change",renderAdminUsers);
   $("adminUsersBody").addEventListener("click",event=>{
