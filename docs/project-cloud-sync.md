@@ -1,21 +1,22 @@
-# Project cloud sync and concurrency
+# Project cloud sync, concurrency, and recovery
 
 ## Ownership and isolation
-The `public.projects` table uses RLS policies for authenticated active users. Select, insert, update, and delete are scoped to `auth.uid() = user_id`. The update policy checks ownership both before and after the update, preventing a client from transferring a project to another account. A unique index on `(user_id, data->>'id')` prevents duplicate local project IDs per owner.
+The public.projects table uses owner-scoped RLS for authenticated active accounts. Project rows remain owned by the same user. The unique index on (user_id, data->>'id') prevents duplicate local project IDs per owner.
 
 ## Optimistic concurrency
-Migration `20270101234329_add_project_sync_versions.sql` adds a monotonically increasing `version` column. A database trigger increments it for every update and refreshes `updated_at`. It also rejects changes to `user_id`.
+The version column is incremented by the database trigger on every update. The client stores the acknowledged cloud version as local-only _cloudVersion metadata and includes it in update predicates. A mismatch is reported as a sync conflict rather than silently overwriting a newer cloud copy.
 
-The client stores the last acknowledged cloud version as local-only `_cloudVersion` metadata (it is stripped before writing the JSON project payload). Cloud updates include the expected version in the update predicate. If another device has already advanced the row, the update affects no row and the client reports a sync conflict rather than silently overwriting the newer cloud copy. On account load, a local baseline version that differs from the cloud version is treated as a conflict.
+## Soft deletion and restore
+Migration 20270101234511_add_project_cloud_tombstones.sql adds nullable deleted_at and an index on (user_id, deleted_at). Deletion updates the existing row with the expected version; it does not physically delete the row or its Storage attachments. Deleted rows are excluded from active project loading and remain available in the recycle bin.
 
-## Current limitations
-- Conflict detection is implemented; a user-facing compare/keep-local/keep-cloud resolution workflow is still pending.
-- Project deletion is still a hard delete. A durable tombstone and restore workflow have not yet been implemented. Until then, do not treat cross-device deletion recovery as available.
-- Offline edits remain in local storage and are retried when connectivity returns, but this is not yet a durable per-operation queue.
-- No two-account or real multi-device browser test has been performed. The Supabase project currently has no project rows, and only one real Auth user is available for isolation testing.
+Restore clears deleted_at using the tombstone's expected version. A concurrent update causes a conflict and leaves the cloud copy unchanged. Tombstones and pending restore requests are stored locally per account, allowing retries after connectivity returns. Missing local projects are no longer interpreted as a request to delete cloud rows.
 
-## Verification performed
-- Confirmed the version column and trigger are present in the live Supabase database.
-- Confirmed the trigger function cannot be executed directly by `anon` or `authenticated`; only `service_role` has direct EXECUTE.
-- Confirmed the existing project RLS policies remain owner-scoped.
-- Static source review only; no browser end-to-end test has been run.
+## Retention and attachments
+Attachments are intentionally retained on deletion so a restored project can continue to reference them. No automatic permanent deletion or retention cleanup is enabled. A future cleanup process must use an explicit retention period and re-check ownership and tombstone state before deleting Storage objects.
+
+## Verification and limitations
+- Database column and index were verified in the live Supabase project.
+- The existing version trigger increments the version on tombstone and restore updates.
+- Client-side source changes were statically reviewed; no browser end-to-end test was run.
+- A second real Auth user and multi-device browser test are still unavailable.
+- No Netlify deployment was performed.
