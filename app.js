@@ -58,6 +58,7 @@
     if(error){setAccountFeedback("تعذر تحميل الملف الشخصي. تأكد من تنفيذ تحديث قاعدة البيانات: "+error.message,true);return;}
     $("profileName").value=data?.full_name||authUser.user_metadata?.full_name||"";
     loadAccountQuota().catch(e=>setAccountFeedback("تعذر تحميل حصة المشاريع: "+e.message,true));
+    loadAccountPlan().catch(e=>setAccountFeedback("تعذر تحميل الخطة: "+e.message,true));
     const isAdmin=data?.role==="admin";
     $("accountRole").textContent=isAdmin?"مدير":"مستخدم";
     $("adminPanel").hidden=!isAdmin;
@@ -97,7 +98,10 @@
     $("adminUsersBody").innerHTML=rows.length?rows.map(user=>{
       const own=user.id===authUser.id;
       const date=user.created_at?new Date(user.created_at).toLocaleDateString("ar-DZ"):"—";
-      return '<tr><td>'+escapeHTML(user.email||"—")+'</td><td>'+escapeHTML(user.full_name||"—")+'</td><td><span class="role-chip">'+(user.role==="admin"?"مدير":"مستخدم")+'</span></td><td>'+escapeHTML(date)+'</td><td><div class="quota-admin-control"><span>'+Number(user.project_count||0)+' / '+Number(user.max_projects||10)+'</span><input type="number" min="1" max="500" value="'+Number(user.max_projects||10)+'" data-admin-quota="'+escapeHTML(user.id)+'" aria-label="حصة المشاريع" '+(own?'disabled':'')+'><button class="btn btn-ghost" data-admin-quota-save="'+escapeHTML(user.id)+'" type="button" '+(own?'disabled':'')+'>تحديث الحصة</button></div></td><td><select data-admin-role="'+escapeHTML(user.id)+'" aria-label="دور الحساب" '+(own?'disabled':'')+'><option value="user" '+(user.role==="user"?"selected":"")+' >مستخدم</option><option value="admin" '+(user.role==="admin"?"selected":"")+' >مدير</option></select><button class="btn btn-ghost admin-save-role" data-admin-save="'+escapeHTML(user.id)+'" type="button" '+(own?'disabled':'')+'>حفظ الدور</button></td></tr>';
+      const planOptions=[['free','مجانية'],['pro','احترافية'],['business','أعمال']].map(([slug,label])=>'<option value="'+slug+'" '+((user.plan_slug||"free")===slug?"selected":"")+'>'+label+'</option>').join("");
+      const statusOptions=[['active','نشط'],['pending','معلّق'],['canceled','ملغى'],['expired','منتهٍ']].map(([value,label])=>'<option value="'+value+'" '+((user.subscription_status||"active")===value?"selected":"")+'>'+label+'</option>').join("");
+      const expiryValue=user.subscription_expires_at?new Date(user.subscription_expires_at).toISOString().slice(0,10):"";
+      return '<tr><td>'+escapeHTML(user.email||"—")+'</td><td>'+escapeHTML(user.full_name||"—")+'</td><td><span class="role-chip">'+(user.role==="admin"?"مدير":"مستخدم")+'</span></td><td>'+escapeHTML(date)+'</td><td><div class="subscription-admin-control"><b>'+escapeHTML(user.plan_name||"الخطة المجانية")+'</b><select data-admin-plan="'+escapeHTML(user.id)+'" aria-label="الخطة">'+planOptions+'</select><select data-admin-sub-status="'+escapeHTML(user.id)+'" aria-label="حالة الاشتراك">'+statusOptions+'</select><input type="date" value="'+expiryValue+'" data-admin-sub-expiry="'+escapeHTML(user.id)+'" aria-label="تاريخ انتهاء الاشتراك"><button class="btn btn-ghost" data-admin-plan-save="'+escapeHTML(user.id)+'" type="button" '+(own?'disabled':'')+'>حفظ الخطة</button></div></td><td><div class="quota-admin-control"><span>'+Number(user.project_count||0)+' / '+Number(user.max_projects||10)+'</span><input type="number" min="1" max="500" value="'+Number(user.max_projects||10)+'" data-admin-quota="'+escapeHTML(user.id)+'" aria-label="حصة المشاريع" '+(own?'disabled':'')+'><button class="btn btn-ghost" data-admin-quota-save="'+escapeHTML(user.id)+'" type="button" '+(own?'disabled':'')+'>تحديث الحصة</button></div></td><td><select data-admin-role="'+escapeHTML(user.id)+'" aria-label="دور الحساب" '+(own?'disabled':'')+'><option value="user" '+(user.role==="user"?"selected":"")+' >مستخدم</option><option value="admin" '+(user.role==="admin"?"selected":"")+' >مدير</option></select><button class="btn btn-ghost admin-save-role" data-admin-save="'+escapeHTML(user.id)+'" type="button" '+(own?'disabled':'')+'>حفظ الدور</button></td></tr>';
     }).join(""):(adminUsersCache.length?'<tr><td colspan="6">لا توجد نتائج مطابقة لبحثك.</td></tr>':'<tr><td colspan="6">لا توجد حسابات لعرضها.</td></tr>');
     setAdminFeedback("المعروض: "+rows.length+" من أصل "+adminUsersCache.length+" حساب. لا يمكن تغيير دور حساب المدير الحالي من هذه الشاشة.");
   }
@@ -146,6 +150,46 @@
     if(error)throw error;
     accountProjectLimit=Number(data?.max_projects)||10;
     renderAccountQuota();
+  }
+  async function loadAccountPlan(){
+    if(!authUser||!supabaseClient)return;
+    const [{data:subscription,error:subError},{data:plans,error:plansError}]=await Promise.all([
+      supabaseClient.from("user_subscriptions").select("status,started_at,expires_at,subscription_plans(slug,name,description,max_projects,price_label,features)").eq("user_id",authUser.id).maybeSingle(),
+      supabaseClient.from("subscription_plans").select("slug,name,description,max_projects,price_label,features").eq("is_active",true).order("display_order")
+    ]);
+    if(subError)throw subError;if(plansError)throw plansError;
+    const plan=subscription?.subscription_plans||null;
+    const names={active:"نشطة",pending:"بانتظار التفعيل",canceled:"ملغاة",expired:"منتهية"};
+    $("accountPlanName").textContent=plan?.name||"الخطة المجانية";
+    const expiry=subscription?.expires_at?new Date(subscription.expires_at).toLocaleDateString("ar-DZ"):"دون تاريخ انتهاء";
+    const isCurrent=subscription?.status==="active"&&(!subscription.expires_at||new Date(subscription.expires_at)>new Date());
+    $("accountPlanStatus").textContent=(names[subscription?.status]||"نشطة")+" · "+(isCurrent?"سارية":"تُطبق الحصة المجانية")+" · "+expiry;
+    if(plan&&isCurrent)accountProjectLimit=Number(plan.max_projects)||accountProjectLimit;
+    renderAccountQuota();
+    const currentSlug=plan?.slug||"free";
+    $("availablePlans").innerHTML=(plans||[]).map(item=>{
+      const features=Array.isArray(item.features)?item.features:[];
+      return '<article class="available-plan '+(item.slug===currentSlug&&isCurrent?'is-current':'')+'"><div class="available-plan-top"><b>'+escapeHTML(item.name)+'</b><span>'+escapeHTML(item.price_label||"")+'</span></div><p>'+escapeHTML(item.description||"")+'</p><strong>'+Number(item.max_projects||0)+' مشروع</strong><ul>'+features.map(feature=>'<li>'+escapeHTML(feature)+'</li>').join("")+'</ul>'+(item.slug===currentSlug&&isCurrent?'<span class="plan-current-label">خطتك الحالية</span>':'')+'</article>';
+    }).join("");
+  }
+  async function updateUserSubscription(userId){
+    const plan=document.querySelector('[data-admin-plan="'+CSS.escape(userId)+'"]');
+    const status=document.querySelector('[data-admin-sub-status="'+CSS.escape(userId)+'"]');
+    const expiry=document.querySelector('[data-admin-sub-expiry="'+CSS.escape(userId)+'"]');
+    if(!plan||!status||!expiry)return;
+    let expiresAt=null;
+    if(expiry.value){
+      const parsed=new Date(expiry.value+"T23:59:59");
+      if(Number.isNaN(parsed.getTime()))throw new Error("تاريخ انتهاء الاشتراك غير صالح.");
+      expiresAt=parsed.toISOString();
+    }
+    const {error}=await supabaseClient.rpc("admin_assign_subscription",{
+      p_target_user_id:userId,p_plan_slug:plan.value,p_status:status.value,p_expires_at:expiresAt
+    });
+    if(error)throw error;
+    setAdminFeedback("تم تحديث خطة واشتراك الحساب.");
+    await loadAdminUsers();
+    if(userId===authUser.id){await loadAccountQuota();await loadAccountPlan();}
   }
   async function updateUserQuota(userId){
     const input=document.querySelector('[data-admin-quota="'+CSS.escape(userId)+'"]');
@@ -599,6 +643,8 @@
   $("adminUsersBody").addEventListener("click",event=>{
     const roleButton=event.target.closest("[data-admin-save]");
     const quotaButton=event.target.closest("[data-admin-quota-save]");
+    const planButton=event.target.closest("[data-admin-plan-save]");
+    if(planButton)updateUserSubscription(planButton.dataset.adminPlanSave).catch(e=>setAdminFeedback("تعذر تحديث الاشتراك: "+e.message,true));
     if(roleButton)updateUserRole(roleButton.dataset.adminSave).catch(e=>setAdminFeedback("تعذر تغيير الدور: "+e.message,true));
     if(quotaButton)updateUserQuota(quotaButton.dataset.adminQuotaSave).catch(e=>setAdminFeedback("تعذر تحديث الحصة: "+e.message,true));
   });
