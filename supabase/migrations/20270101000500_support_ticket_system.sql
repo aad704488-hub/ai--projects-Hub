@@ -19,7 +19,11 @@ drop policy if exists support_messages_read_ticket_owner_or_admin on public.supp
 create policy support_messages_read_ticket_owner_or_admin on public.support_ticket_messages for select to authenticated using((select private.support_is_admin()) or exists(select 1 from public.support_tickets t where t.id=ticket_id and t.user_id=(select auth.uid())));
 drop policy if exists support_messages_insert_ticket_owner_or_admin on public.support_ticket_messages;
 create policy support_messages_insert_ticket_owner_or_admin on public.support_ticket_messages for insert to authenticated with check(sender_id=(select auth.uid()) and exists(select 1 from public.support_tickets t where t.id=ticket_id and (t.user_id=(select auth.uid()) or (select private.support_is_admin())) and t.status not in ('resolved','closed')));
-grant select,insert on public.support_tickets to authenticated; grant update(status,priority,updated_at,closed_at) on public.support_tickets to authenticated; grant select,insert on public.support_ticket_messages to authenticated;
+revoke all privileges on table public.support_tickets from public, anon, authenticated;
+revoke all privileges on table public.support_ticket_messages from public, anon, authenticated;
+grant select, insert on public.support_tickets to authenticated;
+grant update (status, priority, updated_at, closed_at) on public.support_tickets to authenticated;
+grant select, insert on public.support_ticket_messages to authenticated;
 create or replace function private.support_prepare_message() returns trigger language plpgsql security definer set search_path='' as $$ declare v_role text; begin select p.role into v_role from public.profiles p where p.id=new.sender_id and p.account_status='active'; if v_role is null then raise exception 'ACTIVE_PROFILE_REQUIRED'; end if; if new.sender_id<>auth.uid() then raise exception 'SENDER_MUST_MATCH_SESSION'; end if; new.sender_role:=case when v_role='admin' then 'admin' else 'user' end; new.message:=btrim(new.message); return new; end; $$;
 drop trigger if exists support_prepare_message_before_insert on public.support_ticket_messages;
 create trigger support_prepare_message_before_insert before insert on public.support_ticket_messages for each row execute function private.support_prepare_message();
