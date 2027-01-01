@@ -43,6 +43,28 @@
         <button class="btn btn-ghost" id="signOutBtn" type="button" hidden>تسجيل الخروج</button>
       </section>
 
+      <section class="account-panel" id="accountPanel" hidden aria-label="إعدادات الحساب">
+        <div class="section-heading"><div><h2>إعدادات الحساب</h2><p>إدارة بياناتك الشخصية وأمان حسابك.</p></div><span class="role-chip" id="accountRole">مستخدم</span></div>
+        <div class="account-grid">
+          <label class="field">الاسم الظاهر<input id="profileName" maxlength="80" placeholder="اسمك"></label>
+          <label class="field">البريد الإلكتروني الحالي<input id="profileEmail" type="email" readonly></label>
+          <button class="btn btn-primary" id="saveProfileBtn" type="button">حفظ الاسم</button>
+        </div>
+        <div class="account-security">
+          <div><b>تغيير البريد الإلكتروني</b><p>سيُطلب منك تأكيد البريد الجديد إذا كانت خاصية التأكيد مفعّلة.</p></div>
+          <div class="account-action"><input id="newEmail" type="email" placeholder="البريد الإلكتروني الجديد"><button class="btn btn-ghost" id="changeEmailBtn" type="button">تحديث البريد</button></div>
+        </div>
+        <div class="account-security">
+          <div><b>تغيير كلمة المرور</b><p>استخدم كلمة مرور قوية لا تقل عن 8 أحرف.</p></div>
+          <div class="account-action"><input id="newPassword" type="password" autocomplete="new-password" minlength="8" placeholder="كلمة المرور الجديدة"><button class="btn btn-ghost" id="changePasswordBtn" type="button">تحديث كلمة المرور</button></div>
+        </div>
+        <div class="account-security">
+          <div><b>استعادة كلمة المرور</b><p>إرسال رابط إعادة التعيين إلى بريد حسابك.</p></div>
+          <button class="btn btn-ghost" id="resetPasswordBtn" type="button">إرسال رابط الاستعادة</button>
+        </div>
+        <p class="account-feedback" id="accountFeedback" role="status" aria-live="polite"></p>
+      </section>
+
       <section class="welcome-strip">
         <div><span class="welcome-kicker">نظّم أفكارك، وتابع إنجازك</span><h2>كل مشاريعك في مكان واحد.</h2><p>مساحة واضحة لمتابعة أفكارك ومواقعك وتطبيقاتك الرقمية.</p></div>
         <div class="welcome-art" aria-hidden="true"><span>✧</span><i>⌘</i><b>✦</b></div>
