@@ -43,6 +43,14 @@
         </div>
         <button class="btn btn-ghost" id="signOutBtn" type="button" hidden>تسجيل الخروج</button>
       </section>
+      <section class="account-panel recovery-panel" id="recoveryPanel" hidden aria-label="إعادة تعيين كلمة المرور">
+        <div class="section-heading"><div><h2>تعيين كلمة مرور جديدة</h2><p>أدخل كلمة مرور جديدة ثم أكدها لإكمال استعادة الحساب.</p></div></div>
+        <div class="account-grid recovery-grid">
+          <label class="field">كلمة المرور الجديدة<input id="recoveryPassword" type="password" autocomplete="new-password" minlength="8" required></label>
+          <label class="field">تأكيد كلمة المرور<input id="recoveryPasswordConfirm" type="password" autocomplete="new-password" minlength="8" required></label>
+          <button class="btn btn-primary" id="completeRecoveryBtn" type="button">حفظ كلمة المرور الجديدة</button>
+        </div>
+      </section>
 
       <section class="account-panel" id="accountPanel" hidden aria-label="إعدادات الحساب">
         <div class="section-heading"><div><h2>إعدادات الحساب</h2><p>إدارة بياناتك الشخصية وأمان حسابك.</p></div><span class="role-chip" id="accountRole">مستخدم</span></div>
