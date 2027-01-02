@@ -934,6 +934,19 @@ await check("Per-user Auth audit feed calls a no-argument RPC and presents event
   assert.match(css, /\.security-auth-audit-list/);
 });
 
+await check("Sync operation audit history is owner-scoped, filtered, read-only and excludes project payloads", () => {
+  assert.match(app,/function renderSyncOperationAudit\(\)/);
+  assert.match(app,/async function loadSyncOperationAudit\(\)/);
+  assert.match(app,/\.eq\("user_id",owner\.id\)\.order\("created_at",\{ascending:false\}\)\.limit\(50\)/);
+  assert.match(app,/select\("id,event_type,source,previous_version,new_version,result,reason_code,created_at"\)/);
+  assert.match(app,/syncOperationAuditFilter/);
+  assert.match(app,/syncOperationAuditRows\.filter\(row=>row\.event_type===selected\)/);
+  assert.match(app,/isCurrentSyncOwner\(owner,ownerEpoch\)/);
+  assert.match(app,/syncOperationAuditLabels/);
+  assert.match(app,/السجل للقراءة فقط ولا يتضمن محتوى المشاريع/);
+  assert.doesNotMatch(app,/syncOperationAuditList[\\s\\S]{0,1200}\.textContent\s*=\s*JSON\.stringify\(projects/i);
+});
+
 await check("Sync recovery operations write payload-free, owner-scoped, idempotent audit events", () => {
   assert.match(app,/async function appendSyncOperationAudit\(\{owner,ownerEpoch=syncOwnerEpoch,projectId,eventType,source,previousVersion,newVersion,reasonCode\}\)/);
   assert.match(app,/from\("sync_operation_audit"\)\.upsert/);
