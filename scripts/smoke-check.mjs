@@ -4,7 +4,6 @@
  * Run from the repository root: node scripts/smoke-check.mjs
  */
 import { readFile, readdir } from "node:fs/promises";
-import { resolve, join } from "node:path";
 import vm from "node:vm";
 import assert from "node:assert/strict";
 
@@ -13,9 +12,9 @@ const read = path => readFile(resolve(root, path), "utf8");
 const failures = [];
 let passed = 0;
 
-function check(name, fn) {
+async function check(name, fn) {
   try {
-    fn();
+    await fn();
     passed += 1;
     console.log("✓ " + name);
   } catch (error) {
@@ -32,30 +31,30 @@ const [html, app, attachments, config, readme] = await Promise.all([
   read("README.md")
 ]);
 
-check("JavaScript files parse without syntax errors", () => {
+await check("JavaScript files parse without syntax errors", () => {
   new vm.Script(app, { filename: "app.js" });
   new vm.Script(attachments, { filename: "attachments.js" });
   new vm.Script(config, { filename: "supabase-config.js" });
 });
 
-check("HTML contains no duplicate IDs", () => {
+await check("HTML contains no duplicate IDs", () => {
   const ids = [...html.matchAll(/\\bid=["']([^"']+)["']/g)].map(match => match[1]);
   const duplicates = ids.filter((id, index) => ids.indexOf(id) !== index);
   assert.deepEqual([...new Set(duplicates)], [], "Duplicate IDs: " + [...new Set(duplicates)].join(", "));
 });
 
-check("Core account, sync, activity, and attachment controls exist", () => {
+await check("Core account, sync, activity, and attachment controls exist", () => {
   const required = [
     "authEmail", "authPassword", "signInBtn", "signUpBtn", "syncNowBtn",
     "activityFilter", "activitySearch", "exportActivityBtn",
     "cloudStoragePanel", "openAttachmentTrashBtn", "attachmentTrashDialog",
     "projectBackupsDialog", "backupPreviewDialog"
   ];
-  const missing = required.filter(id => !new RegExp('\\bid=["']' + id + '["']').test(html));
+  const missing = required.filter(id => !html.includes('id="' + id + '"') && !html.includes("id='" + id + "'"));
   assert.deepEqual(missing, [], "Missing HTML IDs: " + missing.join(", "));
 });
 
-check("Application handlers cover the visible activity and recycle-bin controls", () => {
+await check("Application handlers cover the visible activity and recycle-bin controls", () => {
   for (const id of ["activityFilter", "activitySearch", "exportActivityBtn"]) {
     assert.ok(app.includes('$("#' + id + '")') || app.includes("$(\"" + id + "\")"), "Missing app handler reference: " + id);
   }
@@ -67,13 +66,13 @@ check("Application handlers cover the visible activity and recycle-bin controls"
   }
 });
 
-check("Supabase browser configuration contains no privileged key", () => {
+await check("Supabase browser configuration contains no privileged key", () => {
   assert.match(config, /publishableKey\\s*:/);
   assert.doesNotMatch(config, /service_role|sb_secret_/i);
   assert.doesNotMatch(config, /eyJ[A-Za-z0-9_-]{30,}\\./, "A JWT-like secret appears in browser config");
 });
 
-check("Security and cloud-recovery migrations are present", async () => {
+await check("Security and cloud-recovery migrations are present", async () => {
   const dir = resolve(root, "supabase/migrations");
   const files = await readdir(dir);
   for (const prefix of [
@@ -86,7 +85,7 @@ check("Security and cloud-recovery migrations are present", async () => {
   }
 });
 
-check("README documents local-only operation and avoids automatic deployment", () => {
+await check("README documents local-only operation and avoids automatic deployment", () => {
   assert.match(readme, /الموقع غير منشور/);
   assert.match(readme, /لا تنفّذ نشر Netlify/);
 });
