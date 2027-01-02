@@ -468,7 +468,7 @@ await check("Attachment versions are grouped by stable IDs and keep every stored
   assert.match(attachments, /versionGroupId/);
   assert.match(attachments, /versionNumber/);
   assert.match(attachments, /existing\.concat\(uploaded\)/);
-  assert.match(attachments, /group\.versions\.sort/);
+  assert.match(attachments, /versions:versions\.sort/);
   assert.match(attachments, /data-version-history/);
 });
 
