@@ -77,7 +77,7 @@ await check("Sync health panel reports state, recovery counts, and last successf
   assert.match(app, /syncHealthState="syncing"/);
   assert.match(app, /syncLastSuccessAt=new Date\(\)\.toISOString\(\)/);
   assert.match(app, /syncHealthState="error"/);
-  assert.match(app, /renderSyncHealth\(\);\s*if\(syncPending\)/);
+  assert.match(app, /renderSyncHealth\(\);renderSyncQueue\(\);\s*if\(syncPending\)/);
 });
 
 await check("Self-healing sync retries transient failures safely without overwriting newer cloud versions", () => {
@@ -93,7 +93,7 @@ await check("Self-healing sync retries transient failures safely without overwri
   assert.match(app, /scheduleSyncRetry\(owner,error\)/);
   assert.match(app, /if\(document\.visibilityState==="visible"\)resumeSyncRetry\(\)/);
   assert.match(app, /if\(syncRetryOwnerId===authUser\.id\)resumeSyncRetry\(\)/);
-  assert.match(app, /syncHealthState="success";\s*\n\s*clearSyncRetryState\(\)/);
+  assert.match(app, /syncHealthState="success";\s*\n\s*clearSyncQueue\(owner\.id,queueRevision\);\s*\n\s*clearSyncRetryState\(\)/);
   assert.match(app, /\.eq\("version",expected\)/, "Cloud writes must remain guarded by optimistic version checks");
   assert.match(app, /recordSyncConflict\(project,row/);
   assert.match(app, /syncConflicts\.some\(item=>item\.id===project\.id\)/, "Conflicted local edits must not be auto-retried over cloud data");
@@ -314,7 +314,7 @@ await check("Field-level conflict merge filters sensitive fields and requires ex
   assert.match(app, /choice==="merge"&&!window\.confirm/);
   assert.match(app, /Number\(row\.version\)!==Number\(conflict\.cloudVersion\)/);
   assert.match(app, /\.eq\("version",Number\(row\.version\)\)/);
-  assert.match(app, /if\(row\?\.deleted_at\)/);
+  assert.match(app, /if\(!row\|\|row\.deleted_at\)/);
   assert.match(app, /النسخة السابقة حُفظت ضمن سجل النسخ/);
   assert.match(app, /from\("project_backups"\)\.select\("id",\{count:"exact",head:true\}\)/);
   assert.match(app, /Number\(count\|\|0\)>=20/);
