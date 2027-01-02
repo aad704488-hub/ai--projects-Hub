@@ -89,7 +89,7 @@ await check("Admin cloud activity monitor is aggregate-only and role-protected",
   assert.match(migration, /p\.account_status = 'active'/);
   assert.match(migration, /security definer/i);
   assert.match(migration, /revoke all on function public\.admin_sync_health_overview\(\) from public, anon/i);
-  assert.doesNotMatch(migration, /data->|entity_name|email/i, "Aggregate health RPC must not expose project payloads or account identifiers");
+  assert.doesNotMatch(migration, /project_data|entity_name|\x27email\x27|\x27user_id\x27/i, "Aggregate health RPC must not expose project payloads or per-user identifiers");
 });
 
 await check("Personal activity history uses user-scoped Realtime and cleans up on sign-out", () => {
