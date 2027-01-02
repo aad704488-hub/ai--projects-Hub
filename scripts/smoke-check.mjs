@@ -1071,6 +1071,14 @@ await check("Admin sync decision risk alert is sample-gated, threshold-based and
   assert.ok(readme.includes("إنذار مخاطر قرارات التدقيق"));
 });
 
+await check("Unified admin alert center aggregates sync and decision alerts with local transition history and CSV export", () => {
+  for (const expected of ["function buildAdminSyncUnifiedAlertSnapshot()","function recordAdminSyncUnifiedAlertTransition(snapshot","function renderAdminSyncUnifiedAlerts()","function exportAdminSyncUnifiedAlertHistory()","ADMIN_SYNC_UNIFIED_ALERT_HISTORY_KEY","renderAdminSyncUnifiedAlerts();","exportAdminSyncUnifiedAlertHistory"]) assert.ok(app.includes(expected), "Missing unified alert behavior: "+expected);
+  for (const id of ["adminSyncUnifiedAlerts","adminSyncUnifiedAlertSummary","adminSyncUnifiedAlertHistory","exportAdminSyncUnifiedAlertHistoryBtn"]) assert.ok(html.includes('id="'+id+'"'), "Missing UI element "+id);
+  assert.ok(css.includes(".admin-sync-unified-alerts"));
+  assert.ok(readme.includes("مركز التنبيهات الموحد"));
+  assert.ok(app.includes("slice(-40)"));
+});
+
 console.log("\n" + passed + " checks passed; " + failures.length + " failed.");
 if (failures.length) process.exitCode = 1;
 
