@@ -65,6 +65,22 @@
       return Array.isArray(parsed)?parsed.filter(item=>item&&item.ownerId===ownerId&&Array.isArray(item.states)).slice(0,20):[];
     }catch{return [];}
   }
+  function buildSyncReviewPriorityAssessment(history){
+    const samples=Array.isArray(history)?history.slice(0,5):[];
+    if(!samples.length)return {score:0,tier:"low",label:"غير كافٍ للتقييم",factors:[],sampleCount:0,confidence:"منخفضة"};
+    const latest=samples[0],previous=samples[1]||null;
+    const missing=Math.max(0,Number(latest.missingCount)||0),missingBefore=Math.max(0,Number(previous?.missingCount)||0),missingDelta=missing-missingBefore;
+    const total=Math.max(0,Number(latest.total)||0),totalBefore=Math.max(0,Number(previous?.total)||0),totalDelta=total-totalBefore;
+    const changes=samples.reduce((sum,item)=>sum+Math.max(0,Number(item.changes?.statusChanged)||0)+Math.max(0,Number(item.changes?.appeared)||0)+Math.max(0,Number(item.changes?.disappeared)||0),0);
+    const missingPersistence=samples.filter(item=>(Number(item.missingCount)||0)>0).length,factors=[];let score=0;
+    if(missing>0){const points=Math.min(35,20+Math.min(15,missing*3));score+=points;factors.push({label:"مراجع مفقودة في أحدث لقطة",points,detail:"عددها "+missing+"."});}
+    if(missingDelta>0){const points=Math.min(20,missingDelta*10);score+=points;factors.push({label:"زيادة المراجع المفقودة",points,detail:"زيادة بمقدار "+missingDelta+"."});}
+    if(previous&&totalDelta>=Math.max(3,Math.ceil(Math.max(1,totalBefore)*0.5))){score+=25;factors.push({label:"قفزة في إجمالي المراجع اليتيمة",points:25,detail:"زيادة بمقدار "+totalDelta+"."});}
+    if(changes>=5){const points=Math.min(15,Math.ceil(changes/5)*5);score+=points;factors.push({label:"انتقالات متكررة",points,detail:"إجمالي "+changes+" انتقالاً في آخر "+samples.length+" مراجعات."});}
+    if(missingPersistence>=2){const points=Math.min(10,(missingPersistence-1)*5);score+=points;factors.push({label:"استمرار ظهور المراجع المفقودة",points,detail:"ظهرت في "+missingPersistence+" من آخر "+samples.length+" مراجعات."});}
+    score=Math.min(100,score);const tier=score>=70?"critical":score>=50?"high":score>=25?"medium":"low";
+    return {score,tier,label:tier==="critical"?"حرج":tier==="high"?"مرتفع":tier==="medium"?"متوسط":"منخفض",factors,sampleCount:samples.length,confidence:samples.length>=4?"متوسطة":samples.length>=2?"محدودة":"منخفضة"};
+  }
   function renderSyncQueueReviewAnalytics(){
     const target=$("syncQueueReviewAnalytics");if(!target)return;
     target.replaceChildren();
@@ -120,6 +136,18 @@
     target.append(alertPanel);
     const decisionPanel=document.createElement("section");decisionPanel.className="sync-review-decision-center";decisionPanel.setAttribute("aria-label","مركز قرارات المزامنة");
     const decisionHeading=document.createElement("h4");decisionHeading.textContent="مركز قرارات المزامنة";decisionPanel.append(decisionHeading);
+    const priority=buildSyncReviewPriorityAssessment(history);
+    const priorityCard=document.createElement("div");priorityCard.className="sync-review-priority-card is-"+priority.tier;
+    const priorityTop=document.createElement("div");priorityTop.className="sync-review-priority-top";
+    const priorityTitle=document.createElement("strong");priorityTitle.textContent="تقييم أولوية المخاطر: "+priority.label;
+    const priorityScore=document.createElement("span");priorityScore.textContent=priority.score+" / 100";priorityTop.append(priorityTitle,priorityScore);
+    const priorityTrack=document.createElement("div");priorityTrack.className="sync-review-priority-track";priorityTrack.setAttribute("role","img");priorityTrack.setAttribute("aria-label","درجة الأولوية "+priority.score+" من 100");
+    const priorityFill=document.createElement("span");priorityFill.style.width=priority.score+"%";priorityTrack.append(priorityFill);
+    const priorityMeta=document.createElement("small");priorityMeta.textContent="اللقطات المستخدمة: "+priority.sampleCount+" · موثوقية تقديرية: "+priority.confidence+" · التقييم قواعدي وليس تشخيصاً مؤكداً.";
+    priorityCard.append(priorityTop,priorityTrack,priorityMeta);
+    if(priority.factors.length){const list=document.createElement("ul");list.className="sync-review-priority-factors";for(const factor of priority.factors){const li=document.createElement("li"),strong=document.createElement("strong"),detail=document.createElement("span");strong.textContent=factor.label+" (+"+factor.points+")";detail.textContent=factor.detail;li.append(strong,detail);list.append(li);}priorityCard.append(list);}
+    else{const calm=document.createElement("p");calm.textContent="لم تتجاوز البيانات الحالية عتبات عوامل المخاطر المحددة.";priorityCard.append(calm);}
+    decisionPanel.append(priorityCard);
     const recommendations=[];
     if(missingNow>0)recommendations.push({level:missingDelta>0?"high":"warning",title:"التحقق من المراجع المفقودة",detail:"راجع النسخ الاحتياطية وسلة المحذوفات وسجل المشاريع يدوياً قبل التفكير في استعادة أي مرجع أو اعتباره مفقوداً نهائياً.",action:"لا تنفذ حذفاً أو استعادة الآن؛ طابق معرّفات المراجع مع نسخة احتياطية موثوقة.",approval:"يتطلب أي إصلاح لاحق موافقة بشرية صريحة."});
     if(previous&&totalDelta>=Math.max(3,Math.ceil(Math.max(1,totalBefore)*0.5)))recommendations.push({level:"high",title:"إيقاف أي معالجة آلية مؤقتاً",detail:"ارتفع عدد المراجع اليتيمة بصورة ملحوظة مقارنة باللقطة السابقة؛ قد يكون السبب تغيراً في حالة الحساب أو الاتصال أو اكتمال القراءة.",action:"تحقق من الحساب والاتصال، ثم أعد المراجعة السحابية قبل اتخاذ قرار.",approval:"لا إصلاح دون تحقق وموافقة بشرية."});
