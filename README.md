@@ -340,3 +340,15 @@ HTML5 · CSS3 · Vanilla JavaScript · Local Storage · Supabase JS v2
 - سُحبت صلاحيات التنفيذ من `PUBLIC` و`anon`، وأُبقي التنفيذ للمستخدم المسجل فقط. لا يتغير RLS أو محتوى سجلات Auth.
 - Migration: `supabase/migrations/20270102150749_move_auth_audit_reader_private.sql`.
 - أُعيد فحص صلاحيات الدالتين بعد التطبيق: `authenticated` يستطيع التنفيذ، و`anon` لا يستطيع؛ اختفى تحذير Security Advisor الخاص بهذه الدالة.
+
+
+## تحسين خطط تهيئة سياسات RLS للنسخ الاحتياطية
+
+- حُسّنت سياسات القراءة وإدارة إعدادات النسخ في `account_backup_events` و`account_backup_settings` و`account_backups` و`project_backups` باستخدام `(select auth.uid())` وتقييم دالة حالة الحساب مرة واحدة لكل عبارة.
+- بقيت شروط ملكية الصف والحساب النشط كما هي، مع استمرار RLS وعدم توسيع صلاحيات المستخدمين.
+- اختفت تحذيرات `auth_rls_initplan` الأربعة من Performance Advisor بعد التطبيق.
+- Migration: `supabase/migrations/20270102150823_optimize_account_backup_rls_initplans.sql`.
+
+## إعداد أمني متبقٍ في لوحة Supabase
+
+- ما زال تحذير حماية كلمات المرور المسرّبة قائماً. يتطلب تفعيل Leaked Password Protection يدوياً من إعدادات Authentication في لوحة Supabase؛ لم تُغيّر هذه الخاصية من خلال migrations.
