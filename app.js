@@ -249,6 +249,17 @@
     }).join(""):'<p class="activity-empty">لم تُسجّل جلسات متصفح بعد.</p>';
     list.querySelectorAll("[data-end-sync-session]").forEach(button=>button.addEventListener("click",()=>terminateOtherSyncDeviceSession(button.dataset.endSyncSession,button)));
   }
+  async function createDeviceSessionNotification(ownerId,sessionId,eventType,deviceLabel){
+    if(!authUser||authUser.id!==ownerId||!supabaseClient||!sessionId)return;
+    const ended=eventType==="session_ended";
+    const {error}=await supabaseClient.from("user_notifications").insert({
+      user_id:ownerId,category:"system",
+      title:ended?"تم إنهاء جلسة جهاز":"تم تسجيل دخول جلسة جهاز جديدة",
+      body:ended?"تم إنهاء إحدى جلسات المتصفح من مركز إدارة الأجهزة. إذا لم تكن أنت من نفّذ ذلك، راجع جلسات حسابك.":"تم تسجيل جلسة متصفح جديدة على حسابك ("+(deviceLabel||"متصفح ويب")+"). إذا لم تكن تتعرف عليها، راجع جلسات الأجهزة وأنهِ الجلسة غير المعروفة.",
+      metadata:{dedupe_key:"device-session:"+eventType+":"+String(sessionId),event_type:eventType,session_id:String(sessionId)}
+    });
+    if(error&&error.code!=="23505")console.warn("Device session notification could not be saved:",error.message);
+  }
   async function terminateOtherSyncDeviceSession(targetSessionId,button){
     if(!authUser||!supabaseClient||!targetSessionId||targetSessionId===syncDeviceSessionId)return;
     const target=syncDeviceSessions.find(item=>item.session_id===targetSessionId);
@@ -261,6 +272,7 @@
       if(error)throw error;
       if(!authUser||authUser.id!==ownerId)return;
       if(!data){await loadSyncDeviceSessions();$("syncDeviceSessionsSummary").textContent="لم تعد الجلسة متاحة أو أنها منتهية بالفعل.";return;}
+      await createDeviceSessionNotification(ownerId,targetSessionId,"session_ended",target.device_label);
       await loadSyncDeviceSessions();
       $("syncDeviceSessionsSummary").textContent="تم طلب إنهاء الجلسة المحددة. ستسجل خروجها محلياً عند اتصالها مجدداً.";
     }catch(error){
@@ -304,6 +316,7 @@
           user_id:ownerId,session_id:sessionId,device_label:getSyncDeviceLabel()
         });
         if(insertError)throw insertError;
+        await createDeviceSessionNotification(ownerId,sessionId,"session_started",getSyncDeviceLabel());
       }
       if(!authUser||authUser.id!==ownerId)return;
       const cutoff=new Date(Date.now()-30*24*60*60*1000).toISOString();
