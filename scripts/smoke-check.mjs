@@ -987,7 +987,7 @@ await check("Self-healing watchdog restarts missing reconciliation timers and sc
   assert.match(app, /startProjectReconciliation\(ownerId,\{preserveState:true\}\)/);
   assert.match(app, /if\(projectRealtimeChannel&&projectRealtimeUserId===authUser\.id\)\{startProjectRecoveryWatchdog\(authUser\.id\);return;\}[\s\S]*?if\(projectRealtimeChannel&&projectRealtimeUserId!==authUser\.id\)stopProjectRealtime\(\);\s*const ownerId=authUser\.id,ownerEpoch=syncOwnerEpoch;\s*startProjectRecoveryWatchdog\(ownerId\)/, "Watchdog must start after stale account channels are cleaned up");
   assert.match(app, /!projectRealtimeChannel&&!projectRealtimeReconnectTimer/);
-  assert.match(app, /scheduleProjectRealtimeReconnect\(ownerId\)/);
+  assert.match(app, /scheduleProjectRealtimeReconnect\(ownerId,ownerEpoch\)/);
   assert.match(app, /function stopProjectRecoveryWatchdog\(\)/);
   assert.match(app, /stopProjectRecoveryWatchdog\(\);\s*stopProjectReconciliation\(\)/);
   assert.match(app, /function startProjectReconciliation\(ownerId=authUser\?\.id,options=\{\}\)/);
