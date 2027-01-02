@@ -125,3 +125,11 @@ HTML5 · CSS3 · Vanilla JavaScript · Local Storage · Supabase JS v2
 - The account activity panel loads up to 500 recent project events and supports filtering by event type and searching by project name.
 - The currently filtered results can be exported as a UTF-8 CSV file for local recordkeeping.
 - The activity feed uses the existing owner-scoped `activity_logs` table; no additional activity table or database permissions were introduced.
+
+
+### Administrative security hardening
+
+- `admin_account_events` now has an explicit RLS SELECT policy for active administrators only.
+- Direct table access is revoked from `anon`; authenticated users receive SELECT only, with RLS enforcing administrator role and active account status. Writes remain reserved for trusted server-side functions.
+- The administrative account-event listing and account-status changes continue to use guarded SECURITY DEFINER functions.
+- Supabase Auth leaked-password protection remains a dashboard-level setting and must be enabled in Authentication security settings; it was not changed by this migration.
