@@ -170,3 +170,5 @@ HTML5 · CSS3 · Vanilla JavaScript · Local Storage · Supabase JS v2
 
 - Each account backup stores a server-generated MD5 integrity fingerprint and measured JSONB size. Before restore, the database recomputes both and rejects a damaged or inconsistent snapshot.
 - The account backup center offers an explicit integrity check and a private owner-scoped event history for creation, verification, and restore outcomes. The audit table is read-only to authenticated clients; writes are performed by guarded database functions.
+
+- Account backups support selective one-project recovery. The owner lists projects in a selected snapshot, previews one project, then restores only that row after integrity, optimistic cloud-state, ownership, and active-project quota checks. Other project rows are left untouched.
