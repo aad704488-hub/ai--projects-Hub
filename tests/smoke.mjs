@@ -58,9 +58,9 @@ for (const table of ["account_backup_events", "account_backup_settings", "accoun
 }
 assert.match(backupRlsMigration, /\(select auth\.uid\(\)\)/);
 assert.match(backupRlsMigration, /private\.account_is_active/);
-assert.match(deviceSessionMigration, /before update on public\\.sync_device_sessions/i);
-assert.match(deviceSessionMigration, /old\\.ended_at is not null and new\\.ended_at is distinct from old\\.ended_at/i);
+assert.match(deviceSessionMigration, /before update on public\.sync_device_sessions/i);
+assert.match(deviceSessionMigration, /old\.ended_at is not null and new\.ended_at is distinct from old\.ended_at/i);
 assert.match(deviceSessionMigration, /sync device session identity fields are immutable/i);
-assert.match(deviceSessionMigration, /new\\.last_seen_at < old\\.last_seen_at/i);
+assert.match(deviceSessionMigration, /new\.last_seen_at < old\.last_seen_at/i);
 
 console.log("AI Projects Hub smoke checks passed: " + ids.length + " unique HTML ids, " + new Set(lookups).size + " DOM lookups, local scripts and security guards.");
