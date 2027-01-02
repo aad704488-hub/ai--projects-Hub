@@ -1111,6 +1111,8 @@
       },
       alertHistory,
       trend:buildAdminSyncTrendSummary(),
+      degradation:getAdminSyncDegradationAlert(),
+      degradationAlertHistory:readAdminSyncDegradationAlertHistory().map(row=>({at:new Date(row.at).toISOString(),state:row.state,reasons:row.reasons})),
       diagnosis
     };
   }
@@ -1230,10 +1232,49 @@
     const delta=previous?{events:latest.events-previous.events,failures:latest.failures-previous.failures,conflicts:latest.conflicts-previous.conflicts,staleAccounts:latest.staleAccounts-previous.staleAccounts,failureRate:latest.events>0?latest.failures/latest.events:0,previousFailureRate:previous.events>0?previous.failures/previous.events:0}:null;
     return {sampleCount:rows.length,comparisonAvailable:Boolean(previous),latest:{at:new Date(latest.at).toISOString(),events:latest.events,failures:latest.failures,conflicts:latest.conflicts,staleAccounts:latest.staleAccounts},previous:previous?{at:new Date(previous.at).toISOString(),events:previous.events,failures:previous.failures,conflicts:previous.conflicts,staleAccounts:previous.staleAccounts}:null,delta};
   }
+  const ADMIN_SYNC_DEGRADATION_HISTORY_KEY="aiProjectsHub.adminSyncDegradationAlertHistory.v1";
+  const ADMIN_SYNC_DEGRADATION_STATE_KEY="aiProjectsHub.adminSyncDegradationAlertState.v1";
+  function getAdminSyncDegradationAlert(rows=readAdminSyncTrendHistory()){
+    if(!Array.isArray(rows)||rows.length<5)return {state:"insufficient",severity:"info",sampleCount:Array.isArray(rows)?rows.length:0,reasons:[],baseline:null,current:null};
+    const baselineRows=rows.slice(-5,-3),recentRows=rows.slice(-3);
+    const average=(items,key)=>items.reduce((sum,row)=>sum+row[key],0)/items.length;
+    const baseline={failures:average(baselineRows,"failures"),conflicts:average(baselineRows,"conflicts"),staleAccounts:average(baselineRows,"staleAccounts"),failureRate:average(baselineRows.map(row=>({rate:row.events>0?row.failures/row.events:0})),"rate")};
+    const current={failures:average(recentRows,"failures"),conflicts:average(recentRows,"conflicts"),staleAccounts:average(recentRows,"staleAccounts"),failureRate:average(recentRows.map(row=>({rate:row.events>0?row.failures/row.events:0})),"rate")};
+    const reasons=[];
+    const sustained=(key,minimumIncrease)=>recentRows.every(row=>row[key]>=baseline[key]+minimumIncrease);
+    if(sustained("failures",Math.max(2,baseline.failures*.5)))reasons.push("ارتفاع مستمر في عدد إخفاقات المزامنة مقارنة بخط الأساس.");
+    if(sustained("conflicts",Math.max(2,baseline.conflicts*.5)))reasons.push("ارتفاع مستمر في عدد تعارضات المزامنة مقارنة بخط الأساس.");
+    if(sustained("staleAccounts",Math.max(2,baseline.staleAccounts*.25)))reasons.push("زيادة مستمرة في الحسابات ذات المشاريع القديمة.");
+    if(recentRows.every(row=>row.events>0&&row.failures/row.events>=baseline.failureRate+.05&&row.failures/row.events>=Math.max(.05,baseline.failureRate*1.5)))reasons.push("ارتفاع مستمر في نسبة الإخفاق بما لا يقل عن 5 نقاط مئوية و1.5 مرة من خط الأساس.");
+    return {state:reasons.length?"degrading":"normal",severity:reasons.length?"warning":"normal",sampleCount:rows.length,baseline,current,reasons};
+  }
+  function readAdminSyncDegradationAlertHistory(){
+    try{const rows=JSON.parse(localStorage.getItem(ADMIN_SYNC_DEGRADATION_HISTORY_KEY)||"[]");return Array.isArray(rows)?rows.filter(row=>row&&Number.isFinite(row.at)&&["degrading","normal"].includes(row.state)).slice(-30):[];}catch{return [];}
+  }
+  function recordAdminSyncDegradationTransition(alert){
+    if(!authUser||$("accountRole").textContent!=="مدير"||!alert||!["degrading","normal"].includes(alert.state))return;
+    try{
+      const previous=localStorage.getItem(ADMIN_SYNC_DEGRADATION_STATE_KEY);
+      if(previous===alert.state)return;
+      localStorage.setItem(ADMIN_SYNC_DEGRADATION_STATE_KEY,alert.state);
+      const history=readAdminSyncDegradationAlertHistory();
+      history.push({at:Date.now(),state:alert.state,reasons:alert.reasons.slice(0,4)});
+      localStorage.setItem(ADMIN_SYNC_DEGRADATION_HISTORY_KEY,JSON.stringify(history.slice(-30)));
+    }catch{}
+  }
   function renderAdminSyncTrendHistory(){
-    const summaryEl=$("adminSyncTrendSummary"),list=$("adminSyncTrendList");
+    const summaryEl=$("adminSyncTrendSummary"),list=$("adminSyncTrendList"),alertEl=$("adminSyncDegradationAlert");
     if(!summaryEl||!list)return;
-    const rows=readAdminSyncTrendHistory();
+    const rows=readAdminSyncTrendHistory(),alert=getAdminSyncDegradationAlert(rows);
+    recordAdminSyncDegradationTransition(alert);
+    if(alertEl){
+      alertEl.dataset.state=alert.state;
+      if(alert.state==="insufficient")alertEl.textContent="كشف التدهور التدريجي ينتظر 5 عينات على الأقل؛ لا يصدر إنذاراً اعتماداً على عينة منفردة.";
+      else if(alert.state==="degrading")alertEl.textContent="تحذير: ظهرت مؤشرات تدهور متكررة عبر آخر 3 عينات. "+alert.reasons.join(" ");
+      else alertEl.textContent="لا يظهر تدهور مستمر وفق العتبات الحالية؛ تتم مقارنة آخر 3 عينات بخط أساس من العينتين السابقتين.";
+      const history=readAdminSyncDegradationAlertHistory(),latestTransition=history[history.length-1];
+      if(latestTransition)alertEl.textContent+=" آخر انتقال للحالة: "+new Date(latestTransition.at).toLocaleString("ar-DZ",{dateStyle:"short",timeStyle:"short"})+".";
+    }
     if(!rows.length){summaryEl.textContent="ستظهر المقارنة بعد أول تحديث ناجح لمؤشرات الصحة.";list.innerHTML='<p class="admin-sync-diagnostic-empty">لا توجد عينات محفوظة بعد.</p>';return;}
     const latest=rows[rows.length-1],previous=rows.length>1?rows[rows.length-2]:null;
     summaryEl.textContent=rows.length.toLocaleString("ar-DZ")+" عينات محلية محفوظة (حد أقصى 30)، آخر تحديث: "+new Date(latest.at).toLocaleString("ar-DZ",{dateStyle:"short",timeStyle:"short"})+".";
