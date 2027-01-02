@@ -74,8 +74,19 @@
     target.textContent="المراجعات المحفوظة: "+history.length+" من 20. "+latest.map(item=>{
       const changes=item.changes||{statusChanged:0,appeared:0,disappeared:0};
       const date=item.reviewedAt?new Date(item.reviewedAt).toLocaleString("ar-DZ",{dateStyle:"short",timeStyle:"short"}):"وقت غير معروف";
-      return date+" — نشط "+item.activeCount+"، مؤرشف "+item.archivedCount+"، مفقود "+item.missingCount+"؛ تغير الحالة "+(changes.statusChanged||0)+"، ظهر "+(changes.appeared||0)+"، اختفى "+(changes.disappeared||0);
+      const details=(item.transitions||[]).slice(0,8).map(change=>change.id+": "+(change.from||"غير موجود")+" ← "+(change.to||"غير موجود")).join("؛ ");
+      return date+" — نشط "+item.activeCount+"، مؤرشف "+item.archivedCount+"، مفقود "+item.missingCount+"؛ تغير الحالة "+(changes.statusChanged||0)+"، ظهر "+(changes.appeared||0)+"، اختفى "+(changes.disappeared||0)+(details?" — التفاصيل: "+details:"");
     }).join(" | ");
+  }
+  function exportSyncQueueReviewHistory(){
+    if(!authUser)return;
+    const history=readSyncQueueReviewHistory(authUser.id);
+    if(!history.length)return;
+    const payload={ownerId:authUser.id,exportedAt:new Date().toISOString(),readOnly:true,reviewCount:history.length,history};
+    const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json;charset=utf-8"});
+    const url=URL.createObjectURL(blob),link=document.createElement("a");
+    link.href=url;link.download="ai-projects-hub-sync-review-history.json";
+    document.body.appendChild(link);link.click();link.remove();URL.revokeObjectURL(url);
   }
   function saveSyncQueueReviewHistory(report){
     if(!authUser||report.ownerId!==authUser.id||report.readOnly!==true)return;
@@ -87,12 +98,14 @@
     const priorStates=previous?.states||{};
     const ids=new Set([...Object.keys(priorStates),...Object.keys(states)]);
     const changes={statusChanged:0,appeared:0,disappeared:0};
+    const transitions=[];
     for(const id of ids){
-      if(!(id in priorStates)&&id in states)changes.appeared++;
-      else if(id in priorStates&&!(id in states))changes.disappeared++;
-      else if(priorStates[id]!==states[id])changes.statusChanged++;
+      const had=id in priorStates,has=id in states,from=had?priorStates[id]:null,to=has?states[id]:null;
+      if(!had&&has){changes.appeared++;transitions.push({id,kind:"appeared",from,to});}
+      else if(had&&!has){changes.disappeared++;transitions.push({id,kind:"disappeared",from,to});}
+      else if(from!==to){changes.statusChanged++;transitions.push({id,kind:"status_changed",from,to});}
     }
-    const entry={ownerId:report.ownerId,reviewedAt:report.reviewedAt,total:report.total,activeCount:report.activeCloud.length,archivedCount:report.archivedCloud.length,missingCount:report.missingEverywhere.length,states,changes};
+    const entry={ownerId:report.ownerId,reviewedAt:report.reviewedAt,total:report.total,activeCount:report.activeCloud.length,archivedCount:report.archivedCloud.length,missingCount:report.missingEverywhere.length,states,changes,transitions};
     try{
       const history=[entry,...readSyncQueueReviewHistory(report.ownerId)].slice(0,20);
       if(!isCurrentSyncOwner(authUser,syncOwnerEpoch))return;
@@ -3823,6 +3836,7 @@
   $("refreshSyncMonitorBtn").addEventListener("click",()=>loadSyncMonitorEvents().catch(e=>{$("syncMonitorRealtimeStatus").textContent="تعذر تحديث السجل: "+e.message;}));
   $("reviewSyncQueueBtn").addEventListener("click",()=>reviewOrphanedSyncQueue());
   $("exportSyncQueueReviewBtn").addEventListener("click",exportSyncQueueReviewReport);
+  $("exportSyncQueueReviewHistoryBtn").addEventListener("click",exportSyncQueueReviewHistory);
   $("syncMonitorFilters").addEventListener("click",event=>{
     const button=event.target.closest("[data-sync-monitor-filter]");
     if(!button||!Object.hasOwn(syncMonitorFilterTypes,button.dataset.syncMonitorFilter))return;
