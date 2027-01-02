@@ -876,3 +876,21 @@ input,select,textarea{max-width:100%}
 .sync-review-export-risk-btn{justify-self:start;min-height:36px;padding:8px 12px;border:1px solid var(--line);border-radius:7px;background:var(--surface);color:var(--text);font:inherit;font-size:11px;font-weight:650;cursor:pointer}
 .sync-review-export-risk-btn:hover{border-color:var(--muted)}
 .sync-review-export-risk-btn:focus-visible{outline:2px solid var(--accent,#5488d8);outline-offset:2px}
+
+/* Unified admin operations overview: aggregates existing health and alert RPC results only. */
+.admin-operations-overview{margin:14px 0;padding:15px;border:1px solid var(--line);border-radius:12px;background:var(--surface,#fff)}
+.admin-operations-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:12px}
+.admin-operations-heading h3{margin:0;font-size:15px}
+.admin-operations-heading p,.admin-operations-meta{margin:5px 0 0;color:var(--muted,#788397);font-size:11px;line-height:1.65}
+.admin-operations-scope{flex:none;padding:5px 8px;border-radius:7px;background:var(--surface-soft,#f4f6fa);color:var(--muted,#687386);font-size:10px}
+.admin-operations-status{margin:0 0 10px;padding:9px 11px;border:1px solid var(--line);border-radius:8px;font-size:12px;font-weight:700}
+.admin-operations-status[data-state="critical"]{border-color:rgba(190,65,65,.35);background:rgba(190,65,65,.08)}
+.admin-operations-status[data-state="warning"]{border-color:rgba(190,125,40,.35);background:rgba(190,125,40,.09)}
+.admin-operations-status[data-state="partial"]{background:var(--surface-soft,#f4f6fa);color:var(--muted,#687386)}
+.admin-operations-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.admin-operations-metric{display:grid;gap:6px;min-width:0;padding:10px;border:1px solid var(--line);border-radius:9px;background:var(--surface-soft,#f8f9fc)}
+.admin-operations-metric span{color:var(--muted,#788397);font-size:10px;line-height:1.5}
+.admin-operations-metric strong{font-size:19px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.admin-operations-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:11px}
+.admin-operations-actions button{font:inherit}
+@media(max-width:620px){.admin-operations-heading{flex-direction:column}.admin-operations-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.admin-operations-metric{padding:8px}.admin-operations-metric strong{font-size:17px}}
