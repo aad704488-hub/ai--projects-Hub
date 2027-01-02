@@ -1386,7 +1386,13 @@
   }
 
   function buildAdminSyncRepairPlan(assessment=buildAdminSyncRootCauseAssessment()){
-    const rows=Array.isArray(assessment)?assessment:[];
+    const rows=Array.isArray(assessment)?assessment.slice():[];
+    const aggregate=adminSyncHealthSummary||{};
+    const aggregateFailures=Number(aggregate.sync_failures_24h||0);
+    const aggregateConflicts=Number(aggregate.sync_conflicts_24h||0);
+    if(aggregateFailures>0)rows.push({level:aggregateFailures>=5?"critical":"warning",title:"إخفاقات سحابية مجمعة",detail:"سجلت المؤشرات المجمعة "+aggregateFailures.toLocaleString("ar-DZ")+" إخفاقاً خلال 24 ساعة؛ هذه أعداد مجمعة وليست تفاصيل حسابات.",action:"صدّر التقرير، وطابق أوقات الأحداث مع سجلات الخدمة قبل أي تدخل."});
+    if(aggregateConflicts>0)rows.push({level:"warning",title:"تعارضات سحابية مجمعة",detail:"سجلت المؤشرات المجمعة "+aggregateConflicts.toLocaleString("ar-DZ")+" تعارضاً خلال 24 ساعة؛ لا تتوفر تفاصيل المشاريع ضمن هذه الخطة.",action:"راجع التعارضات من واجهة الحساب المالكة فقط، ولا تفرض الكتابة فوق البيانات."});
+    if(syncConflicts.length)rows.push({level:"warning",title:"تعارضات محلية تحتاج مراجعة",detail:"يوجد "+syncConflicts.length.toLocaleString("ar-DZ")+" تعارض محلي محفوظ على هذا المتصفح.",action:"قارن النسختين من شاشة التعارضات وتحقق من النسخة الاحتياطية قبل اعتماد أي نسخة."});
     const plans=rows.map((finding,index)=>{
       const title=String(finding.title||"مؤشر مزامنة");
       const detail=String(finding.detail||"");
