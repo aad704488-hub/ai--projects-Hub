@@ -130,6 +130,8 @@ await check("Daily and weekly account backup schedules are opt-in and database s
   assert.match(migration, /'15 2 \* \* \*'/);
   assert.match(migration, /when 'daily' then 14 when 'weekly' then 8 else 10/i);
   assert.match(migration, /account_backup_settings enable row level security/i);
+  const schedulerLockFix = await read("supabase/migrations/20270102065000_remove_scheduler_project_table_lock.sql");
+  assert.doesNotMatch(schedulerLockFix, /lock table public\\.projects/i);
   const quotaFix = await read("supabase/migrations/20270102063000_restore_backup_quota_safe_order.sql");
   assert.ok(quotaFix.indexOf("update public.projects p set deleted_at") < quotaFix.indexOf("for v_item in select value"));
 });
@@ -162,7 +164,8 @@ await check("Security and cloud-recovery migrations are present", async () => {
     "20270102061000_grant_account_backup_rpc_execution.sql",
     "20270102062000_lock_account_backup_restore_state.sql",
     "20270102063000_restore_backup_quota_safe_order.sql",
-    "20270102064000_account_backup_schedules.sql"
+    "20270102064000_account_backup_schedules.sql",
+    "20270102065000_remove_scheduler_project_table_lock.sql"
   ]) {
     assert.ok(files.includes(prefix), "Missing migration: " + prefix);
   }
