@@ -1046,8 +1046,8 @@ await check("Sync repair decisions use a central append-only admin audit table w
 });
 
 await check("Admin sync repair audit review filters and CSV export remain admin-only and local", () => {
-  for (const id of ["adminSyncDecisionFilter","adminSyncRiskFilter","adminSyncDecisionSearch","adminSyncDecisionActorFilter","adminSyncDecisionDateFrom","adminSyncDecisionDateTo","resetAdminSyncDecisionFiltersBtn","exportFilteredAdminSyncRepairDecisionsCsvBtn"]) assert.ok(html.includes('id="'+id+'"'), "Missing audit review control: "+id);
-  for (const expected of ["function getFilteredAdminSyncRepairDecisions()","function exportFilteredAdminSyncRepairDecisionsCsv()","adminSyncRepairDecisionRows.filter","ai-projects-hub-sync-repair-decisions-filtered.csv","مدير • "]) assert.ok(app.includes(expected), "Missing audit review behavior: "+expected);
+  for (const id of ["adminSyncDecisionFilter","adminSyncRiskFilter","adminSyncDecisionSearch","adminSyncDecisionActorFilter","adminSyncDecisionDateFrom","adminSyncDecisionDateTo","resetAdminSyncDecisionFiltersBtn","exportFilteredAdminSyncRepairDecisionsCsvBtn","loadMoreAdminSyncRepairDecisionsBtn"]) assert.ok(html.includes('id="'+id+'"'), "Missing audit review control: "+id);
+  for (const expected of ["function getFilteredAdminSyncRepairDecisions()","function exportFilteredAdminSyncRepairDecisionsCsv()","adminSyncRepairDecisionRows.filter","adminSyncRepairDecisionOffset","adminSyncRepairDecisionHasMore","ai-projects-hub-sync-repair-decisions-filtered.csv","مدير • "]) assert.ok(app.includes(expected), "Missing audit review behavior: "+expected);
   const exporter=app.slice(app.indexOf("function exportFilteredAdminSyncRepairDecisionsCsv()"),app.indexOf("async function recordAdminSyncRepairDecision("));
   assert.ok(exporter.includes('if(!authUser||$("accountRole").textContent!=="مدير")return'));
   assert.ok(!exporter.includes("supabaseClient"));
@@ -1057,7 +1057,7 @@ await check("Admin sync repair audit review filters and CSV export remain admin-
 
 await check("Admin sync decision period report compares bounded periods and exports a local JSON snapshot", () => {
   for (const id of ["adminSyncDecisionPeriod","adminSyncDecisionPeriodReport","exportAdminSyncDecisionPeriodReportBtn"]) assert.ok(html.includes('id="'+id+'"'), "Missing period report control: "+id);
-  for (const expected of ["function buildAdminSyncDecisionPeriodReport(","function renderAdminSyncDecisionPeriodReport()","function exportAdminSyncDecisionPeriodReport()","completeHistory:false","آخر 50 قراراً محمّلاً فقط","ai-projects-hub-sync-decision-period-report.json"]) assert.ok(app.includes(expected), "Missing period report behavior: "+expected);
+  for (const expected of ["function buildAdminSyncDecisionPeriodReport(","function renderAdminSyncDecisionPeriodReport()","function exportAdminSyncDecisionPeriodReport()","completeHistory:false","القرارات المحمّلة في هذه الجلسة فقط","ai-projects-hub-sync-decision-period-report.json"]) assert.ok(app.includes(expected), "Missing period report behavior: "+expected);
   assert.ok(app.includes('addEventListener("change",renderAdminSyncDecisionPeriodReport)'));
   assert.ok(css.includes(".admin-sync-period-grid"));
   assert.ok(readme.includes("التقرير الدوري ومقارنة الفترات"));
