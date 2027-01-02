@@ -1114,6 +1114,7 @@
       degradation:getAdminSyncDegradationAlert(),
       degradationAlertHistory:readAdminSyncDegradationAlertHistory().map(row=>({at:new Date(row.at).toISOString(),state:row.state,reasons:row.reasons})),
       rootCauseAssessment:buildAdminSyncRootCauseAssessment(),
+      repairPlan:buildAdminSyncRepairPlan(),
       diagnosis
     };
   }
@@ -1383,6 +1384,79 @@
     if(!findings.length)add("ok","لم يظهر سبب محلي واضح","الاتصال المحلي وقناة Realtime وفحص الاتساق لا تعرض حالياً مؤشراً واضحاً ضمن البيانات المتاحة.","استمر في المراقبة. النتيجة لا تثبت سلامة جميع الأجهزة أو الخدمات.");
     return findings;
   }
+
+  function buildAdminSyncRepairPlan(assessment=buildAdminSyncRootCauseAssessment()){
+    const rows=Array.isArray(assessment)?assessment:[];
+    const plans=rows.map((finding,index)=>{
+      const title=String(finding.title||"مؤشر مزامنة");
+      const detail=String(finding.detail||"");
+      const lower=title.toLowerCase();
+      let priority="متوسطة",risk="منخفض",steps=[],blocked=false;
+      if(title.includes("انقطاع اتصال")){
+        priority="عاجلة";risk="منخفض";blocked=true;
+        steps=["استعد اتصال الإنترنت على الجهاز.","تحقق من عودة حالة المتصفح إلى متصل.","اترك آلية إعادة الاتصال وفحص الاتساق تعمل؛ لا تكرر الطلبات يدوياً."];
+      }else if(title.includes("Realtime")){
+        priority="عالية";risk="منخفض";
+        steps=["تحقق من الشبكة وجلسة الدخول الحالية.","راقب حالة قناة Realtime ومؤشر محاولات إعادة الاتصال.","تجنب إنشاء قناة إضافية أو فرض إعادة اتصال متكرر؛ دع مراقب الاستعادة يعمل."];
+      }else if(title.includes("فشل متكرر")){
+        priority="عالية";risk="متوسط";
+        steps=["صدّر تقرير التشخيص قبل أي تدخل.","طابق وقت آخر محاولة مع سجلات Supabase لتحديد فئة الخطأ.","تحقق من الجلسة والصلاحيات وحدود الطلبات قبل أي إعادة محاولة.","تحقق من وجود نسخة احتياطية حديثة وسلامتها قبل أي إجراء قد يؤثر في البيانات."];
+      }else if(title.includes("مؤقت فحص")){
+        priority="عالية";risk="متوسط";
+        steps=["تأكد من ظهور الصفحة واتصال الجهاز.","انتظر دورة مراقب الاستعادة التالية.","إذا بقي المؤقت متوقفاً، احفظ التعديلات المحلية ثم أعد تحميل الصفحة.","تحقق من توفر نسخة احتياطية حديثة قبل أي تدخل لاحق."];
+      }else if(title.includes("بطء")){
+        priority="متوسطة";risk="منخفض";
+        steps=["اجمع قياسات إضافية عبر فترات زمنية مختلفة.","قارن زمن الشبكة مع استجابة RPC وسجلات الخدمة.","لا تغيّر قاعدة البيانات اعتماداً على latency وحده."];
+      }else if(title.includes("تدهور")){
+        priority="عالية";risk="منخفض";
+        steps=["راجع العينات المجمعة ومصدر كل مؤشر.","طابق أوقات الارتفاع مع سجل أحداث المزامنة.","صدّر تقرير التشخيص قبل أي تدخل، ولا تعدّل بيانات المشاريع بناءً على الاتجاه وحده."];
+      }else if(title.includes("تعارض")){
+        priority="عالية";risk="مرتفع";
+        steps=["افتح شاشة التعارضات وعاين النسختين دون تعديلهما.","تحقق من هوية مالك المشروع وإصدار السحابة الحالي عبر الواجهة المعتمدة.","تحقق من وجود نسخة احتياطية حديثة وسلامتها.","اطلب موافقة المدير الصريحة قبل اعتماد أي نسخة؛ لا تفرض الكتابة فوق البيانات."];
+      }else if(title.includes("جلسة")||detail.includes("جلسة الدخول")||detail.includes("صلاحية")){
+        priority="عالية";risk="متوسط";
+        steps=["تحقق من حالة جلسة الدخول داخل التطبيق.","استخدم مسار تسجيل الدخول أو التجديد المعتمد في التطبيق فقط.","لا تكشف رموز الوصول أو تنسخها ولا تعدّلها يدوياً."];
+      }else if(title.includes("حد معدل")){
+        priority="متوسطة";risk="منخفض";
+        steps=["أوقف المحاولات اليدوية المتكررة مؤقتاً.","انتظر انتهاء فترة تحديد المعدل.","اترك سياسة إعادة المحاولة المتدرجة الحالية تتولى المحاولة التالية."];
+      }else if(title.includes("خدمة")||detail.includes("قاعدة البيانات")||detail.includes("RPC")){
+        priority="متوسطة";risk="متوسط";
+        steps=["راجع سجلات Supabase حول وقت الفشل.","تحقق من حالة الخدمة ووجود migrations المطلوبة دون تطبيق أي تغيير.","لا تنفذ SQL أو تغيّر RLS أو تعدّل المخطط ضمن هذه الخطة."];
+      }else{
+        priority="مراقبة";risk="منخفض";
+        steps=["استمر في مراقبة المؤشرات المتاحة.","أعد تشغيل التشخيص إذا ظهر إخفاق جديد."];
+      }
+      return {id:"sync-repair-"+(index+1),priority,title,reason:detail,steps,risk,requiresApproval:risk==="مرتفع"||risk==="متوسط",automated:false,manualOnly:true,blocked};
+    });
+    return {mode:"dry-run",generatedAt:new Date().toISOString(),executionEnabled:false,backupVerified:false,plans};
+  }
+  function renderAdminSyncRepairPlan(){
+    const list=$("adminSyncRepairPlanList"),summary=$("adminSyncRepairPlanSummary");
+    if(!list||!summary)return;
+    if(!authUser||$("accountRole").textContent!=="مدير"){
+      list.innerHTML='<p class="admin-sync-diagnostic-empty">خطة الإصلاح متاحة للمدير فقط.</p>';
+      summary.textContent="لا توجد خطة معروضة.";
+      return;
+    }
+    const plan=buildAdminSyncRepairPlan();
+    if(!plan.plans.length){
+      list.innerHTML='<p class="admin-sync-diagnostic-empty">لا توجد مؤشرات تستدعي خطة إصلاح.</p>';
+    }else{
+      list.innerHTML=plan.plans.map(item=>'<article class="admin-sync-repair-item" data-risk="'+escapeHTML(item.risk)+'"><header><span>'+escapeHTML(item.priority)+'</span><b>'+escapeHTML(item.title)+'</b></header><p>'+escapeHTML(item.reason)+'</p><ol>'+item.steps.map(step=>'<li>'+escapeHTML(step)+'</li>').join("")+'</ol><small>المخاطر: '+escapeHTML(item.risk)+' · '+(item.requiresApproval?"يتطلب موافقة مدير قبل أي إجراء مؤثر":"مراجعة يدوية فقط")+(item.blocked?" · متوقف حتى استعادة الاتصال":"")+'</small></article>').join("");
+    }
+    summary.textContent="خطة إرشادية فقط: "+plan.plans.length+" بنداً. لا ينفذ النظام أي إصلاح، والتحقق من النسخة الاحتياطية شرط يدوي قبل الإجراء المؤثر.";
+  }
+  function exportAdminSyncRepairPlan(){
+    if(!authUser||$("accountRole").textContent!=="مدير")return;
+    const plan=buildAdminSyncRepairPlan();
+    const report={...plan,privacy:{containsProjectPayloads:false,containsProjectNames:false,uploadedToServer:false}};
+    const blob=new Blob([JSON.stringify(report,null,2)],{type:"application/json;charset=utf-8"});
+    const url=URL.createObjectURL(blob),link=document.createElement("a");
+    link.href=url;link.download="ai-projects-hub-sync-repair-plan.json";
+    document.body.appendChild(link);link.click();link.remove();URL.revokeObjectURL(url);
+    const summary=$("adminSyncRepairPlanSummary");
+    if(summary)summary.textContent="تم تصدير خطة Dry-run محلياً؛ لم يُنفذ أي إجراء ولم يُرفع الملف إلى الخادم.";
+  }
   function renderAdminSyncDiagnostics(){
     const list=$("adminSyncDiagnosticsList");
     const feedback=$("adminSyncDiagnosticsFeedback");
@@ -1431,6 +1505,7 @@
     const critical=items.filter(item=>item.level==="critical").length;
     const warnings=items.filter(item=>item.level==="warning").length;
     if(feedback)feedback.textContent=critical?"التشخيص اكتشف "+critical.toLocaleString("ar-DZ")+" مؤشرات حرجة و"+warnings.toLocaleString("ar-DZ")+" تحذيرات. هذه توصيات إرشادية وليست إصلاحاً تلقائياً.":warnings?"التشخيص اكتشف "+warnings.toLocaleString("ar-DZ")+" تحذيرات تحتاج مراجعة.":"لم تظهر مؤشرات حرجة في البيانات المتاحة؛ راجع الملاحظات المعلوماتية أيضاً.";
+    renderAdminSyncRepairPlan();
   }
   async function runAdminSyncDiagnostics(){
     const feedback=$("adminSyncDiagnosticsFeedback");
@@ -3136,6 +3211,7 @@
   $("exportAdminSyncDiagnosticsReportBtn").addEventListener("click",exportAdminSyncDiagnosticsReport);
   $("refreshAdminSyncAlertsBtn").addEventListener("click",()=>loadAdminSyncAlerts().catch(e=>setAdminSyncAlertsFeedback("تعذر تحديث التنبيهات: "+e.message,true)));
   $("runAdminSyncDiagnosticsBtn").addEventListener("click",()=>runAdminSyncDiagnostics());
+  $("exportAdminSyncRepairPlanBtn").addEventListener("click",exportAdminSyncRepairPlan);
   $("refreshAdminActivityBtn").addEventListener("click",()=>loadAdminActivityHistory().catch(e=>setAdminActivityFeedback(e.message,true)));
   $("refreshAdminAccountEventsBtn").addEventListener("click",()=>loadAdminAccountEvents().catch(e=>setAdminFeedback("تعذر تحديث سجل القرارات: "+e.message,true)));
   $("refreshNotificationsBtn").addEventListener("click",()=>loadNotifications().catch(e=>setNotificationFeedback("تعذر تحديث الإشعارات: "+e.message,true)));
