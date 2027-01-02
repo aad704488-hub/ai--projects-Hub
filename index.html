@@ -216,12 +216,19 @@
           <div class="admin-stat-grid admin-sync-health-grid admin-sync-extended-grid">
             <article class="admin-stat"><span>جلسات أجهزة نشطة (آخر دقيقتين)</span><strong id="adminSyncActiveDevices">—</strong></article>
             <article class="admin-stat"><span>حسابات بأجهزة نشطة</span><strong id="adminSyncUsersWithDevices">—</strong></article>
+            <article class="admin-stat"><span>نبض حديث خلال 90 ثانية</span><strong id="adminSyncDeviceSessionsLive90s">—</strong></article>
+            <article class="admin-stat"><span>نبض متأخر من 90 ثانية إلى 15 دقيقة</span><strong id="adminSyncDeviceSessionsStale90s15m">—</strong></article>
+            <article class="admin-stat"><span>جلسات بلا نبض لأكثر من 15 دقيقة</span><strong id="adminSyncDeviceSessionsDormant15m">—</strong></article>
+            <article class="admin-stat"><span>حسابات لديها جلسات بنبض متأخر</span><strong id="adminSyncAccountsWithStaleDevices">—</strong></article>
+            <article class="admin-stat"><span>جلسات منتهية خلال 24 ساعة</span><strong id="adminSyncDeviceSessionsEnded24h">—</strong></article>
+            <article class="admin-stat"><span>إجمالي الجلسات المسجلة</span><strong id="adminSyncDeviceSessionsTotal">—</strong></article>
             <article class="admin-stat"><span>إشعارات غير مقروءة</span><strong id="adminSyncUnreadNotifications">—</strong></article>
             <article class="admin-stat"><span>إشعارات جديدة خلال 24 ساعة</span><strong id="adminSyncNotifications24h">—</strong></article>
             <article class="admin-stat"><span>أحداث مزامنة خلال 24 ساعة</span><strong id="adminSyncEvents24h">—</strong></article>
             <article class="admin-stat"><span>إخفاقات المزامنة خلال 24 ساعة</span><strong id="adminSyncFailures24h">—</strong></article>
             <article class="admin-stat"><span>تعارضات المزامنة خلال 24 ساعة</span><strong id="adminSyncConflicts24h">—</strong></article>
           </div>
+          <p class="admin-sync-latency-summary">تعريف الحالة: النبض الحديث خلال 90 ثانية؛ المتأخر بين 90 ثانية و15 دقيقة؛ والخامل أكثر من 15 دقيقة. قد يتأخر النبض عندما تكون صفحة الجهاز في الخلفية أو غير متصلة، لذلك هذه مؤشرات متابعة وليست دليلاً قاطعاً على فقدان البيانات.</p>
           <p class="admin-feedback" id="adminSyncHealthFeedback" role="status" aria-live="polite">لم يتم تحميل مؤشرات المزامنة بعد.</p>
           <p class="admin-sync-last-update">آخر تحديث سحابي مسجل: <strong id="adminSyncLastUpdate">—</strong></p>
         </section>
