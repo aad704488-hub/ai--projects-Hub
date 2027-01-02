@@ -1110,6 +1110,7 @@
         slowAlert:getAdminSyncLatencyAlert(latencyRows)
       },
       alertHistory,
+      trend:buildAdminSyncTrendSummary(),
       diagnosis
     };
   }
@@ -1205,6 +1206,44 @@
     }catch{}
     renderAdminSyncLatencyHistory();
   }
+  const ADMIN_SYNC_TREND_HISTORY_KEY="aiProjectsHub.adminSyncTrendHistory.v1";
+  function readAdminSyncTrendHistory(){
+    try{
+      const rows=JSON.parse(localStorage.getItem(ADMIN_SYNC_TREND_HISTORY_KEY)||"[]");
+      return Array.isArray(rows)?rows.filter(row=>row&&Number.isFinite(row.at)&&["events","failures","conflicts","staleAccounts"].every(key=>Number.isFinite(row[key])&&row[key]>=0)).slice(-30):[];
+    }catch{return [];}
+  }
+  function recordAdminSyncTrendSnapshot(summary){
+    if(!authUser||$("accountRole").textContent!=="مدير"||!summary)return;
+    const row={at:Date.now(),events:Math.max(0,Number(summary.sync_events_24h)||0),failures:Math.max(0,Number(summary.sync_failures_24h)||0),conflicts:Math.max(0,Number(summary.sync_conflicts_24h)||0),staleAccounts:Math.max(0,Number(summary.accounts_with_stale_projects_24h)||0)};
+    try{
+      const rows=readAdminSyncTrendHistory(),previous=rows[rows.length-1];
+      if(previous&&row.at-previous.at<60000&&previous.events===row.events&&previous.failures===row.failures&&previous.conflicts===row.conflicts&&previous.staleAccounts===row.staleAccounts)return;
+      rows.push(row);localStorage.setItem(ADMIN_SYNC_TREND_HISTORY_KEY,JSON.stringify(rows.slice(-30)));
+    }catch{}
+    renderAdminSyncTrendHistory();
+  }
+  function buildAdminSyncTrendSummary(){
+    const rows=readAdminSyncTrendHistory();
+    if(!rows.length)return {sampleCount:0,comparisonAvailable:false,latest:null,previous:null,delta:null};
+    const latest=rows[rows.length-1],previous=rows.length>1?rows[rows.length-2]:null;
+    const delta=previous?{events:latest.events-previous.events,failures:latest.failures-previous.failures,conflicts:latest.conflicts-previous.conflicts,staleAccounts:latest.staleAccounts-previous.staleAccounts,failureRate:latest.events>0?latest.failures/latest.events:0,previousFailureRate:previous.events>0?previous.failures/previous.events:0}:null;
+    return {sampleCount:rows.length,comparisonAvailable:Boolean(previous),latest:{at:new Date(latest.at).toISOString(),events:latest.events,failures:latest.failures,conflicts:latest.conflicts,staleAccounts:latest.staleAccounts},previous:previous?{at:new Date(previous.at).toISOString(),events:previous.events,failures:previous.failures,conflicts:previous.conflicts,staleAccounts:previous.staleAccounts}:null,delta};
+  }
+  function renderAdminSyncTrendHistory(){
+    const summaryEl=$("adminSyncTrendSummary"),list=$("adminSyncTrendList");
+    if(!summaryEl||!list)return;
+    const rows=readAdminSyncTrendHistory();
+    if(!rows.length){summaryEl.textContent="ستظهر المقارنة بعد أول تحديث ناجح لمؤشرات الصحة.";list.innerHTML='<p class="admin-sync-diagnostic-empty">لا توجد عينات محفوظة بعد.</p>';return;}
+    const latest=rows[rows.length-1],previous=rows.length>1?rows[rows.length-2]:null;
+    summaryEl.textContent=rows.length.toLocaleString("ar-DZ")+" عينات محلية محفوظة (حد أقصى 30)، آخر تحديث: "+new Date(latest.at).toLocaleString("ar-DZ",{dateStyle:"short",timeStyle:"short"})+".";
+    if(!previous){list.innerHTML='<p class="admin-sync-diagnostic-empty">تم حفظ خط الأساس. ستظهر الفروقات بعد التحديث التالي.</p>';return;}
+    const metrics=[["الإخفاقات",latest.failures-previous.failures],["التعارضات",latest.conflicts-previous.conflicts],["الأحداث",latest.events-previous.events],["الحسابات ذات النشاط القديم",latest.staleAccounts-previous.staleAccounts]];
+    const rate=latest.events>0?Math.round(latest.failures/latest.events*100):0,oldRate=previous.events>0?Math.round(previous.failures/previous.events*100):0;
+    const signed=value=>(value>0?"+":"")+value.toLocaleString("ar-DZ");
+    list.innerHTML=metrics.map(([label,value])=>'<div class="admin-sync-trend-metric"><span>'+label+'</span><strong data-direction="'+(value>0?"up":value<0?"down":"flat")+'">'+signed(value)+'</strong><small>مقارنة بالعينة السابقة</small></div>').join("")+'<div class="admin-sync-trend-rate"><span>نسبة الإخفاق من الأحداث</span><strong>'+rate.toLocaleString("ar-DZ")+'٪</strong><small>العينة السابقة: '+oldRate.toLocaleString("ar-DZ")+'٪ · الفرق '+signed(rate-oldRate)+' نقطة مئوية</small></div>';
+  }
+
   async function loadAdminSyncHealth(){
     if(!authUser||!supabaseClient||$("accountRole").textContent!=="مدير")return;
     const feedback=$("adminSyncHealthFeedback");
@@ -1219,6 +1258,7 @@
     recordAdminSyncLatencySample(roundTripMs);
     const summary=data||{};
     adminSyncHealthSummary=summary;
+    recordAdminSyncTrendSnapshot(summary);
     const values={
       adminSyncActiveUsers:summary.active_users,
       adminSyncActiveProjects:summary.active_projects,
