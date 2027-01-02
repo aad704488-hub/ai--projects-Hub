@@ -15,6 +15,11 @@
   let supabaseClient = null;
   let syncInProgress = false;
   let syncPending = false;
+  let syncRetryTimer = null;
+  let syncRetryAttempt = 0;
+  let syncRetryOwnerId = null;
+  let syncRetryDelayMs = 0;
+  const SYNC_RETRY_MAX_ATTEMPTS = 5;
   let syncHealthState = "idle";
   let syncLastSuccessAt = null;
   let cloudReady = false;
@@ -59,6 +64,7 @@
   function saveSyncConflicts(){localStorage.setItem(conflictStorageKey(),JSON.stringify(syncConflicts));}
   function recordSyncConflict(localProject,row,reason){if(!localProject||!row?.data)return;const id=String(localProject.id),entry={id,local:{...localProject},cloud:{...row.data},cloudRowId:row.id,cloudVersion:Number(row.version),reason:String(reason||"تعارض إصدار")};const old=syncConflicts.find(x=>x.id===id);if(old)Object.assign(old,entry);else syncConflicts.push(entry);saveSyncConflicts();renderSyncConflicts();}
   function switchStorageScope(user){
+    clearSyncRetryState();
     storageKey = user ? KEY + ":user:" + user.id : KEY + ":guest";
     window.AIHUB_STORAGE_KEY = storageKey;
     projects = loadProjects();
@@ -1201,6 +1207,47 @@
     }catch(error){$("projectBackupsFeedback").textContent="تعذرت الاستعادة: "+(error.message||"خطأ غير معروف");}
     finally{button.disabled=false;}
   }
+  function isRetryableSyncError(error){
+    if(!error)return false;
+    if(error.code==="SYNC_CONFLICT"||String(error.message||"").includes("SYNC_CONFLICT")||String(error.message||"").includes("PROJECT_QUOTA_EXCEEDED"))return false;
+    const status=Number(error.status||error.statusCode||error.response?.status||0);
+    if(status===401||status===403||(status>=400&&status<500&&status!==408&&status!==429))return false;
+    if(status===408||status===429||status>=500)return true;
+    return error instanceof TypeError||/network|fetch|timeout|timed? ?out|connection|temporarily unavailable|gateway|offline|failed to fetch/i.test(String(error.message||""));
+  }
+  function clearSyncRetryState(){
+    if(syncRetryTimer)clearTimeout(syncRetryTimer);
+    syncRetryTimer=null;syncRetryAttempt=0;syncRetryOwnerId=null;syncRetryDelayMs=0;
+  }
+  function scheduleSyncRetry(owner,error){
+    if(!owner||!authUser||authUser.id!==owner.id||!isRetryableSyncError(error))return;
+    if(syncRetryOwnerId!==owner.id){clearSyncRetryState();syncRetryOwnerId=owner.id;}
+    if(syncRetryAttempt>=SYNC_RETRY_MAX_ATTEMPTS){setAuthStatus("تعذرت المزامنة بعد 5 محاولات آمنة. بقيت التعديلات محلياً؛ استخدم «مزامنة الآن» عند استقرار الاتصال.",true);return;}
+    syncRetryAttempt+=1;
+    const base=Math.min(30000,1000*Math.pow(2,syncRetryAttempt));
+    syncRetryDelayMs=Math.round(base*(0.8+Math.random()*0.4));
+    if(!navigator.onLine||document.visibilityState!=="visible"){
+      setAuthStatus("تعذرت المزامنة مؤقتاً. حُفظت التعديلات محلياً وستُستأنف المحاولة عند عودة الاتصال وفتح الصفحة.",true);
+      return;
+    }
+    if(syncRetryTimer)clearTimeout(syncRetryTimer);
+    syncRetryTimer=setTimeout(()=>{
+      syncRetryTimer=null;
+      if(!authUser||authUser.id!==owner.id||!cloudReady)return;
+      if(!navigator.onLine||document.visibilityState!=="visible")return;
+      syncAllProjects().catch(retryError=>setAuthStatus("تعذرت إعادة المزامنة: "+(retryError.message||"خطأ اتصال"),true));
+    },syncRetryDelayMs);
+    setAuthStatus("فشلت المزامنة مؤقتاً؛ ستُعاد المحاولة تلقائياً ("+syncRetryAttempt+" من "+SYNC_RETRY_MAX_ATTEMPTS+").",true);
+  }
+  function resumeSyncRetry(){
+    if(!syncRetryOwnerId||syncRetryTimer||!authUser||authUser.id!==syncRetryOwnerId||!cloudReady||!navigator.onLine||document.visibilityState!=="visible")return;
+    const ownerId=syncRetryOwnerId;
+    syncRetryTimer=setTimeout(()=>{
+      syncRetryTimer=null;
+      if(authUser?.id!==ownerId||!cloudReady||!navigator.onLine||document.visibilityState!=="visible")return;
+      syncAllProjects().catch(error=>setAuthStatus("تعذرت إعادة المزامنة: "+(error.message||"خطأ اتصال"),true));
+    },Math.max(250,syncRetryDelayMs||1000));
+  }
   async function syncOneProject(project, owner=authUser){
     if(!owner||!supabaseClient||!authUser||authUser.id!==owner.id)return;
     if(deletedProjects.some(item=>item.id===project.id))return;
@@ -1279,6 +1326,7 @@
         syncLastSuccessAt=new Date().toISOString();
         localStorage.setItem(storageKey+":last-sync-success",syncLastSuccessAt);
         syncHealthState="success";
+        clearSyncRetryState();
         appendSyncMonitorEvent("sync_succeeded","اكتملت مزامنة "+snapshot.length+" مشروعاً بنجاح.").catch(()=>{});
         setAuthStatus("تمت مزامنة "+snapshot.length+" مشروعاً؛ في السلة "+deletedProjects.length+".");
       }
@@ -1288,6 +1336,7 @@
         const conflict=error.code==="SYNC_CONFLICT"||String(error.message||"").includes("SYNC_CONFLICT");
         const quota=String(error.message||"").includes("PROJECT_QUOTA_EXCEEDED");
         appendSyncMonitorEvent(conflict?"conflict_detected":"sync_failed",conflict?"توقفت المزامنة لحماية نسخة أحدث من الاستبدال.":quota?"تجاوز عدد المشاريع الحصة السحابية المسموح بها.":"تعذرت المزامنة؛ بقيت البيانات المحلية محفوظة.").catch(()=>{});
+        scheduleSyncRetry(owner,error);
       }
       throw error;
     }finally{
@@ -2108,6 +2157,7 @@
   });
   document.addEventListener("visibilitychange",()=>{
     if(document.visibilityState==="visible"&&authUser&&!mfaAuthPending)sendSyncDeviceHeartbeat().catch(()=>{});
+    if(document.visibilityState==="visible")resumeSyncRetry();
   });
   window.addEventListener("online",()=>{
     if(authUser&&!mfaAuthPending)sendSyncDeviceHeartbeat().catch(()=>{});
@@ -2116,7 +2166,7 @@
     appendSyncMonitorEvent("network_online","عاد اتصال هذا المتصفح بالإنترنت.").catch(()=>{});
     $("syncNowBtn").disabled=!cloudReady;
     renderSyncHealth();
-    if(cloudReady&&!syncInProgress)syncAllProjects().catch(error=>setAuthStatus("تعذرت المزامنة التلقائية: "+(error.message||"خطأ اتصال"),true));
+    if(cloudReady&&!syncInProgress){if(syncRetryOwnerId===authUser.id)resumeSyncRetry();else syncAllProjects().catch(error=>setAuthStatus("تعذرت المزامنة التلقائية: "+(error.message||"خطأ اتصال"),true));}
   });
   $("signOutBtn").addEventListener("click",async()=>{await endSyncDeviceSession();const {error}=await supabaseClient.auth.signOut();if(error)setAuthStatus(error.message,true);});
   window.addEventListener("aihub:projects-updated",()=>{projects=loadProjects();render();renderSyncHealth();});
