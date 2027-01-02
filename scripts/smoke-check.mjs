@@ -462,5 +462,37 @@ await check("Attachment preview revokes temporary object URLs when closed", () =
   assert.match(attachments, /if\(previewObjectUrl\)\{URL\.revokeObjectURL\(previewObjectUrl\);previewObjectUrl=null;\}/);
 });
 
+
+await check("Attachment versions are grouped by stable IDs and keep every stored file", () => {
+  assert.match(attachments, /function versionGroups\(\)/);
+  assert.match(attachments, /versionGroupId/);
+  assert.match(attachments, /versionNumber/);
+  assert.match(attachments, /existing\.concat\(uploaded\)/);
+  assert.match(attachments, /group\.versions\.sort/);
+  assert.match(attachments, /data-version-history/);
+});
+
+await check("Users can upload a new version without overwriting the previous object", () => {
+  assert.match(html, /id="attachmentVersionPicker"/);
+  assert.match(attachments, /data-new-version/);
+  assert.match(attachments, /nextVersion:Math\.max/);
+  assert.match(attachments, /crypto\.randomUUID\(\)\+"-"\+safeName\(file\.name\)/);
+  assert.match(attachments, /إصدار جديد —/);
+  assert.match(attachments, /versionGroupId:job\.versionGroupId/);
+});
+
+await check("Previous attachment versions can be selected as current and removed as a group", () => {
+  assert.match(attachments, /data-activate-version/);
+  assert.match(attachments, /activeVersion:selected\.versionNumber/);
+  assert.match(attachments, /data-remove-existing/);
+  assert.match(attachments, /removed\.push\(\.\.\.group\)/);
+});
+
+await check("Attachment version history respects logical file and account storage limits", () => {
+  assert.match(attachments, /versionGroups\(\)\.length\+pending\.filter\(job=>!job\.versionGroupId\)\.length>=10/);
+  assert.match(attachments, /storageUsage\(\)\+trashBytes\+pending\.reduce/);
+  assert.match(html, /الإصدارات السابقة تبقى محفوظة/);
+});
+
 console.log("\n" + passed + " checks passed; " + failures.length + " failed.");
 if (failures.length) process.exitCode = 1;
