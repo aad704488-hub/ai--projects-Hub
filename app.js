@@ -116,14 +116,27 @@
     syncMonitorRows=Array.isArray(data)?data:[];
     renderSyncMonitorEvents();startSyncMonitorRealtime();
   }
+  function syncMonitorQueueKey(ownerId){return KEY+":sync-monitor-queue:"+ownerId;}
   async function appendSyncMonitorEvent(eventType,message){
     if(!authUser||!supabaseClient||!["sync_succeeded","sync_failed","conflict_detected","network_offline","network_online"].includes(eventType))return;
-    const ownerId=authUser.id,now=Date.now(),last=syncMonitorLastLogged[eventType]||0;
+    const ownerId=authUser.id,now=Date.now(),throttleKey=ownerId+":"+eventType,last=syncMonitorLastLogged[throttleKey]||0;
     if(now-last<30000)return;
-    syncMonitorLastLogged[eventType]=now;
-    const {error}=await supabaseClient.from("sync_monitor_events").insert({user_id:ownerId,event_type:eventType,message:String(message||syncMonitorLabels[eventType]).slice(0,300)});
-    if(error){console.warn("Sync monitor event could not be saved:",error.message);return;}
-    if(!authUser||authUser.id!==ownerId)return;
+    syncMonitorLastLogged[throttleKey]=now;
+    const entry={event_type:eventType,message:String(message||syncMonitorLabels[eventType]).slice(0,300)};
+    const queueKey=syncMonitorQueueKey(ownerId);
+    if(!navigator.onLine){
+      try{const queued=JSON.parse(localStorage.getItem(queueKey)||"[]");queued.push(entry);localStorage.setItem(queueKey,JSON.stringify(queued.slice(-20)));}catch{}
+      return;
+    }
+    let queued=[];
+    try{queued=JSON.parse(localStorage.getItem(queueKey)||"[]");if(!Array.isArray(queued))queued=[];}catch{queued=[];}
+    const pending=[...queued,entry];
+    for(const item of pending){
+      const {error}=await supabaseClient.from("sync_monitor_events").insert({user_id:ownerId,event_type:item.event_type,message:item.message});
+      if(error){console.warn("Sync monitor event could not be saved:",error.message);return;}
+      if(!authUser||authUser.id!==ownerId)return;
+    }
+    localStorage.removeItem(queueKey);
     const {data}=await supabaseClient.from("sync_monitor_events").select("id,event_type,message,created_at").eq("user_id",ownerId).order("created_at",{ascending:false}).limit(50);
     if(authUser?.id===ownerId&&Array.isArray(data)){syncMonitorRows=data;renderSyncMonitorEvents();}
     const {data:oldRows}=await supabaseClient.from("sync_monitor_events").select("id").eq("user_id",ownerId).order("created_at",{ascending:false}).range(100,500);
