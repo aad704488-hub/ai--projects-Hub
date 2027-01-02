@@ -1148,9 +1148,9 @@
     const requestLabels={pending:"قيد المراجعة",approved:"تمت الموافقة",rejected:"تم رفضه"};
     if(requestFeedback)requestFeedback.textContent=latestRequest?"آخر طلب ترقية ("+latestRequest.requested_plan_slug+"): "+(requestLabels[latestRequest.status]||latestRequest.status)+".":"يمكنك إرسال طلب ترقية من إحدى الخطط أعلاه.";
 
-    const freePlan=(plans||[]).find(item=>item.slug==="free");
-    accountProjectLimit=Number(isCurrent?plan?.max_projects:freePlan?.max_projects)||10;
-    renderAccountQuota();
+    // Read the effective quota from the same per-user table enforced by PostgreSQL.
+    // The plan card remains descriptive; an administrator may set a custom account quota.
+    await loadAccountQuota();
     const currentSlug=plan?.slug||"free";
     $("availablePlans").innerHTML=(plans||[]).map(item=>{
       const features=Array.isArray(item.features)?item.features:[];
