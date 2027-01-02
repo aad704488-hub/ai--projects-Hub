@@ -474,3 +474,14 @@ input,select,textarea{max-width:100%}
 .backup-event-row{display:flex;justify-content:space-between;gap:12px;padding:9px 2px;border-bottom:1px solid var(--border,#d9deea)}
 .backup-event-row span{display:grid;gap:3px}
 .backup-event-row small{color:var(--muted,#718096);font-size:12px}
+
+.backup-row-actions{display:flex;gap:6px;flex-wrap:wrap}
+.backup-project-list{display:grid;gap:8px;margin:14px 0}
+.backup-project-choice{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--surface,#fff);text-align:start;color:inherit;cursor:pointer}
+.backup-project-choice span:first-child{display:grid;gap:4px;min-width:0}
+.backup-project-choice b{font-size:12px;overflow-wrap:anywhere}
+.backup-project-choice small,.backup-project-choice span:last-child{font-size:10px;color:var(--muted)}
+.backup-project-preview{border:1px solid var(--line);border-radius:12px;padding:12px;margin:12px 0}
+.backup-project-preview h3{font-size:14px;margin:0 0 8px}
+.backup-project-preview[hidden]{display:none}
+@media(max-width:600px){.backup-row-actions{display:grid;grid-template-columns:1fr}.backup-row-actions button{width:100%}}
