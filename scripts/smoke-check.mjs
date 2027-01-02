@@ -1064,7 +1064,7 @@ await check("Admin sync timeline is admin-only, timestamp-grounded, chronologica
   assert.match(html,/id="adminSyncTimelineSummary"/);
   assert.match(css,/\.admin-sync-timeline-item/);
   assert.ok(readme.includes("التسلسل الزمني لتشخيص المزامنة"));
-  assert.ok(readme.includes("لا يُنشئ أوقاتاً اصطناعية"));
+  assert.ok(readme.includes("لا يُنشئ النظام أوقاتاً اصطناعية"));
 });
 await check("Self-healing watchdog restarts missing reconciliation timers and schedules realtime reconnects without resetting user failure history", () => {
   assert.match(app, /function startProjectRecoveryWatchdog\(ownerId=authUser\?\.id\)/);
