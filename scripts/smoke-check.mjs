@@ -1255,6 +1255,17 @@ await check("Sync review pattern assessment separates isolated and recurring sig
   assert.ok(css.includes(".sync-review-pattern-item.is-persistent")&&readme.includes("تمييز الإشارات العابرة"));
 });
 
+await check("Sync risk summary export is aggregate-only, owner-scoped and read-only", () => {
+  const start=app.indexOf("function exportSyncReviewRiskReport()");
+  const end=app.indexOf("function renderSyncQueueReviewAnalytics()",start);
+  const exporter=app.slice(start,end);
+  for(const expected of ["readSyncQueueReviewHistory(authUser.id).slice(0,5)","buildSyncReviewPriorityAssessment(history)","buildSyncReviewPriorityTrend(history)","buildSyncReviewPatternAssessment(history)","scope:\"aggregate-only; current account local review history\"","ai-projects-hub-sync-risk-summary.json","readOnly:true"]) assert.ok(exporter.includes(expected),"Missing safe risk export field: "+expected);
+  assert.ok(!exporter.includes("ownerId:")&&!exporter.includes("states:")&&!exporter.includes("transitions:")&&!exporter.includes("supabaseClient")&&!exporter.includes("localStorage.setItem"));
+  assert.ok(app.includes("exportRiskButton.addEventListener(\"click\",exportSyncReviewRiskReport)"));
+  assert.ok(css.includes(".sync-review-export-risk-btn"));
+  assert.ok(readme.includes("تصدير ملخص المخاطر"));
+});
+
 await check("Sync repair decisions use a central append-only admin audit table with RLS", () => {
   for (const expected of [
     'from("admin_sync_repair_decisions")',
