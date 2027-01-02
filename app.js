@@ -131,10 +131,11 @@
     let queued=[];
     try{queued=JSON.parse(localStorage.getItem(queueKey)||"[]");if(!Array.isArray(queued))queued=[];}catch{queued=[];}
     const pending=[...queued,entry];
-    for(const item of pending){
+    for(let i=0;i<pending.length;i++){
+      const item=pending[i];
       const {error}=await supabaseClient.from("sync_monitor_events").insert({user_id:ownerId,event_type:item.event_type,message:item.message});
-      if(error){console.warn("Sync monitor event could not be saved:",error.message);return;}
-      if(!authUser||authUser.id!==ownerId)return;
+      if(error){localStorage.setItem(queueKey,JSON.stringify(pending.slice(i)));console.warn("Sync monitor event could not be saved:",error.message);return;}
+      if(!authUser||authUser.id!==ownerId){localStorage.setItem(queueKey,JSON.stringify(pending.slice(i+1)));return;}
     }
     localStorage.removeItem(queueKey);
     const {data}=await supabaseClient.from("sync_monitor_events").select("id,event_type,message,created_at").eq("user_id",ownerId).order("created_at",{ascending:false}).limit(50);
