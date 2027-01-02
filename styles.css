@@ -753,3 +753,11 @@ input,select,textarea{max-width:100%}
 .admin-sync-period-metric strong{font-size:20px;font-variant-numeric:tabular-nums}
 @media(max-width:700px){.admin-sync-period-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:420px){.admin-sync-period-grid{grid-template-columns:1fr}.admin-sync-period-actions{display:grid}.admin-sync-period-actions button{width:100%}}
+
+/* Sample-gated risk alert for sync decision audit */
+.admin-sync-decision-risk-alert{margin-top:10px;padding:11px;border:1px solid var(--line);border-radius:8px;background:var(--surface,#fff)}
+.admin-sync-decision-risk-alert strong{display:block;font-size:13px}
+.admin-sync-decision-risk-alert p,.admin-sync-decision-risk-alert small{display:block;margin:5px 0 0;color:var(--muted,#7b8494);font-size:12px}
+.admin-sync-decision-risk-alert[data-state="warning"]{border-color:#c58b32}
+.admin-sync-decision-risk-alert[data-state="critical"]{border-color:#c94b4b}
+.admin-sync-decision-risk-alert[data-state="normal"]{border-color:#4a9a70}
