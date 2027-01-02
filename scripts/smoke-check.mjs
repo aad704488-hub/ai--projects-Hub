@@ -1008,29 +1008,30 @@ await check("Safe sync repair plan is dry-run only, admin guarded and non-destru
   assert.ok(readme.includes("backupVerified:false"));
 });
 
-await check("Sync repair decisions are admin-only, reasoned, local and never execute repairs", () => {
+await check("Sync repair decisions use a central append-only admin audit table with RLS", () => {
   for (const expected of [
-    "ADMIN_SYNC_REPAIR_DECISIONS_KEY",
-    "function readAdminSyncRepairDecisions()",
+    'from("admin_sync_repair_decisions")',
+    'actor_user_id:actorId',
+    "function loadAdminSyncRepairDecisionHistory()",
     "function recordAdminSyncRepairDecision(",
     "function renderAdminSyncRepairDecisionHistory()",
     "function exportAdminSyncRepairDecisionHistory()",
-    "function handleAdminSyncRepairDecision(",
-    "executionStarted:false",
     "executionEnabled:false",
     "ai-projects-hub-sync-repair-decisions.json"
-  ]) assert.ok(app.includes(expected), "Missing repair decision audit behavior: " + expected);
-  const start=app.indexOf("function recordAdminSyncRepairDecision(");
-  const end=app.indexOf("function renderAdminSyncRepairDecisionHistory()",start);
-  const recorder=app.slice(start,end);
-  assert.ok(recorder.includes('if(!authUser||$("accountRole").textContent!=="مدير")return false'));
-  assert.ok(recorder.includes("localStorage.setItem"));
-  assert.ok(!recorder.includes("supabaseClient"));
-  assert.ok(!recorder.includes(".from("));
+  ]) assert.ok(app.includes(expected), "Missing central repair audit behavior: " + expected);
+  const recorderStart=app.indexOf("async function recordAdminSyncRepairDecision(");
+  const recorderEnd=app.indexOf("async function exportAdminSyncRepairDecisionHistory()",recorderStart);
+  const recorder=app.slice(recorderStart,recorderEnd);
+  assert.ok(recorder.includes('if(!authUser||!supabaseClient||$("accountRole").textContent!=="مدير")'));
+  assert.ok(recorder.includes('from("admin_sync_repair_decisions").insert'));
+  assert.ok(!recorder.includes("localStorage.setItem"));
   assert.ok(!app.includes("executeAdminSyncRepair"));
+  assert.ok(readme.includes("سجل التدقيق المركزي لقرارات الإصلاح"));
+  assert.ok(readme.includes("admin_sync_repair_decisions"));
+  assert.ok(readme.includes("RLS"));
+  assert.ok(html.includes("السجل مركزي في Supabase"));
   for (const id of ["adminSyncRepairDecisionHistory","adminSyncRepairDecisionSummary","exportAdminSyncRepairDecisionHistoryBtn"]) assert.ok(html.includes('id="'+id+'"'));
   assert.ok(css.includes(".admin-sync-repair-decision-history"));
-  assert.ok(readme.includes("سجل قرارات المدير"));
 });
 
 console.log("\n" + passed + " checks passed; " + failures.length + " failed.");
