@@ -1055,8 +1055,6 @@ await check("Admin sync repair audit review filters and CSV export remain admin-
   assert.ok(readme.includes("مركز مراجعة سجل التدقيق"));
 });
 
-console.log("\n" + passed + " checks passed; " + failures.length + " failed.");
-if (failures.length) process.exitCode = 1;
 await check("Admin sync decision period report compares bounded periods and exports a local JSON snapshot", () => {
   for (const id of ["adminSyncDecisionPeriod","adminSyncDecisionPeriodReport","exportAdminSyncDecisionPeriodReportBtn"]) assert.ok(html.includes('id="'+id+'"'), "Missing period report control: "+id);
   for (const expected of ["function buildAdminSyncDecisionPeriodReport(","function renderAdminSyncDecisionPeriodReport()","function exportAdminSyncDecisionPeriodReport()","completeHistory:false","آخر 50 قراراً محمّلاً فقط","ai-projects-hub-sync-decision-period-report.json"]) assert.ok(app.includes(expected), "Missing period report behavior: "+expected);
@@ -1064,3 +1062,7 @@ await check("Admin sync decision period report compares bounded periods and expo
   assert.ok(css.includes(".admin-sync-period-grid"));
   assert.ok(readme.includes("التقرير الدوري ومقارنة الفترات"));
 });
+
+console.log("\n" + passed + " checks passed; " + failures.length + " failed.");
+if (failures.length) process.exitCode = 1;
+
