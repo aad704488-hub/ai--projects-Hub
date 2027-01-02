@@ -933,6 +933,19 @@ await check("Per-user Auth audit feed calls a no-argument RPC and presents event
   assert.match(css, /\.security-auth-audit-list/);
 });
 
+await check("Conflict archive records carry stable identifiers and verified source fingerprints while preserving legacy entries", () => {
+  assert.match(app, /archiveSchemaVersion:2,archiveId/);
+  assert.match(app, /localFingerprint:backupProjectFingerprint\(local\),cloudFingerprint:backupProjectFingerprint\(cloud\)/);
+  const start=app.indexOf("function readSyncConflictArchives()");
+  const end=app.indexOf("function downloadSyncConflictArchive()",start);
+  const reader=app.slice(start,end);
+  assert.match(reader, /item\.archiveSchemaVersion===2/);
+  assert.match(reader, /item\.integrity\.localFingerprint!==backupProjectFingerprint/);
+  assert.match(reader, /item\.integrity\.cloudFingerprint!==backupProjectFingerprint/);
+  assert.match(reader, /return value;/);
+  assert.doesNotMatch(reader, /archiveSchemaVersion!==2/, "Legacy archives without schema metadata must remain readable");
+});
+
 await check("Conflict resolution aborts stale async work after account scope changes", () => {
   const start=app.indexOf("async function resolveSyncConflict(");
   const end=app.indexOf("function renderTrash()",start);
