@@ -21,6 +21,16 @@
   let syncRetryDelayMs = 0;
   const SYNC_RETRY_MAX_ATTEMPTS = 5;
   let syncHealthState = "idle";
+  let syncQueueTimer=null;
+  let syncQueueRevision=0;
+  const SYNC_QUEUE_DEBOUNCE_MS=800;
+  function syncQueueStorageKey(ownerId=authUser?.id){return KEY+":pending-sync-queue:"+ownerId;}
+  function readSyncQueue(ownerId=authUser?.id){if(!ownerId)return [];try{const raw=JSON.parse(localStorage.getItem(syncQueueStorageKey(ownerId))||"[]");return Array.isArray(raw)?raw.filter(x=>typeof x==="string").slice(-200):[];}catch{return [];}}
+  function renderSyncQueue(){const count=$("syncQueueCount"),state=$("syncQueueState");if(!count||!state)return;const queue=readSyncQueue();count.textContent=String(queue.length);state.textContent=!authUser?"سجّل الدخول لتفعيل المزامنة":!navigator.onLine?"محفوظة محلياً — بانتظار الإنترنت":queue.length?"بانتظار الإرسال السحابي":"لا توجد تغييرات معلّقة";}
+  function enqueueSyncQueue(ids){if(!authUser)return;const current=readSyncQueue();const next=[...new Set([...current,...ids.map(String)])].slice(-200);try{localStorage.setItem(syncQueueStorageKey(),JSON.stringify(next));syncQueueRevision++;}catch(error){setAuthStatus("تعذر حفظ قائمة المزامنة على هذا الجهاز؛ بيانات المشاريع نفسها ما زالت محفوظة محلياً.",true);}renderSyncQueue();}
+  function clearSyncQueue(ownerId,revision){if(!ownerId||revision!==syncQueueRevision)return;try{localStorage.removeItem(syncQueueStorageKey(ownerId));}catch{}renderSyncQueue();}
+  function scheduleQueuedSync(){if(!authUser||!cloudReady||!navigator.onLine)return;if(syncQueueTimer)clearTimeout(syncQueueTimer);syncQueueTimer=setTimeout(()=>{syncQueueTimer=null;if(authUser&&cloudReady&&navigator.onLine)syncAllProjects().catch(()=>{});},SYNC_QUEUE_DEBOUNCE_MS);}
+  function stopQueuedSync(){if(syncQueueTimer)clearTimeout(syncQueueTimer);syncQueueTimer=null;}
   let syncLastSuccessAt = null;
   let cloudReady = false;
   let adminUsersCache = [];
@@ -80,7 +90,8 @@
     window.dispatchEvent(new Event("aihub:projects-updated"));
     saveDeletedProjects();
     saveSyncConflicts();
-    if(authUser && cloudReady) syncAllProjects().catch(error=>{
+    if(authUser){enqueueSyncQueue(projects.map(project=>project.id));if(cloudReady&&navigator.onLine)scheduleQueuedSync();}
+    if(authUser && cloudReady && navigator.onLine && !readSyncQueue().length) syncAllProjects().catch(error=>{
       const quotaError=String(error.message||"").includes("PROJECT_QUOTA_EXCEEDED");
       const conflictError=error.code==="SYNC_CONFLICT"||String(error.message||"").includes("SYNC_CONFLICT");
       setAuthStatus(quotaError?"تم الحفظ محلياً، لكن تجاوزت حصة المشاريع السحابية. احذف مشروعاً أو اطلب من المدير زيادة الحصة.":conflictError?"تم الاحتفاظ بالتعديل المحلي. يوجد تعارض مع نسخة سحابية أحدث؛ أوقفنا المزامنة التلقائية لهذا التعديل لتجنب فقدان البيانات.":"تم الحفظ محلياً؛ تعذرت المزامنة الآن. ستتم المحاولة عند عودة الاتصال.",true);
@@ -203,7 +214,7 @@
   }
   function stopSyncDeviceHeartbeat(){
     if(syncDeviceHeartbeatTimer)clearInterval(syncDeviceHeartbeatTimer);
-    syncDeviceHeartbeatTimer=null;syncDeviceHeartbeatOwnerId=null;syncDeviceHeartbeatInProgress=false;
+    syncDeviceHeartbeatTimer=null;syncDeviceHeartbeatOwnerId=null;syncDeviceHeartbeatInProgress=false;stopQueuedSync();
     syncDeviceSessionId=null;syncDeviceSessions=[];renderSyncDeviceSessions();
   }
   function startSyncDeviceHeartbeat(){
@@ -1300,7 +1311,7 @@
     if(!authUser||!supabaseClient||!cloudReady)return;
     if(syncInProgress){syncPending=true;return;}
     if(syncRetryTimer){clearTimeout(syncRetryTimer);syncRetryTimer=null;}
-    const owner=authUser;syncInProgress=true;syncHealthState="syncing";renderSyncHealth();
+    const owner=authUser,queueRevision=syncQueueRevision;syncInProgress=true;syncHealthState="syncing";renderSyncHealth();renderSyncQueue();
     try{
       const {data:cloudRows,error}=await supabaseClient.from("projects").select("id,data,version,deleted_at").eq("user_id",owner.id);
       if(error)throw error;if(!authUser||authUser.id!==owner.id)return;
@@ -1352,6 +1363,7 @@
         syncLastSuccessAt=new Date().toISOString();
         localStorage.setItem(storageKey+":last-sync-success",syncLastSuccessAt);
         syncHealthState="success";
+        clearSyncQueue(owner.id,queueRevision);
         clearSyncRetryState();
         appendSyncMonitorEvent("sync_succeeded","اكتملت مزامنة "+snapshot.length+" مشروعاً بنجاح.").catch(()=>{});
         setAuthStatus("تمت مزامنة "+snapshot.length+" مشروعاً؛ في السلة "+deletedProjects.length+".");
@@ -1367,7 +1379,7 @@
       throw error;
     }finally{
       syncInProgress=false;
-      renderSyncHealth();
+      renderSyncHealth();renderSyncQueue();
       if(syncPending){syncPending=false;if(authUser&&cloudReady)Promise.resolve().then(()=>syncAllProjects()).catch(error=>setAuthStatus("تعذرت إعادة المزامنة: "+(error.message||"خطأ اتصال"),true));}
     }
   }
@@ -2231,7 +2243,7 @@
       button.disabled=!authUser||!cloudReady||!navigator.onLine;
     }
   });
-  window.addEventListener("offline",()=>{
+  window.addEventListener("offline",()=>{renderSyncQueue();
     if(authUser)setAuthStatus("لا يوجد اتصال بالإنترنت. تُحفظ التغييرات محلياً وستتمكن من المزامنة عند عودة الاتصال.",true);
     $("syncNowBtn").disabled=true;
     syncHealthState="offline";renderSyncHealth();
@@ -2244,11 +2256,12 @@
   window.addEventListener("online",()=>{
     if(authUser&&!mfaAuthPending)sendSyncDeviceHeartbeat().catch(()=>{});
     if(!authUser)return;
+    renderSyncQueue();
     setAuthStatus("عاد الاتصال بالإنترنت. جارٍ التحقق من المزامنة...");
     appendSyncMonitorEvent("network_online","عاد اتصال هذا المتصفح بالإنترنت.").catch(()=>{});
     $("syncNowBtn").disabled=!cloudReady;
     renderSyncHealth();
-    if(cloudReady&&!syncInProgress){if(syncRetryOwnerId===authUser.id)resumeSyncRetry();else syncAllProjects().catch(error=>setAuthStatus("تعذرت المزامنة التلقائية: "+(error.message||"خطأ اتصال"),true));}
+    if(cloudReady&&!syncInProgress){if(syncRetryOwnerId===authUser.id)resumeSyncRetry();else if(readSyncQueue().length)scheduleQueuedSync();else syncAllProjects().catch(error=>setAuthStatus("تعذرت المزامنة التلقائية: "+(error.message||"خطأ اتصال"),true));}
   });
   $("signOutBtn").addEventListener("click",async()=>{await endSyncDeviceSession();const {error}=await supabaseClient.auth.signOut();if(error)setAuthStatus(error.message,true);});
   window.addEventListener("aihub:projects-updated",()=>{projects=loadProjects();render();renderSyncHealth();});
