@@ -629,5 +629,19 @@ await check("Notification center filters read state and synchronizes read/unread
   assert.match(css, /\.notification-filters button\[aria-pressed="true"\]/);
 });
 
+
+
+await check("New sync failures and conflicts create account-scoped notifications exactly once", () => {
+  assert.match(app, /async function notifyNewSyncMonitorEvents\(rows,ownerId,previousIds\)/);
+  assert.match(app, /\["conflict_detected","sync_failed"\]\.includes\(item\.event_type\)/);
+  assert.match(app, /dedupe_key:"sync-monitor:"\+String\(item\.id\)/);
+  assert.match(app, /metadata:\{dedupe_key:/);
+  assert.match(app, /error\.code!=="23505"/);
+  assert.match(app, /syncMonitorKnownEventIds=new Set\(rows\.map/);
+  assert.match(app, /if\(!firstLoad\)await notifyNewSyncMonitorEvents/);
+  assert.match(app, /await loadSyncMonitorEvents\(\)/);
+  assert.match(app, /syncMonitorKnownOwnerId=null/);
+});
+
 console.log("\\n" + passed + " checks passed; " + failures.length + " failed.");
 if (failures.length) process.exitCode = 1;
