@@ -520,3 +520,7 @@ input,select,textarea{max-width:100%}
 .sync-device-indicator{width:9px;height:9px;flex:0 0 9px;margin-top:4px;border-radius:50%;background:#a0a8b5}
 .sync-device-indicator.is-online{background:#2b9b70;box-shadow:0 0 0 3px #2b9b7020}
 .sync-device-indicator.is-offline{background:#a0a8b5}
+
+.sync-device-end{margin-top:5px;padding:5px 9px;font-size:10px;min-height:28px;align-self:start}
+.sync-device-current{display:inline-block;margin-top:5px;color:var(--muted,#7b8494);font-size:10px}
+.sync-device-end:disabled{opacity:.6;cursor:wait}
