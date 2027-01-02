@@ -324,6 +324,20 @@ await check("Sync monitoring stores private per-account events and receives real
   assert.match(migration, /alter publication supabase_realtime add table public\.sync_monitor_events/i);
   assert.match(migration, /revoke all on public\.sync_monitor_events from anon, public/i);
 });
+await check("Realtime reconciliation ignores stale snapshots before applying deletes or restores", () => {
+  const start = app.indexOf("async function refreshProjectsFromRealtime(ownerId){");
+  const end = app.indexOf("let networkRecoveryTimer=null;", start);
+  assert.ok(start >= 0 && end > start, "Realtime reconciliation function must exist");
+  const reconcile = app.slice(start, end);
+  const guard = reconcile.indexOf("const knownVersion=Math.max(seenVersion,Number.isFinite(localVersion)?localVersion:0,Number.isFinite(tombVersion)?tombVersion:0)");
+  const staleCheck = reconcile.indexOf("if(Number.isFinite(cloudVersion)&&cloudVersion<knownVersion)continue;");
+  const deleteBranch = reconcile.indexOf("if(row.deleted_at){");
+  assert.ok(guard >= 0 && staleCheck > guard && deleteBranch > staleCheck, "Stale version guard must run before deleted/restored state is applied");
+  assert.match(reconcile,/const localVersion=Number\(local\?\._cloudVersion\),tombVersion=Number\(tomb\?\._cloudVersion\)/);
+  assert.match(reconcile,/projectRealtimeSeenVersions\.set\(id,cloudVersion\)/);
+  assert.match(reconcile,/if\(Number\.isFinite\(localVersion\)&&Number\.isFinite\(cloudVersion\)&&cloudVersion<localVersion\)continue/);
+});
+
 await check("Device heartbeat is account-scoped, privacy-minimizing, and expires stale sessions", async () => {
   assert.match(app, /from\("sync_device_sessions"\)\.update/);
   assert.match(app, /\.is\("ended_at",null\)\.select\("session_id"\)/);
