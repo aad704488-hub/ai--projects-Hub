@@ -28,8 +28,34 @@
   let syncQueueRevision=0;
   const SYNC_QUEUE_DEBOUNCE_MS=800;
   function syncQueueStorageKey(ownerId=authUser?.id){return KEY+":pending-sync-queue:"+ownerId;}
-  function readSyncQueue(ownerId=authUser?.id){if(!ownerId)return [];try{const raw=JSON.parse(localStorage.getItem(syncQueueStorageKey(ownerId))||"[]");return Array.isArray(raw)?raw.filter(x=>typeof x==="string").slice(-200):[];}catch{return [];}}
-  function renderSyncQueue(){const count=$("syncQueueCount"),state=$("syncQueueState");if(!count||!state)return;const queue=readSyncQueue(),retryOwnerMatches=Boolean(authUser&&syncRetryOwnerId===authUser.id),retryStopped=retryOwnerMatches&&syncRetryAttempt>=SYNC_RETRY_MAX_ATTEMPTS,retryScheduled=retryOwnerMatches&&Boolean(syncRetryTimer);count.textContent=String(queue.length);state.textContent=!authUser?"سجّل الدخول لتفعيل المزامنة":!navigator.onLine?"محفوظة محلياً — بانتظار الإنترنت":syncInProgress?"جارٍ فحص التغييرات ومزامنتها…":retryStopped?"توقفت المحاولات التلقائية بعد "+SYNC_RETRY_MAX_ATTEMPTS+" محاولات؛ أعد المحاولة يدوياً":retryScheduled?"إعادة المحاولة مجدولة ("+syncRetryAttempt+"/"+SYNC_RETRY_MAX_ATTEMPTS+")":queue.length?"بانتظار الإرسال السحابي":"لا توجد تغييرات معلّقة";}
+  function inspectSyncQueue(ownerId=authUser?.id){
+    if(!ownerId)return {queue:[],corrupt:false,invalidCount:0,duplicateCount:0,orphanCount:0};
+    try{
+      const stored=localStorage.getItem(syncQueueStorageKey(ownerId));
+      if(stored===null||stored==="")return {queue:[],corrupt:false,invalidCount:0,duplicateCount:0,orphanCount:0};
+      const parsed=JSON.parse(stored);
+      if(!Array.isArray(parsed))return {queue:[],corrupt:true,invalidCount:1,duplicateCount:0,orphanCount:0};
+      const seen=new Set(),queue=[];let invalidCount=0,duplicateCount=0;
+      for(const value of parsed){
+        if(typeof value!=="string"||!value.trim()){invalidCount++;continue;}
+        const id=value.trim();
+        if(seen.has(id)){duplicateCount++;continue;}
+        seen.add(id);queue.push(id);
+      }
+      const localIds=new Set([...(projects||[]),...(deletedProjects||[]).map(item=>({id:item.id}))].map(item=>String(item?.id||"")));
+      const orphanCount=queue.filter(id=>!localIds.has(id)).length;
+      return {queue:queue.slice(-200),corrupt:false,invalidCount,duplicateCount,orphanCount};
+    }catch{return {queue:[],corrupt:true,invalidCount:1,duplicateCount:0,orphanCount:0};}
+  }
+  function readSyncQueue(ownerId=authUser?.id){return inspectSyncQueue(ownerId).queue;}
+  function renderSyncQueue(){
+    const count=$("syncQueueCount"),state=$("syncQueueState");if(!count||!state)return;
+    const diagnostics=inspectSyncQueue(),queue=diagnostics.queue;
+    const retryOwnerMatches=Boolean(authUser&&syncRetryOwnerId===authUser.id),retryStopped=retryOwnerMatches&&syncRetryAttempt>=SYNC_RETRY_MAX_ATTEMPTS,retryScheduled=retryOwnerMatches&&Boolean(syncRetryTimer);
+    count.textContent=String(queue.length);
+    const integrityWarning=diagnostics.corrupt?"تحذير: تعذرت قراءة قائمة المزامنة؛ لم تُحذف بياناتها المحفوظة.":diagnostics.invalidCount?"تحذير: توجد "+diagnostics.invalidCount+" عناصر غير صالحة في قائمة المزامنة؛ لم تُحذف تلقائياً.":diagnostics.orphanCount?"تنبيه: توجد "+diagnostics.orphanCount+" مراجع مشاريع غير موجودة محلياً؛ راجعها قبل أي تنظيف.":"";
+    state.textContent=integrityWarning||(!authUser?"سجّل الدخول لتفعيل المزامنة":!navigator.onLine?"محفوظة محلياً — بانتظار الإنترنت":syncInProgress?"جارٍ فحص التغييرات ومزامنتها…":retryStopped?"توقفت المحاولات التلقائية بعد "+SYNC_RETRY_MAX_ATTEMPTS+" محاولات؛ أعد المحاولة يدوياً":retryScheduled?"إعادة المحاولة مجدولة ("+syncRetryAttempt+"/"+SYNC_RETRY_MAX_ATTEMPTS+")":queue.length?"بانتظار الإرسال السحابي":"لا توجد تغييرات معلّقة");
+  }
   function enqueueSyncQueue(ids){if(!authUser)return;const current=readSyncQueue();const next=[...new Set([...current,...ids.map(String)])].slice(-200);try{localStorage.setItem(syncQueueStorageKey(),JSON.stringify(next));syncQueueRevision++;}catch(error){setAuthStatus("تعذر حفظ قائمة المزامنة على هذا الجهاز؛ بيانات المشاريع نفسها ما زالت محفوظة محلياً.",true);}renderSyncQueue();}
   function clearSyncQueue(ownerId,revision){if(!ownerId||revision!==syncQueueRevision)return;try{localStorage.removeItem(syncQueueStorageKey(ownerId));}catch{}renderSyncQueue();}
   function scheduleQueuedSync(){if(!authUser||!cloudReady||!navigator.onLine)return;if(syncQueueTimer)clearTimeout(syncQueueTimer);const ownerId=authUser.id,ownerEpoch=syncOwnerEpoch;syncQueueTimer=setTimeout(()=>{syncQueueTimer=null;if(authUser?.id===ownerId&&syncOwnerEpoch===ownerEpoch&&cloudReady&&navigator.onLine)syncAllProjects().catch(()=>{});},SYNC_QUEUE_DEBOUNCE_MS);}
