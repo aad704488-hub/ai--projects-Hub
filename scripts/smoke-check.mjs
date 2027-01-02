@@ -1144,6 +1144,24 @@ await check("Orphaned sync review history is owner-scoped, capped, and compares 
   assert.ok(readme.includes("سجل تاريخي محلي لمراجعات المراجع اليتيمة"));
 });
 
+await check("Sync review history records detailed transitions and exports only the current owner's history", () => {
+  for (const expected of [
+    'transitions.push({id,kind:"appeared",from,to})',
+    'transitions.push({id,kind:"disappeared",from,to})',
+    'transitions.push({id,kind:"status_changed",from,to})',
+    "function exportSyncQueueReviewHistory()",
+    "reviewCount:history.length",
+    "ai-projects-hub-sync-review-history.json"
+  ]) assert.ok(app.includes(expected), "Missing detailed review history behavior: "+expected);
+  assert.ok(html.includes('id="exportSyncQueueReviewHistoryBtn"'));
+  const start=app.indexOf("function exportSyncQueueReviewHistory()");
+  const end=app.indexOf("function saveSyncQueueReviewHistory(",start);
+  const exporter=app.slice(start,end);
+  assert.ok(exporter.includes("readSyncQueueReviewHistory(authUser.id)"));
+  assert.ok(!exporter.includes("supabaseClient")&&!exporter.includes("localStorage.setItem")&&!exporter.includes("localStorage.removeItem"));
+  assert.ok(readme.includes("تصدير السجل التاريخي الكامل"));
+});
+
 await check("Sync repair decisions use a central append-only admin audit table with RLS", () => {
   for (const expected of [
     'from("admin_sync_repair_decisions")',
