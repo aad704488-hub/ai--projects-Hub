@@ -1517,6 +1517,78 @@
     const critical=rejectionRate>=60||highRiskRate>=35;
     return {state:critical?"critical":reasons.length?"warning":"normal",sampleSize:total,minimumSample:10,rejectionRate,highRiskRate,thresholds:{warning:{rejectionRate:40,highRiskRate:20},critical:{rejectionRate:60,highRiskRate:35}},reasons};
   }
+  const ADMIN_SYNC_UNIFIED_ALERT_HISTORY_KEY="aiProjectsHub.adminSyncUnifiedAlertHistory.v1";
+  const ADMIN_SYNC_UNIFIED_ALERT_STATE_KEY="aiProjectsHub.adminSyncUnifiedAlertState.v1";
+  function readAdminSyncUnifiedAlertHistory(){
+    try{
+      const rows=JSON.parse(localStorage.getItem(ADMIN_SYNC_UNIFIED_ALERT_HISTORY_KEY)||"[]");
+      return Array.isArray(rows)?rows.filter(row=>row&&Number.isFinite(Number(row.at))&&typeof row.state==="string").slice(-40):[];
+    }catch{return [];}
+  }
+  function buildAdminSyncUnifiedAlertSnapshot(){
+    const active=[];
+    if(authUser&&$("accountRole")?.textContent==="مدير"){
+      const assessment=buildAdminSyncRootCauseAssessment();
+      assessment.forEach(item=>{
+        if(["critical","warning"].includes(item.level))active.push({source:"sync",severity:item.level,title:String(item.title||"تنبيه المزامنة"),detail:String(item.detail||"")});
+      });
+      const report=buildAdminSyncDecisionPeriodReport(Number($("adminSyncDecisionPeriod")?.value||30));
+      const decisionAlert=getAdminSyncDecisionRiskAlert(report);
+      if(["warning","critical"].includes(decisionAlert.state))active.push({source:"decisions",severity:decisionAlert.state,title:"مخاطر قرارات التدقيق",detail:decisionAlert.reasons.join("؛ ")});
+    }
+    const rank={critical:0,warning:1};
+    active.sort((a,b)=>rank[a.severity]-rank[b.severity]);
+    const state=active.some(item=>item.severity==="critical")?"critical":active.length?"warning":"normal";
+    return {state,active:active.slice(0,20),count:active.length};
+  }
+  function recordAdminSyncUnifiedAlertTransition(snapshot,at=Date.now()){
+    if(!snapshot||!["critical","warning","normal"].includes(snapshot.state))return;
+    try{
+      const previous=localStorage.getItem(ADMIN_SYNC_UNIFIED_ALERT_STATE_KEY)||"unknown";
+      const signature=JSON.stringify(snapshot.active.map(item=>({source:item.source,severity:item.severity,title:item.title})));
+      const previousSignature=localStorage.getItem(ADMIN_SYNC_UNIFIED_ALERT_STATE_KEY+".signature")||"";
+      if(previous!==snapshot.state||previousSignature!==signature){
+        const rows=readAdminSyncUnifiedAlertHistory();
+        rows.push({at,state:snapshot.state,previous,activeCount:snapshot.count,alerts:snapshot.active.map(item=>({source:item.source,severity:item.severity,title:item.title}))});
+        localStorage.setItem(ADMIN_SYNC_UNIFIED_ALERT_HISTORY_KEY,JSON.stringify(rows.slice(-40)));
+        localStorage.setItem(ADMIN_SYNC_UNIFIED_ALERT_STATE_KEY,snapshot.state);
+        localStorage.setItem(ADMIN_SYNC_UNIFIED_ALERT_STATE_KEY+".signature",signature);
+      }
+    }catch{}
+  }
+  function renderAdminSyncUnifiedAlerts(){
+    const target=$("adminSyncUnifiedAlerts"),historyTarget=$("adminSyncUnifiedAlertHistory"),summary=$("adminSyncUnifiedAlertSummary");
+    if(!target||!historyTarget||!summary)return;
+    if(!authUser||$("accountRole")?.textContent!=="مدير"){
+      target.textContent="مركز التنبيهات متاح للمدير النشط فقط.";
+      historyTarget.innerHTML="";
+      summary.textContent="غير متاح.";
+      return;
+    }
+    const snapshot=buildAdminSyncUnifiedAlertSnapshot();
+    recordAdminSyncUnifiedAlertTransition(snapshot);
+    target.dataset.state=snapshot.state;
+    const stateLabel={normal:"لا توجد تنبيهات نشطة",warning:"توجد تنبيهات تحتاج مراجعة",critical:"توجد تنبيهات حرجة"}[snapshot.state];
+    target.innerHTML="<strong>"+stateLabel+"</strong>"+(snapshot.active.length?'<ul>'+snapshot.active.map(item=>'<li data-severity="'+item.severity+'"><b>'+escapeHTML(item.title)+'</b><p>'+escapeHTML(item.detail)+'</p><small>'+ (item.source==="decisions"?"قرارات التدقيق":"المزامنة") +'</small></li>').join("")+"</ul>":'<p class="admin-sync-diagnostic-empty">لا توجد حالياً إشارات تحذير من المصادر المتاحة.</p>');
+    const rows=readAdminSyncUnifiedAlertHistory().slice().reverse();
+    summary.textContent=rows.length+" انتقالاً مسجلاً محلياً · آخر 40 حدثاً كحد أقصى.";
+    historyTarget.innerHTML=rows.length?rows.map(row=>{
+      const time=new Date(Number(row.at)).toLocaleString("ar-DZ",{dateStyle:"medium",timeStyle:"short"});
+      const label=row.state==="critical"?"حالة حرجة":row.state==="warning"?"تحذير":"عودة إلى الحالة الطبيعية";
+      const names=(row.alerts||[]).map(item=>String(item.title||"تنبيه")).join("، ");
+      return '<li data-state="'+escapeHTML(row.state)+'"><b>'+label+'</b><span>'+escapeHTML(time)+'</span><small>'+escapeHTML(names||"لا توجد تنبيهات نشطة")+'</small></li>';
+    }).join(""):'<li class="admin-sync-alert-history-empty">لا توجد انتقالات مسجلة بعد.</li>';
+  }
+  function exportAdminSyncUnifiedAlertHistory(){
+    if(!authUser||$("accountRole")?.textContent!=="مدير")return;
+    const rows=readAdminSyncUnifiedAlertHistory();
+    const csv=[["التاريخ","الحالة","الحالة السابقة","عدد التنبيهات","المصادر والعناوين"],...rows.map(row=>[new Date(Number(row.at)).toISOString(),row.state,row.previous,row.activeCount,(row.alerts||[]).map(item=>item.source+":"+item.title).join(" | ")])]
+      .map(row=>row.map(value=>'"'+String(value??"").replace(/"/g,'""')+'"').join(",")).join("\r\n");
+    const blob=new Blob(["\\uFEFF",csv],{type:"text/csv;charset=utf-8"});
+    const url=URL.createObjectURL(blob),link=document.createElement("a");
+    link.href=url;link.download="ai-projects-hub-unified-alert-history.csv";
+    document.body.appendChild(link);link.click();link.remove();URL.revokeObjectURL(url);
+  }
   function renderAdminSyncDecisionPeriodReport(){
     const target=$("adminSyncDecisionPeriodReport");if(!target)return;
     if(!authUser||$("accountRole").textContent!=="مدير"){target.textContent="التقرير متاح للمدير النشط فقط.";return;}
@@ -1529,6 +1601,7 @@
       alertTarget.dataset.state=state;
       alertTarget.innerHTML="<strong>"+label+"</strong><p>"+(riskAlert.state==="insufficient"?"يلزم 10 قرارات على الأقل؛ العينة الحالية: "+riskAlert.sampleSize+".":"الرفض: "+riskAlert.rejectionRate+"% (تنبيه عند 40%، مرتفع عند 60%) · عالية المخاطر: "+riskAlert.highRiskRate+"% (تنبيه عند 20%، مرتفع عند 35%).")+"</p>"+(riskAlert.reasons.length?"<small>"+riskAlert.reasons.map(escapeHTML).join(" · ")+"</small>":"");
     }
+    renderAdminSyncUnifiedAlerts();
     const metric=(label,current,previous,change)=>'<article class="admin-sync-period-metric"><span>'+label+'</span><strong>'+current+'</strong><small>الفترة السابقة: '+previous+' · التغير: '+(change>0?"+":"")+change+'</small></article>';
     target.innerHTML='<div class="admin-sync-period-grid">'+metric("إجمالي القرارات",report.current.total,report.previous.total,report.delta.total)+metric("الموافقات",report.current.approved,report.previous.approved,report.delta.approved)+metric("الرفض",report.current.rejected,report.previous.rejected,report.delta.rejected)+metric("قرارات عالية المخاطر",report.current.highRisk,report.previous.highRisk,report.delta.highRisk)+'</div><p class="admin-sync-diagnostic-note">نسبة الموافقة: '+report.current.approvalRate+'% مقابل '+report.previous.approvalRate+'% في الفترة السابقة (التغير '+(report.delta.approvalRate>0?"+":"")+report.delta.approvalRate+' نقطة مئوية).</p><p class="admin-sync-diagnostic-note">التقرير مبني على '+report.coverage+'؛ قد لا يشمل كل قرارات الفترة إذا تجاوز السجل هذا الحد.</p>';
   }
@@ -1673,6 +1746,7 @@
     const warnings=items.filter(item=>item.level==="warning").length;
     if(feedback)feedback.textContent=critical?"التشخيص اكتشف "+critical.toLocaleString("ar-DZ")+" مؤشرات حرجة و"+warnings.toLocaleString("ar-DZ")+" تحذيرات. هذه توصيات إرشادية وليست إصلاحاً تلقائياً.":warnings?"التشخيص اكتشف "+warnings.toLocaleString("ar-DZ")+" تحذيرات تحتاج مراجعة.":"لم تظهر مؤشرات حرجة في البيانات المتاحة؛ راجع الملاحظات المعلوماتية أيضاً.";
     renderAdminSyncRepairPlan();
+    renderAdminSyncUnifiedAlerts();
   }
   async function runAdminSyncDiagnostics(){
     const feedback=$("adminSyncDiagnosticsFeedback");
@@ -3384,6 +3458,7 @@
   $("exportFilteredAdminSyncRepairDecisionsCsvBtn")?.addEventListener("click",exportFilteredAdminSyncRepairDecisionsCsv);
   $("adminSyncDecisionPeriod")?.addEventListener("change",renderAdminSyncDecisionPeriodReport);
   $("exportAdminSyncDecisionPeriodReportBtn")?.addEventListener("click",exportAdminSyncDecisionPeriodReport);
+  $("exportAdminSyncUnifiedAlertHistoryBtn")?.addEventListener("click",exportAdminSyncUnifiedAlertHistory);
   $("resetAdminSyncDecisionFiltersBtn")?.addEventListener("click",()=>{
     ["adminSyncDecisionFilter","adminSyncRiskFilter"].forEach(id=>$(id).value="all");
     ["adminSyncDecisionSearch","adminSyncDecisionActorFilter","adminSyncDecisionDateFrom","adminSyncDecisionDateTo"].forEach(id=>$(id).value="");
