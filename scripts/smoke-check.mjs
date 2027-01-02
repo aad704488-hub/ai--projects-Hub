@@ -978,3 +978,33 @@ await check("Self-healing watchdog restarts missing reconciliation timers and sc
 
 console.log("\n" + passed + " checks passed; " + failures.length + " failed.");
 if (failures.length) process.exitCode = 1;
+
+
+await check("Safe sync repair plan is dry-run only, admin guarded and non-destructive", () => {
+  for (const expected of [
+    "function buildAdminSyncRepairPlan(",
+    "function renderAdminSyncRepairPlan()",
+    "function exportAdminSyncRepairPlan()",
+    'mode:"dry-run"',
+    "executionEnabled:false",
+    "backupVerified:false",
+    "automated:false",
+    "manualOnly:true",
+    "requiresApproval:",
+    "repairPlan:buildAdminSyncRepairPlan()",
+    "ai-projects-hub-sync-repair-plan.json"
+  ]) assert.ok(app.includes(expected), "Missing safe repair-plan behavior: " + expected);
+  const start=app.indexOf("function exportAdminSyncRepairPlan()");
+  const end=app.indexOf("function renderAdminSyncDiagnostics()",start);
+  const exporter=app.slice(start,end);
+  assert.ok(exporter.includes('if(!authUser||$("accountRole").textContent!=="مدير")return'));
+  assert.ok(!exporter.includes("supabaseClient"));
+  assert.ok(!exporter.includes("localStorage.clear"));
+  assert.ok(!exporter.includes(".from("));
+  assert.ok(html.includes('id="adminSyncRepairPlanSummary"'));
+  assert.ok(html.includes('id="adminSyncRepairPlanList"'));
+  assert.ok(html.includes('id="exportAdminSyncRepairPlanBtn"'));
+  assert.ok(css.includes(".admin-sync-repair-plan"));
+  assert.ok(readme.includes("خطة الإصلاح الذكي الآمن"));
+  assert.ok(readme.includes("backupVerified:false"));
+});
