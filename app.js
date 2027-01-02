@@ -131,13 +131,34 @@
     const list=$("syncDeviceSessionsList");if(!list)return;
     const now=Date.now();
     const active=syncDeviceSessions.filter(item=>!item.ended_at&&now-Date.parse(item.last_seen_at)<=90000);
-    $("syncDeviceSessionsSummary").textContent=active.length+" جلسة نشطة خلال آخر 90 ثانية من أصل "+syncDeviceSessions.length+" جلسة معروضة.";
+    $("syncDeviceSessionsSummary").textContent=active.length+" جلسة نشطة خلال آخر 90 ثانية من أصل "+syncDeviceSessions.length+" جلسة معروضة. يمكنك إنهاء جلسة أخرى؛ لا يمكن إنهاء هذه الجلسة من هنا.";
     list.innerHTML=syncDeviceSessions.length?syncDeviceSessions.map(item=>{
       const isCurrent=item.session_id===syncDeviceSessionId;
       const online=!item.ended_at&&now-Date.parse(item.last_seen_at)<=90000;
       const date=item.last_seen_at?new Date(item.last_seen_at).toLocaleString("ar-DZ",{dateStyle:"medium",timeStyle:"short"}):"—";
-      return '<article class="sync-device-session"><span class="sync-device-indicator '+(online?"is-online":"is-offline")+'"></span><div><b>'+escapeHTML(isCurrent?"هذا المتصفح":"جلسة متصفح أخرى")+'</b><p>'+escapeHTML(online?"نشطة":"غير نشطة — آخر نبض منذ أكثر من 90 ثانية أو تم تسجيل الخروج")+'</p><time>آخر اتصال: '+escapeHTML(date)+'</time></div></article>';
+      const action=!isCurrent&&!item.ended_at?'<button type="button" class="btn btn-ghost sync-device-end" data-end-sync-session="'+escapeHTML(item.session_id)+'">إنهاء الجلسة</button>':(isCurrent?'<small class="sync-device-current">الجلسة الحالية — محمية</small>':'<small class="sync-device-current">منتهية</small>');
+      return '<article class="sync-device-session"><span class="sync-device-indicator '+(online?"is-online":"is-offline")+'"></span><div><b>'+escapeHTML(isCurrent?"هذا المتصفح":"جلسة متصفح أخرى")+'</b><p>'+escapeHTML(online?"نشطة":"غير نشطة — آخر نبض منذ أكثر من 90 ثانية أو تم تسجيل الخروج")+'</p><time>آخر اتصال: '+escapeHTML(date)+'</time>'+action+'</div></article>';
     }).join(""):'<p class="activity-empty">لم تُسجّل جلسات متصفح بعد.</p>';
+    list.querySelectorAll("[data-end-sync-session]").forEach(button=>button.addEventListener("click",()=>terminateOtherSyncDeviceSession(button.dataset.endSyncSession,button)));
+  }
+  async function terminateOtherSyncDeviceSession(targetSessionId,button){
+    if(!authUser||!supabaseClient||!targetSessionId||targetSessionId===syncDeviceSessionId)return;
+    const target=syncDeviceSessions.find(item=>item.session_id===targetSessionId);
+    if(!target||target.ended_at)return;
+    if(!window.confirm("هل تريد إنهاء جلسة المتصفح الأخرى؟ عند عودتها للاتصال ستسجل خروجها تلقائياً. لن تتأثر هذه الجلسة."))return;
+    const ownerId=authUser.id;
+    button.disabled=true;button.textContent="جارٍ الإنهاء...";
+    try{
+      const {data,error}=await supabaseClient.from("sync_device_sessions").update({ended_at:new Date().toISOString()}).eq("user_id",ownerId).eq("session_id",targetSessionId).is("ended_at",null).select("session_id").maybeSingle();
+      if(error)throw error;
+      if(!authUser||authUser.id!==ownerId)return;
+      if(!data){await loadSyncDeviceSessions();$("syncDeviceSessionsSummary").textContent="لم تعد الجلسة متاحة أو أنها منتهية بالفعل.";return;}
+      await loadSyncDeviceSessions();
+      $("syncDeviceSessionsSummary").textContent="تم طلب إنهاء الجلسة المحددة. ستسجل خروجها محلياً عند اتصالها مجدداً.";
+    }catch(error){
+      button.disabled=false;button.textContent="إنهاء الجلسة";
+      $("syncDeviceSessionsSummary").textContent="تعذر إنهاء الجلسة: "+(error.message||"خطأ غير معروف");
+    }
   }
   async function loadSyncDeviceSessions(){
     if(!authUser||!supabaseClient)return;
@@ -153,6 +174,13 @@
     const ownerId=authUser.id,sessionId=getSyncDeviceSessionId(ownerId);
     syncDeviceHeartbeatInProgress=true;
     try{
+      const {data:existingSession,error:sessionReadError}=await supabaseClient.from("sync_device_sessions").select("ended_at").eq("user_id",ownerId).eq("session_id",sessionId).maybeSingle();
+      if(sessionReadError)throw sessionReadError;
+      if(existingSession?.ended_at){
+        $("syncDeviceSessionsSummary").textContent="تم إنهاء هذه الجلسة من متصفح آخر؛ جارٍ تسجيل الخروج.";
+        await supabaseClient.auth.signOut({scope:"local"});
+        return;
+      }
       const {error}=await supabaseClient.from("sync_device_sessions").upsert({
         user_id:ownerId,session_id:sessionId,device_label:"متصفح الويب",
         last_seen_at:new Date().toISOString(),ended_at:null
