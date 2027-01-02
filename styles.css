@@ -102,6 +102,7 @@
 .attachment-name small{display:block;color:#929cad;font-size:9px}
 .attachment-remove{border:0;border-radius:6px;padding:5px 9px;cursor:pointer;font:10px Cairo;background:#fff0f0;color:#c65360}
 .attachment-pending{border-style:dashed}
+.attachment-item progress{width:74px;max-width:22%;height:7px;accent-color:var(--primary,#4263a8)}
 #attachmentsDialog form{padding:24px}
 
 /* Admin user management */
