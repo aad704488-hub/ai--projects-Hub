@@ -44,6 +44,7 @@
   let accountActivityRealtimeTimer = null;
   let notificationRows = [];
   let notificationFilter = "all";
+  let securityTimelineFilter = "all";
   let notificationChannel = null;
   let notificationChannelUserId = null;
   let projectRealtimeChannel = null;
@@ -560,15 +561,30 @@
     $("markAllNotificationsReadBtn").disabled=unread===0;
     document.querySelectorAll("[data-notification-filter]").forEach(button=>button.setAttribute("aria-pressed",String(button.dataset.notificationFilter===notificationFilter)));
     const visible=notificationRows.filter(item=>notificationFilter==="unread"?!item.read_at:notificationFilter==="read"?Boolean(item.read_at):true);
+    renderMySecurityTimeline();
     $("notificationsList").innerHTML=visible.length?visible.map(item=>{
       const categoryLabels={account:"الحساب",subscription:"الاشتراك",quota:"حصة المشاريع",announcement:"إعلان",system:"النظام"};
       const date=item.created_at?new Date(item.created_at).toLocaleString("ar-DZ",{dateStyle:"medium",timeStyle:"short"}):"—";
       return '<article class="notification-item '+(item.read_at?'is-read':'is-unread')+'"><div class="notification-item-main"><div class="notification-item-meta"><span>'+escapeHTML(categoryLabels[item.category]||"إشعار")+'</span><time>'+escapeHTML(date)+'</time></div><b>'+escapeHTML(item.title)+'</b><p>'+escapeHTML(item.body)+'</p></div><button class="btn btn-ghost" data-notification-toggle="'+escapeHTML(item.id)+'" data-notification-next="'+(item.read_at?"unread":"read")+'" type="button">'+(item.read_at?"تعليم كغير مقروء":"تعليم كمقروء")+'</button></article>';
     }).join(""):'<p class="activity-empty">'+(notificationRows.length?"لا توجد إشعارات ضمن هذا التصنيف.":"لا توجد إشعارات حتى الآن.")+'</p>';
   }
+  function renderMySecurityTimeline(){
+    const host=$("mySecurityTimeline");if(!host)return;
+    const events=notificationRows.filter(item=>["session_started","session_ended"].includes(item.metadata?.event_type));
+    const filtered=events.filter(item=>securityTimelineFilter==="all"||item.metadata?.event_type===securityTimelineFilter);
+    const labels={session_started:"جلسة جهاز جديدة",session_ended:"إنهاء جلسة جهاز"};
+    document.querySelectorAll("[data-security-timeline-filter]").forEach(button=>button.setAttribute("aria-pressed",String(button.dataset.securityTimelineFilter===securityTimelineFilter)));
+    host.innerHTML=filtered.length?filtered.map(item=>{
+      const type=item.metadata?.event_type,ended=type==="session_ended";
+      const date=item.created_at?new Date(item.created_at).toLocaleString("ar-DZ",{dateStyle:"medium",timeStyle:"short"}):"—";
+      const sessionId=String(item.metadata?.session_id||"");
+      return '<article class="security-timeline-item '+(ended?"is-ended":"is-new")+'"><div><b>'+escapeHTML(labels[type]||"حدث أمني")+'</b><p>'+escapeHTML(item.body||item.title||"")+'</p><time>'+escapeHTML(date)+'</time></div><small>'+ (sessionId?"جلسة …"+escapeHTML(sessionId.slice(-8)):"") +'</small></article>';
+    }).join(""):'<p class="activity-empty">'+(events.length?"لا توجد أحداث تطابق عامل التصفية.":"لا توجد أحداث جلسات مسجلة بعد.")+'</p>';
+    const summary=$("mySecurityTimelineSummary");if(summary)summary.textContent="أحداث الجلسات المسجلة: "+events.length+" · يعرض السجل آخر الإشعارات الأمنية المحفوظة في حسابك.";
+  }
   async function loadNotifications(){
     if(!authUser||!supabaseClient)return;
-    const {data,error}=await supabaseClient.from("user_notifications").select("id,title,body,category,created_at,read_at").eq("user_id",authUser.id).order("created_at",{ascending:false}).limit(50);
+    const {data,error}=await supabaseClient.from("user_notifications").select("id,title,body,category,metadata,created_at,read_at").eq("user_id",authUser.id).order("created_at",{ascending:false}).limit(50);
     if(error)throw error;
     notificationRows=Array.isArray(data)?data:[];
     renderNotifications();
@@ -2429,6 +2445,7 @@
   $("refreshNotificationsBtn").addEventListener("click",()=>loadNotifications().catch(e=>setNotificationFeedback("تعذر تحديث الإشعارات: "+e.message,true)));
   $("revokeOtherSessionsBtn").addEventListener("click",()=>revokeOtherSecuritySessions().catch(e=>{$("mySecuritySessionsFeedback").textContent="تعذر إنهاء الجلسات الأخرى: "+e.message;}));
   $("refreshMySecuritySessionsBtn").addEventListener("click",()=>loadMySecuritySessions().catch(e=>{$("mySecuritySessionsFeedback").textContent=e.message;}));
+  $("mySecurityTimelineFilters").addEventListener("click",event=>{const button=event.target.closest("[data-security-timeline-filter]");if(!button||!["all","session_started","session_ended"].includes(button.dataset.securityTimelineFilter))return;securityTimelineFilter=button.dataset.securityTimelineFilter;renderMySecurityTimeline();});
   $("mfaEnrollBtn").addEventListener("click",()=>startMfaEnrollment().catch(e=>setMfaFeedback(e.message,true)));
   $("mfaLoginVerifyBtn").addEventListener("click",()=>verifyLoginMfa());
   $("mfaLoginRetryBtn").addEventListener("click",()=>retryMfaLogin());
