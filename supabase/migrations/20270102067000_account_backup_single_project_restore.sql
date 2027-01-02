@@ -2,12 +2,11 @@ begin;
 alter table public.account_backup_events drop constraint if exists account_backup_events_event_type_check;
 alter table public.account_backup_events add constraint account_backup_events_event_type_check check(event_type in('created','verified','restore_succeeded','restore_rejected','project_previewed','project_restore_succeeded','project_restore_rejected'));
 create or replace function private.list_account_backup_projects_impl(p_backup_id uuid) returns jsonb language plpgsql security definer set search_path='' as $function$
-declare v_backup public.account_backups%rowtype;v_checksum text;v_bytes bigint;v_result jsonb;
+declare v_backup public.account_backups%rowtype;v_result jsonb;
 begin
  if auth.uid() is null or not private.account_is_active(auth.uid()) then raise exception 'Active account required' using errcode='42501';end if;
  select * into v_backup from public.account_backups where id=p_backup_id and user_id=auth.uid();if not found then raise exception 'Backup not found' using errcode='P0002';end if;
- v_checksum:=md5(v_backup.projects_snapshot::text);v_bytes:=pg_column_size(v_backup.projects_snapshot);
- if v_checksum is distinct from v_backup.snapshot_checksum or v_bytes is distinct from v_backup.size_bytes then raise exception 'ACCOUNT_BACKUP_CORRUPT: backup integrity validation failed' using errcode='22000';end if;
+ if md5(v_backup.projects_snapshot::text) is distinct from v_backup.snapshot_checksum or pg_column_size(v_backup.projects_snapshot) is distinct from v_backup.size_bytes then raise exception 'ACCOUNT_BACKUP_CORRUPT: backup integrity validation failed' using errcode='22000';end if;
  select coalesce(jsonb_agg(jsonb_build_object('id',item->>'id','name',coalesce(item->'data'->>'title',item->'data'->>'name',item->'data'->>'projectName',item->'data'->>'project_name','مشروع بدون اسم'),'deleted',coalesce(item->>'deleted_at','null')<>'null','version',coalesce(item->>'version','1')) order by coalesce(item->'data'->>'title',item->'data'->>'name',item->>'id')),'[]'::jsonb) into v_result from jsonb_array_elements(v_backup.projects_snapshot) item;
  insert into public.account_backup_events(user_id,backup_id,event_type,outcome,details) values(auth.uid(),p_backup_id,'project_previewed','success',jsonb_build_object('project_count',jsonb_array_length(v_result)));
  return jsonb_build_object('backup_id',p_backup_id,'projects',v_result,'created_at',v_backup.created_at);
