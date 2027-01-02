@@ -225,6 +225,22 @@
           <p class="admin-feedback" id="adminSyncHealthFeedback" role="status" aria-live="polite">لم يتم تحميل مؤشرات المزامنة بعد.</p>
           <p class="admin-sync-last-update">آخر تحديث سحابي مسجل: <strong id="adminSyncLastUpdate">—</strong></p>
         </section>
+        <section class="admin-requests-panel admin-sync-audit" aria-label="مؤشرات قرارات إصلاح المزامنة">
+          <div class="admin-requests-heading"><div><h3>مؤشرات قرارات إصلاح المزامنة</h3><p>ملخص إداري مجمّع لعمليات اعتماد النسخ والدمج والاستعادة؛ لا يعرض الحسابات أو معرفات المشاريع.</p></div><button class="btn btn-ghost" id="refreshAdminSyncAuditBtn" type="button">تحديث المؤشرات</button></div>
+          <div class="admin-stat-grid admin-sync-health-grid">
+            <article class="admin-stat"><span>العمليات خلال 24 ساعة</span><strong id="adminSyncAuditOperations24h">—</strong></article>
+            <article class="admin-stat"><span>الحسابات النشطة في السجل خلال 24 ساعة</span><strong id="adminSyncAuditAccounts24h">—</strong></article>
+            <article class="admin-stat"><span>العمليات خلال 7 أيام</span><strong id="adminSyncAuditOperations7d">—</strong></article>
+            <article class="admin-stat"><span>إجمالي العمليات المسجلة</span><strong id="adminSyncAuditTotalOperations">—</strong></article>
+            <article class="admin-stat"><span>اعتماد السحابة خلال 24 ساعة</span><strong id="adminSyncAuditCloud24h">—</strong></article>
+            <article class="admin-stat"><span>اعتماد المحلية خلال 24 ساعة</span><strong id="adminSyncAuditLocal24h">—</strong></article>
+            <article class="admin-stat"><span>عمليات الدمج خلال 24 ساعة</span><strong id="adminSyncAuditMerges24h">—</strong></article>
+            <article class="admin-stat"><span>عمليات الاستعادة خلال 24 ساعة</span><strong id="adminSyncAuditRestores24h">—</strong></article>
+          </div>
+          <div class="admin-sync-audit-trend-wrap"><h4>اتجاه العمليات اليومي · آخر 7 أيام</h4><div id="adminSyncAuditTrend" class="admin-sync-audit-trend" aria-live="polite"><p class="admin-sync-audit-empty">بانتظار تحميل المؤشرات.</p></div></div>
+          <p class="admin-sync-last-update">آخر عملية مسجلة: <strong id="adminSyncAuditLatest">—</strong></p>
+          <p class="admin-feedback" id="adminSyncAuditFeedback" role="status" aria-live="polite">لم يتم تحميل ملخص قرارات الإصلاح بعد.</p>
+        </section>
         <section class="admin-requests-panel admin-sync-alerts" aria-label="التنبيهات الذكية لأعطال المزامنة">
           <div class="admin-requests-heading">
             <div><h3>الإنذارات الذكية للمزامنة</h3><p>كشف مجمّع لفشل المزامنة المتكرر وتعارضات البيانات وانقطاع الاتصال، دون إظهار هوية الحسابات أو محتوى المشاريع.</p></div>
