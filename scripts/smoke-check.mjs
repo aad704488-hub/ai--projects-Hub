@@ -187,6 +187,12 @@ await check("Device heartbeat is account-scoped, privacy-minimizing, and expires
   assert.match(app, /setInterval\(sendSyncDeviceHeartbeat,30000\)/);
   assert.match(app, /now-Date\.parse\(item\.last_seen_at\)<=90000/);
   assert.match(app, /endSyncDeviceSession\(\)/);
+  assert.match(app, /terminateOtherSyncDeviceSession\(targetSessionId,button\)/);
+  assert.match(app, /targetSessionId===syncDeviceSessionId/);
+  assert.match(app, /\.eq\("session_id",targetSessionId\)\.is\("ended_at",null\)/);
+  assert.match(app, /signOut\(\{scope:"local"\}\)/);
+  assert.match(app, /data-end-sync-session=/);
+  assert.match(app, /لا يمكن إنهاء هذه الجلسة من هنا/);
   assert.match(app, /table:"sync_device_sessions",filter:"user_id=eq\."\+ownerId/);
   assert.doesNotMatch(app, /navigator\.userAgent|screen\.width|device_fingerprint/i);
   const migration = await read("supabase/migrations/20270102070000_sync_device_heartbeat_sessions.sql");
