@@ -1162,6 +1162,26 @@ await check("Sync review history records detailed transitions and exports only t
   assert.ok(readme.includes("تصدير السجل التاريخي الكامل"));
 });
 
+await check("Sync review analytics use only the current owner's local history and render latest five snapshots", () => {
+  for (const expected of [
+    "function renderSyncQueueReviewAnalytics()",
+    'readSyncQueueReviewHistory(authUser.id)',
+    'const recent=history.slice(0,5)',
+    "التغييرات في آخر 5 مراجعات",
+    "sync-review-analytics-trend",
+    'id="syncQueueReviewAnalytics"',
+    "لا تمثل إجمالي مشاريع الحساب"
+  ]) assert.ok(app.includes(expected)||html.includes(expected), "Missing sync review analytics behavior: "+expected);
+  const start=app.indexOf("function renderSyncQueueReviewAnalytics()");
+  const end=app.indexOf("function renderSyncQueueReviewHistory()",start);
+  const analytics=app.slice(start,end);
+  assert.ok(!analytics.includes("supabaseClient")&&!analytics.includes(".from("));
+  assert.ok(!analytics.includes("localStorage.setItem")&&!analytics.includes("localStorage.removeItem"));
+  assert.ok(analytics.includes("readSyncQueueReviewHistory(authUser.id)"));
+  assert.ok(analytics.includes("history.slice(0,5)"));
+  assert.ok(readme.includes("لوحة تحليل سجل مراجعات المزامنة"));
+});
+
 await check("Sync repair decisions use a central append-only admin audit table with RLS", () => {
   for (const expected of [
     'from("admin_sync_repair_decisions")',
