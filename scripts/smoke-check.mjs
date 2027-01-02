@@ -519,7 +519,7 @@ await check("Offline-first sync queue is durable, coalesced, and account-scoped"
   assert.match(app, /function clearSyncQueue\(ownerId,revision\)/);
   assert.match(app, /revision!==syncQueueRevision/);
   assert.match(app, /enqueueSyncQueue\(projects\.map\(project=>project\.id\)\)/);
-  assert.match(app, /if\(authUser&&cloudReady&&navigator\.onLine\)syncAllProjects\(\)/);
+  assert.match(app, /authUser\?\.id===ownerId&&syncOwnerEpoch===ownerEpoch&&cloudReady&&navigator\.onLine\)syncAllProjects\(\)/);
   assert.match(app, /renderSyncQueue\(\)/);
   assert.match(app, /stopQueuedSync\(\)/);
 });
