@@ -70,7 +70,7 @@ await check("Application handlers cover the visible activity and recycle-bin con
 });
 
 await check("Sync health panel reports state, recovery counts, and last successful sync", () => {
-  for (const id of ["syncHealthPanel", "syncHealthState", "syncLocalCount", "syncTrashCount", "syncConflictCount", "syncLastSuccess"]) {
+  for (const id of ["syncHealthPanel", "syncHealthState", "projectRealtimeStatus", "syncLocalCount", "syncTrashCount", "syncConflictCount", "syncLastSuccess"]) {
     assert.ok(html.includes('id="' + id + '"'), "Missing sync health element: " + id);
   }
   assert.match(app, /function renderSyncHealth\(\)/);
@@ -511,3 +511,4 @@ await check("Attachment version history respects logical file and account storag
 
 console.log("\n" + passed + " checks passed; " + failures.length + " failed.");
 if (failures.length) process.exitCode = 1;
+\nawait check("Project Realtime connection diagnostics expose connection state and last event", () => {\n  assert.match(app, /let projectRealtimeStatus = "idle"/);\n  assert.match(app, /function renderProjectRealtimeStatus\\(\\)/);\n  assert.match(app, /setProjectRealtimeStatus\\("connected"\\)/);\n  assert.match(app, /setProjectRealtimeStatus\\(navigator\\.onLine\?"reconnecting":"offline"\\)/);\n  assert.match(html, /id="projectRealtimeStatus"/);\n  assert.match(css, /\\.project-realtime-status\\[data-state="connected"\\]/);\n});\n
