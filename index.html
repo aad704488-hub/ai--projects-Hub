@@ -336,8 +336,9 @@
   <dialog id="attachmentsDialog" class="project-dialog">
     <form id="attachmentsForm" method="dialog">
       <div class="dialog-head"><div><span class="eyebrow">ملفات المشروع</span><h2 id="attachmentsTitle">مرفقات المشروع</h2></div><button type="button" class="close-btn" id="attachmentsClose" aria-label="إغلاق">×</button></div>
-      <p class="attachment-help">الملفات خاصة بحسابك. الرفع المتقطع يحفظ الأجزاء المنجزة ويستأنف بعد انقطاع الإنترنت؛ إذا أغلقت الصفحة فأعد اختيار الملف نفسه. الحد الأقصى 10 MB للملف و10 ملفات للمشروع.</p>
+      <p class="attachment-help">الملفات خاصة بحسابك. الرفع المتقطع يحفظ الأجزاء المنجزة ويستأنف بعد انقطاع الإنترنت؛ إذا أغلقت الصفحة فأعد اختيار الملف نفسه. الحد الأقصى 10 MB للملف و10 ملفات مستقلة للمشروع؛ الإصدارات السابقة تبقى محفوظة ضمن حد مساحة الحساب 100 MB.</p>
       <input id="attachmentPicker" type="file" multiple accept=".pdf,.png,.jpg,.jpeg,.webp,.txt,.csv,.doc,.docx,.xls,.xlsx,.ppt,.pptx">
+      <input id="attachmentVersionPicker" type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,.txt,.csv,.doc,.docx,.xls,.xlsx,.ppt,.pptx" hidden>
       <p id="attachmentSyncStatus" class="attachment-sync-status" role="status" aria-live="polite">تُحدّث قائمة الملفات تلقائياً عند وصول تغييرات من أجهزتك الأخرى.</p>
       <div id="attachmentItems" class="attachment-list"><p class="task-empty">لا توجد مرفقات.</p></div>
       <div class="dialog-actions"><button type="button" class="btn btn-ghost" id="attachmentsCancel">إغلاق</button><button type="submit" class="btn btn-primary" id="attachmentsSave">حفظ المرفقات</button></div>
