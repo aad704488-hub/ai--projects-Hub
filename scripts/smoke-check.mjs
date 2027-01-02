@@ -24,7 +24,7 @@ async function check(name, fn) {
   }
 }
 
-const [html, app, attachments, config, readme, css, repairAuditMigration, repairOperationAuditMigration, adminOperationAuditMigration] = await Promise.all([
+const [html, app, attachments, config, readme, css, repairAuditMigration, repairOperationAuditMigration, adminOperationAuditMigration, deviceFreshnessMigration] = await Promise.all([
   read("index.html"),
   read("app.js"),
   read("attachments.js"),
@@ -33,7 +33,8 @@ const [html, app, attachments, config, readme, css, repairAuditMigration, repair
   read("styles.css"),
   read("supabase/migrations/20270102140214_admin_sync_repair_decision_audit.sql"),
   read("supabase/migrations/20270102162000_sync_operation_audit.sql"),
-  read("supabase/migrations/20270102213000_admin_sync_operation_audit_overview.sql")
+  read("supabase/migrations/20270102213000_admin_sync_operation_audit_overview.sql"),
+  read("supabase/migrations/20270102220000_admin_sync_device_freshness_metrics.sql")
 ]);
 
 await check("JavaScript files parse without syntax errors", () => {
@@ -933,6 +934,20 @@ await check("Per-user Auth audit feed calls a no-argument RPC and presents event
   assert.match(html, /في باقة Free لا تتوفر Password Verification Hook/);
   assert.match(html, /id="refreshMyAuthAuditBtn"/);
   assert.match(css, /\.security-auth-audit-list/);
+});
+
+await check("Admin sync device freshness metrics are aggregate-only and role-gated", () => {
+  const migration=deviceFreshnessMigration.toLowerCase();
+  for (const key of ["device_sessions_live_90s","device_sessions_stale_90s_15m","device_sessions_dormant_15m","accounts_with_stale_device_sessions","device_sessions_ended_24h","device_sessions_total"]) assert.ok(migration.includes("'" + key + "'"), "Missing aggregate field: " + key);
+  for (const clause of ["security definer","set search_path = ''","auth.uid()","p.role = 'admin'","p.account_status = 'active'"]) assert.ok(migration.includes(clause.toLowerCase()), "Missing admin RPC guard: " + clause);
+  assert.match(migration,/from public\.sync_device_sessions s[\s\S]*?last_seen_at >= now\(\) - interval '90 seconds'/);
+  assert.match(migration,/last_seen_at < now\(\) - interval '90 seconds'[\s\S]*?last_seen_at >= now\(\) - interval '15 minutes'/);
+  assert.match(migration,/last_seen_at < now\(\) - interval '15 minutes'/);
+  assert.doesNotMatch(migration,/jsonb_build_object\([^)]*'user_id'|'session_id'|'device_label'/i,"Admin device summary must not expose device/account identifiers");
+  for (const id of ["adminSyncDeviceSessionsLive90s","adminSyncDeviceSessionsStale90s15m","adminSyncDeviceSessionsDormant15m","adminSyncAccountsWithStaleDevices","adminSyncDeviceSessionsEnded24h","adminSyncDeviceSessionsTotal"]) assert.ok(html.includes('id="' + id + '"'), "Missing admin device freshness metric UI: " + id);
+  assert.match(app,/adminSyncDeviceSessionsLive90s:summary\.device_sessions_live_90s/);
+  assert.match(app,/adminSyncDeviceSessionsStale90s15m:summary\.device_sessions_stale_90s_15m/);
+  assert.match(app,/adminSyncDeviceSessionsDormant15m:summary\.device_sessions_dormant_15m/);
 });
 
 await check("Admin sync operation audit summary is role-gated and aggregate-only", () => {
