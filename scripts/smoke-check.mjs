@@ -590,5 +590,19 @@ await check("Sync monitor event filters update the visible timeline and retain a
   assert.match(app, /لا توجد أحداث تطابق عامل التصفية المحدد/);
 });
 
+await check("Smart sync alerts classify conflicts and repeated failures, summarize network recovery, and link to filters", () => {
+  assert.match(app, /function renderSyncSmartAlerts\\(\\)/);
+  assert.match(app, /تعارضات تحتاج مراجعتك/);
+  assert.match(app, /failures\\.length>=2/);
+  assert.match(app, /المزامنة تنتظر الاتصال/);
+  assert.match(app, /لا توجد تنبيهات تتطلب الانتباه حالياً/);
+  assert.match(app, /data-smart-alert-filter=/);
+  assert.match(app, /renderSyncSmartAlerts\\(\\)/);
+  assert.match(html, /id="syncSmartAlerts"/);
+  assert.match(html, /التنبيهات الذكية/);
+  assert.match(css, /\\.sync-smart-alert\\.is-critical/);
+  assert.match(css, /\\.sync-smart-alert-action:focus-visible/);
+});
+
 console.log("\\n" + passed + " checks passed; " + failures.length + " failed.");
 if (failures.length) process.exitCode = 1;
