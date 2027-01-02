@@ -794,5 +794,37 @@ await check("Per-user Auth audit feed calls a no-argument RPC and presents event
   assert.match(html, /id="refreshMyAuthAuditBtn"/);
   assert.match(css, /\.security-auth-audit-list/);
 });
+
+await check("Archived restore failure paths and concurrency guards are covered by static regression checks", () => {
+  const prepareStart=app.indexOf("async function prepareSyncArchiveRestore");
+  const confirmStart=app.indexOf("async function confirmSyncArchiveRestore");
+  const mergeStart=app.indexOf("function collectConflictMergeChoices",confirmStart);
+  assert.ok(prepareStart>=0&&confirmStart>prepareStart&&mergeStart>confirmStart,"Restore functions must remain independently identifiable");
+  const prepare=app.slice(prepareStart,confirmStart);
+  const restore=app.slice(confirmStart,mergeStart);
+  assert.match(prepare,/!navigator\.onLine\|\|!cloudReady/,"Preview must refuse offline or unavailable cloud state");
+  assert.match(prepare,/if\(!authUser\|\|authUser\.id!==ownerId\|\|storageKey!==ownerStorageKey\)return/,"Preview must discard results after account scope changes");
+  assert.match(prepare,/if\(!row\|\|row\.deleted_at\)/,"Preview must reject missing or deleted cloud projects");
+  assert.match(restore,/if\(authUser\.id!==preview\.ownerId\|\|storageKey!==preview\.ownerStorageKey\)/,"Confirmation must reject account switches");
+  assert.match(restore,/if\(!row\|\|row\.deleted_at\)/,"Confirmation must recheck missing or deleted cloud projects");
+  assert.match(restore,/if\(Number\(row\.version\)!==preview\.cloudVersion\)/,"Confirmation must reject cloud version drift");
+  assert.match(restore,/backupProjectFingerprint\(currentLocal\|\|\{\}\)!==preview\.localFingerprint/,"Confirmation must reject local edits made after preview");
+  assert.match(restore,/if\(backupCountError\)throw backupCountError/,"Backup count query failures must stop before writes");
+  assert.match(restore,/if\(Number\(count\|\|0\)>=20\)/,"Restore must enforce the cloud backup cap");
+  assert.ok(restore.indexOf("archiveSyncConflict(")<restore.indexOf("localStorage.setItem(ownerStorageKey,JSON.stringify(nextProjects))"),"Current state must be archived before local prewrite");
+  assert.ok(restore.indexOf("localStorage.setItem(ownerStorageKey,JSON.stringify(nextProjects))")<restore.indexOf(".eq(\"version\",Number(row.version))"),"Local prewrite must precede the conditional cloud update so rollback can restore it");
+  assert.match(restore,/\.eq\("version",Number\(row\.version\)\)\.is\("deleted_at",null\)\.select\("version"\)/,"Cloud write must use compare-and-swap and reject deleted rows");
+  assert.match(restore,/if\(!updated\|\|updated\.length!==1\)/,"Zero-row CAS updates must fail safely");
+  assert.match(restore,/if\(localPrewritten\)\{\s*try\{if\(previousLocalRaw===null\)localStorage\.removeItem\(ownerStorageKey\);else localStorage\.setItem\(ownerStorageKey,previousLocalRaw\)/,"A failed cloud update must roll back the local prewrite");
+  assert.match(restore,/if\(cloudUpdated\)\{/,"A post-cloud local-storage failure must be reported as cloud success requiring local reload");
+  assert.match(restore,/finally\{syncArchiveRestoreInProgress=false;button\.disabled=false;\}/,"Restore lock and button state must always be released");
+  const syncStart=app.indexOf("async function syncAllProjects()");
+  const realtimeStart=app.indexOf("async function refreshProjectsFromRealtime(ownerId)");
+  const reconcileStart=app.indexOf("async function runProjectReconciliation(ownerId=authUser\?\.id)");
+  assert.match(app.slice(syncStart,syncStart+220),/if\(syncArchiveRestoreInProgress\)return/,"Background sync must pause during restore");
+  assert.match(app.slice(realtimeStart,realtimeStart+240),/if\(syncArchiveRestoreInProgress/,"Realtime refresh must pause during restore");
+  assert.match(app.slice(reconcileStart,reconcileStart+260),/if\(syncArchiveRestoreInProgress/,"Scheduled reconciliation must pause during restore");
+});
+
 console.log("\n" + passed + " checks passed; " + failures.length + " failed.");
 if (failures.length) process.exitCode = 1;
