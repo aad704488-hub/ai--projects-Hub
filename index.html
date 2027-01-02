@@ -253,6 +253,14 @@
                 <header><div><h3 id="adminSyncUnifiedAlertsTitle">مركز التنبيهات الموحد</h3><p>يجمع إشارات المزامنة وقرارات التدقيق في عرض واحد.</p></div><button id="exportAdminSyncUnifiedAlertHistoryBtn" type="button" class="secondary-button">تصدير سجل الانتقالات CSV</button></header>
                 <div id="adminSyncUnifiedAlerts" data-state="normal" role="status" aria-live="polite"><p>بانتظار تحميل بيانات التشخيص.</p></div>
                 <p id="adminSyncUnifiedAlertSummary" class="admin-sync-diagnostic-note">لا توجد انتقالات مسجلة.</p>
+                <div class="admin-sync-unified-alert-filters" aria-label="تصفية سجل التنبيهات">
+                  <label>الحالة<select id="adminSyncUnifiedAlertStateFilter"><option value="all">كل الحالات</option><option value="critical">حرجة</option><option value="warning">تحذير</option><option value="normal">طبيعية</option></select></label>
+                  <label>المصدر<select id="adminSyncUnifiedAlertSourceFilter"><option value="all">كل المصادر</option><option value="sync">المزامنة</option><option value="decisions">قرارات التدقيق</option></select></label>
+                  <label>بحث في العناوين<input id="adminSyncUnifiedAlertSearch" type="search" placeholder="اكتب عنوان التنبيه"></label>
+                  <label>من تاريخ<input id="adminSyncUnifiedAlertDateFrom" type="date"></label>
+                  <label>إلى تاريخ<input id="adminSyncUnifiedAlertDateTo" type="date"></label>
+                  <button id="resetAdminSyncUnifiedAlertFiltersBtn" class="btn btn-ghost" type="button">مسح التصفية</button>
+                </div>
                 <ol id="adminSyncUnifiedAlertHistory" class="admin-sync-unified-alert-history"><li>سيظهر سجل انتقالات الحالات هنا.</li></ol>
               </section>
             </section>
