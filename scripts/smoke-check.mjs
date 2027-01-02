@@ -96,6 +96,22 @@ await check("Admin cloud activity monitor is aggregate-only and role-protected",
   assert.match(migration, /security definer/i);
   assert.match(migration, /revoke all on function public\.admin_sync_health_overview\(\) from public, anon/i);
   assert.doesNotMatch(migration, /project_data|entity_name|\x27email\x27|\x27user_id\x27/i, "Aggregate health RPC must not expose project payloads or per-user identifiers");
+  for (const id of ["adminSyncAlertsList", "adminSyncAlertsFeedback", "refreshAdminSyncAlertsBtn"]) {
+    assert.ok(html.includes('id="' + id + '"'), "Missing smart sync alert control: " + id);
+  }
+  assert.match(app, /rpc\("admin_sync_alerts_overview"\)/);
+  assert.match(app, /repeated_failures/);
+  assert.match(app, /repeated_conflicts/);
+  assert.match(app, /unresolved_offline/);
+  assert.match(app, /loadAdminSyncAlerts\(\)\.catch/);
+  const smartAlertsMigration = await read("supabase/migrations/20270102012000_admin_sync_smart_alerts.sql");
+  assert.match(smartAlertsMigration, /p\.role = 'admin'/);
+  assert.match(smartAlertsMigration, /p\.account_status = 'active'/);
+  assert.match(smartAlertsMigration, /security definer/i);
+  assert.match(smartAlertsMigration, /interval '30 minutes'/);
+  assert.match(smartAlertsMigration, /interval '60 minutes'/);
+  assert.match(smartAlertsMigration, /interval '15 minutes'/);
+  assert.doesNotMatch(smartAlertsMigration, /project_data|email|device_label/i, "Smart alerts must expose aggregate counts only");
 });
 
 await check("Account-wide cloud backups use guarded RPCs and optimistic restore checks", async () => {
