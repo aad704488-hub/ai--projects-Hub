@@ -81,6 +81,9 @@ assert.match(app, /let projectReconcileRunToken = 0/);
 assert.match(app, /runToken===projectReconcileRunToken/);
 assert.match(app, /stopProjectRealtime\(\);\s*projectReconcileRunToken\+\+;\s*projectReconcileInProgress=false/);
 assert.match(app, /syncOwnerEpoch!==ownerEpoch/);
+assert.match(app, /function scheduleProjectRealtimeReconnect\(ownerId,ownerEpoch=syncOwnerEpoch\)/);
+assert.match(app, /authUser\.id!==ownerId\|\|syncOwnerEpoch!==ownerEpoch\|\|!supabaseClient\|\|!cloudReady/);
+assert.match(app, /const ownerEpoch=syncOwnerEpoch;\s*projectRecoveryWatchdogTimer=setInterval\(\(\)=>\{\s*if\(!authUser\|\|authUser\.id!==ownerId\|\|syncOwnerEpoch!==ownerEpoch\)/);
 
 
 assert.match(authAuditMigration, /alter function public\.list_my_auth_audit_events\(\) set schema private/i);
