@@ -116,6 +116,25 @@ await check("Account-wide cloud backups use guarded RPCs and optimistic restore 
   assert.match(locking, /lock table public\.projects in share row exclusive mode/i);
 });
 
+await check("Daily and weekly account backup schedules are opt-in and database scheduled", async () => {
+  for (const id of ["dailyBackupEnabled", "weeklyBackupEnabled", "saveBackupScheduleBtn", "backupScheduleFeedback"]) {
+    assert.ok(html.includes('id="' + id + '"'), "Missing schedule control: " + id);
+  }
+  assert.match(app, /from\("account_backup_settings"\)/);
+  assert.match(app, /daily_enabled/);
+  assert.match(app, /weekly_enabled/);
+  assert.match(app, /backup_type/);
+  const migration = await read("supabase/migrations/20270102064000_account_backup_schedules.sql");
+  assert.match(migration, /create extension if not exists pg_cron/i);
+  assert.match(migration, /cron\.schedule/);
+  assert.match(migration, /02:15/i) === undefined;
+  assert.match(migration, /'15 2 \* \* \*'/);
+  assert.match(migration, /when 'daily' then 14 when 'weekly' then 8 else 10/i);
+  assert.match(migration, /account_backup_settings enable row level security/i);
+  const quotaFix = await read("supabase/migrations/20270102063000_restore_backup_quota_safe_order.sql");
+  assert.ok(quotaFix.indexOf("update public.projects p set deleted_at") < quotaFix.indexOf("for v_item in select value"));
+});
+
 await check("Personal activity history uses user-scoped Realtime and cleans up on sign-out", () => {
   assert.match(app, /table:"activity_logs",filter:"user_id=eq\."\+ownerId/);
   assert.match(app, /function startAccountActivityRealtime\(\)/);
@@ -142,7 +161,9 @@ await check("Security and cloud-recovery migrations are present", async () => {
     "20270102050000_admin_sync_health_overview.sql",
     "20270102060000_account_wide_cloud_backups.sql",
     "20270102061000_grant_account_backup_rpc_execution.sql",
-    "20270102062000_lock_account_backup_restore_state.sql"
+    "20270102062000_lock_account_backup_restore_state.sql",
+    "20270102063000_restore_backup_quota_safe_order.sql",
+    "20270102064000_account_backup_schedules.sql"
   ]) {
     assert.ok(files.includes(prefix), "Missing migration: " + prefix);
   }
