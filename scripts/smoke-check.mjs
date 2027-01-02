@@ -300,6 +300,44 @@ await check("README documents local-only operation and avoids automatic deployme
   assert.match(readme, /لا تنفّذ نشر Netlify/);
 });
 
+await check("Cross-device Realtime preserves pending local edits and protects cloud tombstones", () => {
+  assert.match(app, /filter:"user_id=eq\."\+ownerId/);
+  assert.match(app, /const queuedIds=new Set\(readSyncQueue\(ownerId\)\)/);
+  assert.match(app, /if\(hasPendingLocal\)\{/);
+  assert.match(app, /لم تُستبدل البيانات المحلية/);
+  assert.match(app, /حُذف المشروع سحابياً بينما توجد تعديلات محلية لم تُرسل/);
+  assert.match(app, /recordSyncConflict\(local,row/);
+  assert.match(app, /row\.deleted_at/);
+  assert.match(app, /tomb\.restoreRequested\)\{await syncAllProjects\(\);return;\}/);
+});
+
+await check("Cross-device Realtime ignores stale versions and deduplicates repeated events", () => {
+  assert.match(app, /const projectRealtimeSeenVersions = new Map\(\)/);
+  assert.match(app, /if\(version<=previous\)return/);
+  assert.match(app, /cloudVersion<localVersion/);
+  assert.match(app, /projectRealtimeSeenVersions\.set\(id,cloudVersion\)/);
+  assert.match(app, /filter:"user_id=eq\."\+ownerId/);
+});
+
+await check("Project Realtime channel reconnects with bounded backoff and cleans up timers", () => {
+  assert.match(app, /function scheduleProjectRealtimeReconnect\(ownerId\)/);
+  assert.match(app, /Math\.min\(30000,1000\*Math\.pow\(2,projectRealtimeReconnectAttempt\)\)/);
+  assert.match(app, /status==="CHANNEL_ERROR"\|\|status==="TIMED_OUT"\|\|status==="CLOSED"/);
+  assert.match(app, /status==="SUBSCRIBED"/);
+  assert.match(app, /clearTimeout\(projectRealtimeReconnectTimer\)/);
+  assert.match(app, /function stopProjectRealtime\(\)/);
+  assert.match(app, /removeChannel\(projectRealtimeChannel\)/);
+  assert.match(app, /authUser\.id!==ownerId/);
+});
+
+await check("Realtime diagnostics never log project payloads or personal project data", () => {
+  const realtimeStart = app.indexOf("function startProjectRealtime()");
+  const realtimeEnd = app.indexOf("function renderAdminNotificationTargets()", realtimeStart);
+  const realtime = app.slice(realtimeStart, realtimeEnd);
+  assert.doesNotMatch(realtime, /console\.(log|info|debug)\([^)]*(payload|record|row\.data)/i);
+  assert.doesNotMatch(realtime, /JSON\.stringify\(payload/);
+});
+
 console.log("\n" + passed + " checks passed; " + failures.length + " failed.");
 if (failures.length) process.exitCode = 1;
 
