@@ -19,6 +19,9 @@
   let adminUsersCache = [];
   let adminActivityRows = [];
   let accountActivityRows = [];
+  let accountActivityChannel = null;
+  let accountActivityChannelUserId = null;
+  let accountActivityRealtimeTimer = null;
   let notificationRows = [];
   let notificationChannel = null;
   let notificationChannelUserId = null;
@@ -139,13 +142,41 @@
     setActivityFeedback("عرض "+rows.length+" من أصل "+accountActivityRows.length+" عملية محمّلة.");
     $("exportActivityBtn").disabled=rows.length===0;
   }
+  function stopAccountActivityRealtime(){
+    if(accountActivityRealtimeTimer){clearTimeout(accountActivityRealtimeTimer);accountActivityRealtimeTimer=null;}
+    if(accountActivityChannel&&supabaseClient)supabaseClient.removeChannel(accountActivityChannel).catch(()=>{});
+    accountActivityChannel=null;accountActivityChannelUserId=null;
+  }
+  function startAccountActivityRealtime(){
+    if(!authUser||!supabaseClient)return;
+    if(accountActivityChannel&&accountActivityChannelUserId===authUser.id)return;
+    stopAccountActivityRealtime();
+    const ownerId=authUser.id;
+    accountActivityChannelUserId=ownerId;
+    accountActivityChannel=supabaseClient.channel("account-activity-"+ownerId)
+      .on("postgres_changes",{event:"*",schema:"public",table:"activity_logs",filter:"user_id=eq."+ownerId},()=>{
+        if(accountActivityRealtimeTimer)clearTimeout(accountActivityRealtimeTimer);
+        accountActivityRealtimeTimer=setTimeout(()=>{
+          accountActivityRealtimeTimer=null;
+          if(authUser?.id===ownerId)loadAccountActivity().catch(error=>setActivityFeedback("تعذر تحديث سجل النشاط الفوري: "+error.message,true));
+        },300);
+      })
+      .subscribe(status=>{
+        if((status==="CHANNEL_ERROR"||status==="TIMED_OUT")&&authUser?.id===ownerId){
+          setActivityFeedback("التحديث الفوري لسجل النشاط غير متاح حالياً. استخدم زر تحديث السجل.",true);
+        }
+      });
+  }
   async function loadAccountActivity(){
     if(!authUser||!supabaseClient)return;
+    const ownerId=authUser.id;
     setActivityFeedback("جارٍ تحميل سجل النشاط...");
-    const {data,error}=await supabaseClient.from("activity_logs").select("id,action,entity_name,created_at").eq("user_id",authUser.id).order("created_at",{ascending:false}).limit(500);
+    const {data,error}=await supabaseClient.from("activity_logs").select("id,action,entity_name,created_at").eq("user_id",ownerId).order("created_at",{ascending:false}).limit(500);
     if(error)throw error;
+    if(!authUser||authUser.id!==ownerId)return;
     accountActivityRows=Array.isArray(data)?data:[];
     renderAccountActivity();
+    startAccountActivityRealtime();
   }
   function exportAccountActivity(){
     const action=$("activityFilter")?.value||"all";
@@ -1120,6 +1151,8 @@
           catch(e){mfaAuthPending=true;$("mfaLoginGate").hidden=false;$("mfaLoginRetryBtn").hidden=false;$("mfaLoginUnsupported").hidden=true;updateAuthUI();setMfaLoginFeedback("تعذر استكمال التحقق الأمني. أعد المحاولة قبل متابعة الدخول: "+(e.message||"خطأ اتصال"),true);}
         } else if(event==="SIGNED_OUT"){
           stopProjectRealtime();
+          stopAccountActivityRealtime();
+          accountActivityRows=[];
           mfaAuthPending=false;lastProcessedAccessToken=null;mfaGateFactors=[];
           $("mfaLoginGate").hidden=true;
           $("recoveryPanel").hidden=true;
