@@ -56,7 +56,7 @@
         <p id="syncReconcileAlert" class="sync-reconcile-alert" role="alert" aria-live="assertive" hidden></p>
         <p id="syncLastFailure" class="sync-last-failure" role="status" aria-live="polite">لا يوجد فشل مسجل</p>
         <div class="sync-queue-status" role="status" aria-live="polite"><span>طابور التغييرات المعلّقة: <b id="syncQueueCount">0</b></span><small id="syncQueueState">بانتظار الاتصال</small></div>
-        <div class="sync-queue-review"><button class="btn btn-ghost" id="reviewSyncQueueBtn" type="button">مراجعة المراجع اليتيمة سحابياً</button><p id="syncQueueReviewResult" role="status" aria-live="polite">المراجعة للقراءة فقط ولا تحذف أو تستعيد أي مشروع.</p></div>
+        <div class="sync-queue-review"><div class="sync-queue-review-actions"><button class="btn btn-ghost" id="reviewSyncQueueBtn" type="button">مراجعة المراجع اليتيمة سحابياً</button><button class="btn btn-ghost" id="exportSyncQueueReviewBtn" type="button" disabled>تصدير تقرير المراجعة</button></div><p id="syncQueueReviewResult" role="status" aria-live="polite">المراجعة للقراءة فقط ولا تحذف أو تستعيد أي مشروع.</p></div>
         <div class="sync-health-stats">
           <div><small>المشاريع المحلية</small><strong id="syncLocalCount">0</strong></div>
           <div><small>المشاريع المحذوفة</small><strong id="syncTrashCount">0</strong></div>
