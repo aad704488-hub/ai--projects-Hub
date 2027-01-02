@@ -1505,16 +1505,37 @@
     const delta=key=>current[key]-previous[key];
     return {generatedAt:new Date(now).toISOString(),periodDays,coverage:"آخر 50 قراراً محمّلاً فقط",current:{from:new Date(start).toISOString(),to:new Date(end).toISOString(),...current},previous:{from:new Date(previousStart).toISOString(),to:new Date(start).toISOString(),...previous},delta:{total:delta("total"),approved:delta("approved"),rejected:delta("rejected"),highRisk:delta("highRisk"),approvalRate:delta("approvalRate")},completeHistory:false};
   }
+  function getAdminSyncDecisionRiskAlert(report){
+    const current=report?.current||{};
+    const total=Number(current.total)||0,rejected=Number(current.rejected)||0,highRisk=Number(current.highRisk)||0;
+    const rejectionRate=total?Math.round(rejected/total*100):0;
+    const highRiskRate=total?Math.round(highRisk/total*100):0;
+    if(total<10)return {state:"insufficient",sampleSize:total,minimumSample:10,rejectionRate,highRiskRate,thresholds:{warning:{rejectionRate:40,highRiskRate:20},critical:{rejectionRate:60,highRiskRate:35}},reasons:[]};
+    const reasons=[];
+    if(rejectionRate>=40)reasons.push("نسبة الرفض بلغت "+rejectionRate+"%");
+    if(highRiskRate>=20)reasons.push("نسبة القرارات عالية المخاطر بلغت "+highRiskRate+"%");
+    const critical=rejectionRate>=60||highRiskRate>=35;
+    return {state:critical?"critical":reasons.length?"warning":"normal",sampleSize:total,minimumSample:10,rejectionRate,highRiskRate,thresholds:{warning:{rejectionRate:40,highRiskRate:20},critical:{rejectionRate:60,highRiskRate:35}},reasons};
+  }
   function renderAdminSyncDecisionPeriodReport(){
     const target=$("adminSyncDecisionPeriodReport");if(!target)return;
     if(!authUser||$("accountRole").textContent!=="مدير"){target.textContent="التقرير متاح للمدير النشط فقط.";return;}
     const report=buildAdminSyncDecisionPeriodReport(Number($("adminSyncDecisionPeriod")?.value||30));
+    const riskAlert=getAdminSyncDecisionRiskAlert(report);
+    const alertTarget=$("adminSyncDecisionRiskAlert");
+    if(alertTarget){
+      const states={insufficient:["insufficient","بيانات غير كافية"],normal:["normal","لا توجد إشارة خطر وفق العتبات الحالية"],warning:["warning","تنبيه مراجعة"],critical:["critical","تنبيه مرتفع"]};
+      const [state,label]=states[riskAlert.state];
+      alertTarget.dataset.state=state;
+      alertTarget.innerHTML="<strong>"+label+"</strong><p>"+(riskAlert.state==="insufficient"?"يلزم 10 قرارات على الأقل؛ العينة الحالية: "+riskAlert.sampleSize+".":"الرفض: "+riskAlert.rejectionRate+"% (تنبيه عند 40%، مرتفع عند 60%) · عالية المخاطر: "+riskAlert.highRiskRate+"% (تنبيه عند 20%، مرتفع عند 35%).")+"</p>"+(riskAlert.reasons.length?"<small>"+riskAlert.reasons.map(escapeHTML).join(" · ")+"</small>":"");
+    }
     const metric=(label,current,previous,change)=>'<article class="admin-sync-period-metric"><span>'+label+'</span><strong>'+current+'</strong><small>الفترة السابقة: '+previous+' · التغير: '+(change>0?"+":"")+change+'</small></article>';
     target.innerHTML='<div class="admin-sync-period-grid">'+metric("إجمالي القرارات",report.current.total,report.previous.total,report.delta.total)+metric("الموافقات",report.current.approved,report.previous.approved,report.delta.approved)+metric("الرفض",report.current.rejected,report.previous.rejected,report.delta.rejected)+metric("قرارات عالية المخاطر",report.current.highRisk,report.previous.highRisk,report.delta.highRisk)+'</div><p class="admin-sync-diagnostic-note">نسبة الموافقة: '+report.current.approvalRate+'% مقابل '+report.previous.approvalRate+'% في الفترة السابقة (التغير '+(report.delta.approvalRate>0?"+":"")+report.delta.approvalRate+' نقطة مئوية).</p><p class="admin-sync-diagnostic-note">التقرير مبني على '+report.coverage+'؛ قد لا يشمل كل قرارات الفترة إذا تجاوز السجل هذا الحد.</p>';
   }
   function exportAdminSyncDecisionPeriodReport(){
     if(!authUser||$("accountRole").textContent!=="مدير")return;
     const report=buildAdminSyncDecisionPeriodReport(Number($("adminSyncDecisionPeriod")?.value||30));
+    report.riskAlert=getAdminSyncDecisionRiskAlert(report);
     const blob=new Blob([JSON.stringify(report,null,2)],{type:"application/json;charset=utf-8"});
     const url=URL.createObjectURL(blob),link=document.createElement("a");
     link.href=url;link.download="ai-projects-hub-sync-decision-period-report.json";
