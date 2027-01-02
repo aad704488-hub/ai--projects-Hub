@@ -248,6 +248,7 @@
             <section class="admin-sync-decision-period" aria-label="التقرير الدوري لقرارات التدقيق">
               <div class="admin-sync-subheading"><div><h4>التقرير الدوري ومقارنة الفترات</h4><span>مقارنة عدد القرارات واتجاه الموافقات والرفض والمخاطر</span></div><div class="admin-sync-period-actions"><label>الفترة<select id="adminSyncDecisionPeriod"><option value="7">آخر 7 أيام</option><option value="30" selected>آخر 30 يوماً</option><option value="90">آخر 90 يوماً</option></select></label><button class="btn btn-ghost" id="exportAdminSyncDecisionPeriodReportBtn" type="button">تصدير التقرير JSON</button></div></div>
               <div id="adminSyncDecisionPeriodReport" aria-live="polite"><p class="admin-sync-diagnostic-empty">سيتم بناء التقرير من القرارات المحمّلة.</p></div>
+              <div id="adminSyncDecisionRiskAlert" class="admin-sync-decision-risk-alert" data-state="insufficient" role="status" aria-live="polite"><strong>بيانات غير كافية</strong><p>سيظهر التنبيه بعد تحميل سجل القرارات.</p></div>
             </section>
             <div class="admin-sync-decision-filters" aria-label="عوامل تصفية سجل القرارات">
               <label>نوع القرار<select id="adminSyncDecisionFilter"><option value="all">كل القرارات</option><option value="approved">الموافقات</option><option value="rejected">الرفض</option></select></label>
