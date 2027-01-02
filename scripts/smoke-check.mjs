@@ -684,3 +684,4 @@ await check("Personal security timeline combines account-scoped session notifica
 
 console.log("\\n" + passed + " checks passed; " + failures.length + " failed.");
 if (failures.length) process.exitCode = 1;
+\n\nawait check("Conservative suspicious activity indicators use only observed session metadata and disclose missing auth audit data", () => {\n  assert.match(app, /function renderMySecurityRiskAssessment\\(\\)/);\n  assert.match(app, /recentSessions\\.length>=8/);\n  assert.match(app, /recentNewEvents\\.length>=4/);\n  assert.match(app, /تقييم استدلالي محدود/);\n  assert.match(app, /محاولات الدخول الفاشلة/);\n  assert.match(app, /mySecuritySessionRows=rows/);\n  assert.match(html, /id="mySecurityRiskAssessment"/);\n  assert.match(html, /id="mySecurityRiskNote"/);\n  assert.match(css, /\\.security-risk-assessment/);\n});\n
