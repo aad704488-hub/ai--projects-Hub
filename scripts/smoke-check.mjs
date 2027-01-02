@@ -1227,6 +1227,17 @@ await check("Sync review priority scoring is bounded, explainable and read-only"
   assert.ok(css.includes(".sync-review-priority-card.is-critical")&&readme.includes("تقييم أولوية المخاطر"));
 });
 
+await check("Sync review priority trend compares bounded historical scores without writes", () => {
+  const start=app.indexOf("function buildSyncReviewPriorityTrend(history)");
+  const end=app.indexOf("function renderSyncQueueReviewAnalytics()",start);
+  const trend=app.slice(start,end);
+  for(const expected of ["samples.slice(0,5)","buildSyncReviewPriorityAssessment(samples.slice(index))","delta>=10","delta<=-10","sampleCount"]) assert.ok(trend.includes(expected),"Missing priority trend behavior: "+expected);
+  assert.ok(!trend.includes("supabaseClient")&&!trend.includes("localStorage")&&!trend.includes(".from("));
+  const rs=app.indexOf("function renderSyncQueueReviewAnalytics()"),re=app.indexOf("function renderSyncQueueReviewHistory()",rs),render=app.slice(rs,re);
+  assert.ok(render.includes("buildSyncReviewPriorityTrend(history)")&&render.includes("sync-review-priority-trend"));
+  assert.ok(css.includes(".sync-review-priority-trend-row")&&readme.includes("اتجاه درجة المخاطر"));
+});
+
 await check("Sync repair decisions use a central append-only admin audit table with RLS", () => {
   for (const expected of [
     'from("admin_sync_repair_decisions")',
