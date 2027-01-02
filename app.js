@@ -563,6 +563,7 @@
     document.querySelectorAll("[data-notification-filter]").forEach(button=>button.setAttribute("aria-pressed",String(button.dataset.notificationFilter===notificationFilter)));
     const visible=notificationRows.filter(item=>notificationFilter==="unread"?!item.read_at:notificationFilter==="read"?Boolean(item.read_at):true);
     renderMySecurityTimeline();
+    renderMySecurityRiskAssessment();
     $("notificationsList").innerHTML=visible.length?visible.map(item=>{
       const categoryLabels={account:"الحساب",subscription:"الاشتراك",quota:"حصة المشاريع",announcement:"إعلان",system:"النظام"};
       const date=item.created_at?new Date(item.created_at).toLocaleString("ar-DZ",{dateStyle:"medium",timeStyle:"short"}):"—";
@@ -1901,6 +1902,8 @@
     const {data,error}=await supabaseClient.rpc("list_my_security_sessions");
     if(error)throw error;
     const rows=Array.isArray(data)?data:[];
+    mySecuritySessionRows=rows;
+    renderMySecurityRiskAssessment();
     $("mySecuritySessionsList").innerHTML=rows.length?rows.map(s=>'<article class="security-session-card"><div class="security-session-top"><b>'+escapeHTML(securityDeviceLabel(s.user_agent))+'</b><span class="security-session-badge '+(s.is_current?"current":"")+'">'+(s.is_current?"الجلسة الحالية":"جلسة أخرى")+'</span></div><p>آخر تحديث: '+escapeHTML(securityDate(s.refreshed_at||s.updated_at))+'</p><p>عنوان الشبكة: '+escapeHTML(s.ip_address||"غير متاح")+'</p><small>معرّف الجلسة: …'+escapeHTML(String(s.session_id).slice(-8))+'</small></article>').join(""):'<p class="activity-empty">لا توجد جلسات مسجلة حالياً.</p>';
     $("mySecuritySessionsFeedback").textContent="عدد الجلسات المسجلة: "+rows.length;
   }
