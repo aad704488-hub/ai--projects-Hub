@@ -57,12 +57,17 @@
   let projectReconcileInProgress = false;
   let projectReconcileLastAt = null;
   let projectReconcileLastError = "";
+  let projectReconcileLastAttemptAt = null;
+  let projectReconcileFailureCount = 0;
   function renderProjectRealtimeStatus(){
     const el=$("projectRealtimeStatus");if(!el)return;
     const labels={idle:"بانتظار تهيئة القناة",connecting:"جارٍ الاتصال بقناة المشاريع",connected:"متصل — استقبال التحديثات الفورية",reconnecting:"انقطع الاتصال — إعادة المحاولة تلقائياً",offline:"غير متصل — ستُستأنف المزامنة عند عودة الشبكة"};
     const last=projectRealtimeLastEventAt?new Date(projectRealtimeLastEventAt).toLocaleTimeString("ar-DZ",{hour:"2-digit",minute:"2-digit",second:"2-digit"}):"لم يصل تحديث بعد";
     const checked=projectReconcileLastAt?new Date(projectReconcileLastAt).toLocaleTimeString("ar-DZ",{hour:"2-digit",minute:"2-digit",second:"2-digit"}):"لم يُنفذ بعد";
-    el.textContent=(labels[projectRealtimeStatus]||labels.idle)+" · آخر حدث: "+last+" · آخر فحص اتساق: "+checked+(projectReconcileLastError?" · "+projectReconcileLastError:"");
+    const stalled=projectReconcileTimer&&navigator.onLine&&document.visibilityState==="visible"&&!projectReconcileInProgress&&projectReconcileLastAttemptAt&&(Date.now()-Date.parse(projectReconcileLastAttemptAt)>130000);
+    const failures=projectReconcileFailureCount?" · إخفاقات الفحص المتتالية: "+projectReconcileFailureCount:"";
+    const health=stalled?" · تنبيه: فحص الاتساق متأخر عن موعده":"";
+    el.textContent=(labels[projectRealtimeStatus]||labels.idle)+" · آخر حدث: "+last+" · آخر فحص اتساق ناجح: "+checked+(projectReconcileLastError?" · "+projectReconcileLastError:"")+failures+health;
     el.dataset.state=projectRealtimeStatus;
   }
   function setProjectRealtimeStatus(state){projectRealtimeStatus=state;renderProjectRealtimeStatus();}
@@ -517,14 +522,17 @@
   async function runProjectReconciliation(ownerId=authUser?.id){
     if(!ownerId||!authUser||authUser.id!==ownerId||!supabaseClient||!cloudReady||!navigator.onLine||document.visibilityState!=="visible"||projectReconcileInProgress)return;
     projectReconcileInProgress=true;
+    projectReconcileLastAttemptAt=new Date().toISOString();
+    renderProjectRealtimeStatus();
     try{
       await refreshProjectsFromRealtime(ownerId);
       if(authUser?.id===ownerId){
         projectReconcileLastAt=new Date().toISOString();
         projectReconcileLastError="";
+        projectReconcileFailureCount=0;
       }
     }catch(error){
-      if(authUser?.id===ownerId)projectReconcileLastError="تعذر فحص الاتساق السحابي؛ ستتم إعادة المحاولة تلقائياً.";
+      if(authUser?.id===ownerId){projectReconcileFailureCount++;projectReconcileLastError="تعذر فحص الاتساق السحابي؛ ستتم إعادة المحاولة تلقائياً."+(projectReconcileFailureCount>=3?" تحقق من اتصال Supabase.":"");}
     }finally{
       projectReconcileInProgress=false;
       renderProjectRealtimeStatus();
@@ -634,6 +642,7 @@
     if(projectRealtimeChannel&&projectRealtimeUserId!==authUser.id)stopProjectRealtime();
     const ownerId=authUser.id;
     projectRealtimeUserId=ownerId;
+    startProjectReconciliation(ownerId);
     setProjectRealtimeStatus(navigator.onLine?"connecting":"offline");
     projectRealtimeChannel=supabaseClient.channel("user-projects-"+ownerId)
       .on("postgres_changes",{event:"*",schema:"public",table:"projects",filter:"user_id=eq."+ownerId},payload=>{
