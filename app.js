@@ -32,7 +32,7 @@
   function renderSyncQueue(){const count=$("syncQueueCount"),state=$("syncQueueState");if(!count||!state)return;const queue=readSyncQueue(),retryOwnerMatches=Boolean(authUser&&syncRetryOwnerId===authUser.id),retryStopped=retryOwnerMatches&&syncRetryAttempt>=SYNC_RETRY_MAX_ATTEMPTS,retryScheduled=retryOwnerMatches&&Boolean(syncRetryTimer);count.textContent=String(queue.length);state.textContent=!authUser?"سجّل الدخول لتفعيل المزامنة":!navigator.onLine?"محفوظة محلياً — بانتظار الإنترنت":syncInProgress?"جارٍ فحص التغييرات ومزامنتها…":retryStopped?"توقفت المحاولات التلقائية بعد "+SYNC_RETRY_MAX_ATTEMPTS+" محاولات؛ أعد المحاولة يدوياً":retryScheduled?"إعادة المحاولة مجدولة ("+syncRetryAttempt+"/"+SYNC_RETRY_MAX_ATTEMPTS+")":queue.length?"بانتظار الإرسال السحابي":"لا توجد تغييرات معلّقة";}
   function enqueueSyncQueue(ids){if(!authUser)return;const current=readSyncQueue();const next=[...new Set([...current,...ids.map(String)])].slice(-200);try{localStorage.setItem(syncQueueStorageKey(),JSON.stringify(next));syncQueueRevision++;}catch(error){setAuthStatus("تعذر حفظ قائمة المزامنة على هذا الجهاز؛ بيانات المشاريع نفسها ما زالت محفوظة محلياً.",true);}renderSyncQueue();}
   function clearSyncQueue(ownerId,revision){if(!ownerId||revision!==syncQueueRevision)return;try{localStorage.removeItem(syncQueueStorageKey(ownerId));}catch{}renderSyncQueue();}
-  function scheduleQueuedSync(){if(!authUser||!cloudReady||!navigator.onLine)return;if(syncQueueTimer)clearTimeout(syncQueueTimer);syncQueueTimer=setTimeout(()=>{syncQueueTimer=null;if(authUser&&cloudReady&&navigator.onLine)syncAllProjects().catch(()=>{});},SYNC_QUEUE_DEBOUNCE_MS);}
+  function scheduleQueuedSync(){if(!authUser||!cloudReady||!navigator.onLine)return;if(syncQueueTimer)clearTimeout(syncQueueTimer);const ownerId=authUser.id,ownerEpoch=syncOwnerEpoch;syncQueueTimer=setTimeout(()=>{syncQueueTimer=null;if(authUser?.id===ownerId&&syncOwnerEpoch===ownerEpoch&&cloudReady&&navigator.onLine)syncAllProjects().catch(()=>{});},SYNC_QUEUE_DEBOUNCE_MS);}
   function stopQueuedSync(){if(syncQueueTimer)clearTimeout(syncQueueTimer);syncQueueTimer=null;}
   let syncLastSuccessAt = null;
   let syncLastFailureAt = null;
@@ -70,6 +70,7 @@
   let projectReconcileTimer = null;
   let projectReconcileOwnerId = null;
   let projectReconcileInProgress = false;
+  let projectReconcileRunToken = 0;
   let projectReconcileLastAt = null;
   let projectReconcileLastError = "";
   let projectReconcileLastAttemptAt = null;
@@ -147,6 +148,11 @@
     const nextStorageKey = user ? KEY + ":user:" + user.id : KEY + ":guest";
     if(storageKey!==nextStorageKey){
       syncOwnerEpoch++;
+      stopQueuedSync();
+      if(projectRealtimeTimer){clearTimeout(projectRealtimeTimer);projectRealtimeTimer=null;}
+      stopProjectRealtime();
+      projectReconcileRunToken++;
+      projectReconcileInProgress=false;
       myAuthAuditRows=[];mySecuritySessionRows=[];notificationRows=[];
       renderMyAuthAuditEvents();renderMySecurityRiskAssessment();
     }
@@ -699,13 +705,14 @@
   }
   async function runProjectReconciliation(ownerId=authUser?.id){
     if(syncArchiveRestoreInProgress||!ownerId||!authUser||authUser.id!==ownerId||!supabaseClient||!cloudReady||!navigator.onLine||document.visibilityState!=="visible"||projectReconcileInProgress)return;
+    const owner=authUser,ownerEpoch=syncOwnerEpoch,runToken=++projectReconcileRunToken;
     projectReconcileInProgress=true;
     const reconcileStartedAt=performance.now();
     projectReconcileLastAttemptAt=new Date().toISOString();
     renderProjectRealtimeStatus();
     try{
       await refreshProjectsFromRealtime(ownerId);
-      if(authUser?.id===ownerId){
+      if(isCurrentSyncOwner(owner,ownerEpoch)&&runToken===projectReconcileRunToken){
         projectReconcileLastAt=new Date().toISOString();
         projectReconcileLastError="";
         projectReconcileFailureCount=0;
@@ -715,7 +722,7 @@
         }
       }
     }catch(error){
-      if(authUser?.id===ownerId){
+      if(isCurrentSyncOwner(owner,ownerEpoch)&&runToken===projectReconcileRunToken){
         projectReconcileFailureCount++;
         projectReconcileLastError="تعذر فحص الاتساق السحابي؛ ستتم إعادة المحاولة تلقائياً."+(projectReconcileFailureCount>=3?" تحقق من اتصال Supabase.":"");
         if(projectReconcileLastLoggedState!=="failure"){
@@ -724,9 +731,11 @@
         }
       }
     }finally{
-      projectReconcileLastDurationMs=Math.max(0,Math.round(performance.now()-reconcileStartedAt));
-      projectReconcileInProgress=false;
-      renderProjectRealtimeStatus();
+      if(runToken===projectReconcileRunToken){
+        projectReconcileLastDurationMs=Math.max(0,Math.round(performance.now()-reconcileStartedAt));
+        projectReconcileInProgress=false;
+        if(isCurrentSyncOwner(owner,ownerEpoch))renderProjectRealtimeStatus();
+      }
     }
   }
   function startProjectReconciliation(ownerId=authUser?.id,options={}){
@@ -800,10 +809,11 @@
   }
   async function refreshProjectsFromRealtime(ownerId){
     if(syncArchiveRestoreInProgress||!authUser||authUser.id!==ownerId||!supabaseClient||!cloudReady)return;
-    const owner=authUser;
+    const owner=authUser,ownerEpoch=syncOwnerEpoch;
     const {data:rows,error}=await supabaseClient.from("projects").select("id,data,version,deleted_at").eq("user_id",ownerId);
+    if(!isCurrentSyncOwner(owner,ownerEpoch))return;
     if(error)throw error;
-    if(syncArchiveRestoreInProgress||!authUser||authUser.id!==ownerId)return;
+    if(syncArchiveRestoreInProgress||!isCurrentSyncOwner(owner,ownerEpoch))return;
     const queuedIds=new Set(readSyncQueue(ownerId));
     let changed=false,conflictsAdded=0;
     for(const row of rows||[]){
@@ -827,7 +837,7 @@
         continue;
       }
       if(tomb){
-        if(tomb.restoreRequested){await syncAllProjects();return;}
+        if(tomb.restoreRequested){await syncAllProjects();if(!isCurrentSyncOwner(owner,ownerEpoch))return;return;}
         continue;
       }
       const cloud={...row.data,_cloudVersion:cloudVersion};
@@ -851,9 +861,9 @@
       recordSyncConflict(local,row,"تعذر إثبات أن النسخة المحلية نظيفة؛ يتطلب اختلاف الإصدار مراجعة التعارض.");
       if(syncConflicts.length!==before)conflictsAdded++;
     }
-    if(!authUser||authUser.id!==owner.id)return;
+    if(!isCurrentSyncOwner(owner,ownerEpoch))return;
     if(changed){
-      localStorage.setItem(storageKey,JSON.stringify(projects));
+      localStorage.setItem(KEY+":user:"+owner.id,JSON.stringify(projects));
       saveDeletedProjects();
       window.dispatchEvent(new CustomEvent("aihub:remote-projects-updated",{detail:{ownerId}}));
       render();renderTrash();renderSyncConflicts();
@@ -869,14 +879,14 @@
     if(projectRealtimeChannel&&projectRealtimeUserId===authUser.id){startProjectRecoveryWatchdog(authUser.id);return;}
     if(projectRealtimeReconnectTimer){clearTimeout(projectRealtimeReconnectTimer);projectRealtimeReconnectTimer=null;}
     if(projectRealtimeChannel&&projectRealtimeUserId!==authUser.id)stopProjectRealtime();
-    const ownerId=authUser.id;
+    const ownerId=authUser.id,ownerEpoch=syncOwnerEpoch;
     startProjectRecoveryWatchdog(ownerId);
     projectRealtimeUserId=ownerId;
     startProjectReconciliation(ownerId);
     setProjectRealtimeStatus(navigator.onLine?"connecting":"offline");
     projectRealtimeChannel=supabaseClient.channel("user-projects-"+ownerId)
       .on("postgres_changes",{event:"*",schema:"public",table:"projects",filter:"user_id=eq."+ownerId},payload=>{
-        if(authUser?.id!==ownerId)return;
+        if(authUser?.id!==ownerId||syncOwnerEpoch!==ownerEpoch)return;
         projectRealtimeLastEventAt=new Date().toISOString();setProjectRealtimeStatus("connected");
         const record=payload?.new||payload?.old||{};
         const projectId=record.data?.id||record.id;
@@ -889,13 +899,14 @@
         if(projectRealtimeTimer)clearTimeout(projectRealtimeTimer);
         projectRealtimeTimer=setTimeout(()=>{
           projectRealtimeTimer=null;
+          if(authUser?.id!==ownerId||syncOwnerEpoch!==ownerEpoch)return;
           refreshProjectsFromRealtime(ownerId).catch(error=>{
-            if(authUser?.id===ownerId)setAuthStatus("تعذر استلام تحديثات المشاريع الفورية؛ استخدم «مزامنة الآن». "+(error.message||""),true);
+            if(authUser?.id===ownerId&&syncOwnerEpoch===ownerEpoch)setAuthStatus("تعذر استلام تحديثات المشاريع الفورية؛ استخدم «مزامنة الآن». "+(error.message||""),true);
           });
         },450);
       })
       .subscribe(status=>{
-        if(authUser?.id!==ownerId)return;
+        if(authUser?.id!==ownerId||syncOwnerEpoch!==ownerEpoch)return;
         if(status==="SUBSCRIBED"){
           projectRealtimeReconnectAttempt=0;
           setProjectRealtimeStatus("connected");
