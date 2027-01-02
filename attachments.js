@@ -89,7 +89,7 @@
   async function permanentlyDeleteTrash(id){const rows=await listTrash(),item=rows.find(x=>x.id===id);if(!item)return;if(!confirm('حذف "'+item.file_name+'" نهائياً؟ لا يمكن التراجع عن ذلك.'))return;const {error:storageError}=await client.storage.from(BUCKET).remove([item.storage_path]);if(storageError){$("attachmentTrashFeedback").textContent="تعذر حذف الملف من التخزين: "+storageError.message;return;}const {error}=await client.from("project_attachment_trash").delete().eq("id",id).eq("user_id",user.id);if(error){$("attachmentTrashFeedback").textContent="حُذف الملف من التخزين لكن تعذر حذف سجل السلة: "+error.message;return;}await openTrash();await renderStorageSummary();}
   function draw(){
     const rows=existing.map((a,i)=>'<div class="attachment-item"><span class="attachment-name">📎 '+escape(a.name)+'<small>'+(Number(a.size||0)/1048576).toFixed(2)+' MB</small></span><button type="button" class="attachment-remove" data-remove-existing="'+i+'">إزالة</button></div>');
-    const fresh=pending.map((a,i)=>'<div class="attachment-item attachment-pending"><span class="attachment-name">＋ '+escape(a.name)+'<small>'+(a.size/1048576).toFixed(2)+' MB · لم يُرفع بعد</small></span><button type="button" class="attachment-remove" data-remove-pending="'+i+'">إزالة</button></div>');
+    const fresh=pending.map((a,i)=>'<div class="attachment-item attachment-pending"><span class="attachment-name">＋ '+escape(a.name)+'<small>'+(a.size/1048576).toFixed(2)+' MB · '+(a.uploaded?"مرفوع — بانتظار حفظ المرفق":a.file?"جاهز للرفع أو الاستئناف":"أعد اختيار الملف نفسه لاستئناف الرفع")+'</small></span><progress max="100" value="'+(a.uploaded?100:Number(a.offset||0)/Math.max(1,a.size)*100)+'"></progress><button type="button" class="attachment-remove" data-remove-pending="'+i+'">إزالة</button></div>');
     $("attachmentItems").innerHTML=rows.concat(fresh).join("")||'<p class="task-empty">لا توجد مرفقات.</p>';
   }
   async function openDialog(id){
@@ -103,7 +103,7 @@
     }catch{alert("تعذر التحقق من جلسة الحساب. أعد تحميل الصفحة.");return;}
     if(!user){alert("تسجيل الدخول إلى Supabase مطلوب لاستخدام المرفقات السحابية.");return;}
     projectId=id;const p=getProjects().find(x=>x.id===id);if(!p)return;
-    existing=Array.isArray(p.attachments)?p.attachments.filter(x=>x&&typeof x.path==="string"&&x.path.startsWith(user.id+"/"+projectId+"/")&&typeof x.name==="string").map(x=>({...x})):[];pending=[];removed=[];
+    existing=Array.isArray(p.attachments)?p.attachments.filter(x=>x&&typeof x.path==="string"&&x.path.startsWith(user.id+"/"+projectId+"/")&&typeof x.name==="string").map(x=>({...x})):[];pending=readUploadQueue().map(job=>({...job,file:null}));removed=[];
     $("attachmentsTitle").textContent="مرفقات: "+p.name;$("attachmentPicker").value="";feedback("");draw();$("attachmentsDialog").showModal();
   }
   document.addEventListener("click",async e=>{
@@ -112,7 +112,7 @@
     const old=e.target.closest("[data-remove-existing]");
     if(old){const a=existing.splice(Number(old.dataset.removeExisting),1)[0];if(a)removed.push(a);draw();return;}
     const fresh=e.target.closest("[data-remove-pending]");
-    if(fresh){pending.splice(Number(fresh.dataset.removePending),1);draw();}
+    if(fresh){const job=pending.splice(Number(fresh.dataset.removePending),1)[0];if(job){removeUploadJob(job.path);if(job.uploaded)client.storage.from(BUCKET).remove([job.path]).catch(()=>{});}draw();}
   });
   $("attachmentPicker").addEventListener("change",async()=>{
     let trashedBytes=0;
@@ -123,7 +123,12 @@
       if(file.size>LIMIT){feedback("الملف يتجاوز الحد الأقصى 10 MB: "+file.name,true);continue;}
       if(storageUsage(removed.map(a=>a.path))+trashedBytes+pending.reduce((n,f)=>n+f.size,0)+file.size>ACCOUNT_LIMIT){feedback("لن تتم إضافة الملف: ستتجاوز مساحة الحساب المخصصة البالغة 100 MB.",true);continue;}
       if(existing.length+pending.length>=10){feedback("الحد الأقصى 10 ملفات لكل مشروع.",true);break;}
-      pending.push(file);
+      const previous=pending.find(job=>!job.file&&!job.uploaded&&job.name===file.name&&Number(job.size)===file.size&&Number(job.lastModified||0)===Number(file.lastModified||0));
+      if(previous){previous.file=file;feedback("تمت مطابقة الملف مع جلسة رفع محفوظة؛ سيُستأنف من آخر جزء مكتمل.");}
+      else{
+        const job={name:file.name,size:file.size,lastModified:Number(file.lastModified||0),type:mimeByExt[ext],path:user.id+"/"+projectId+"/"+crypto.randomUUID()+"-"+safeName(file.name),createdAt:new Date().toISOString(),offset:0,uploaded:false,file};
+        pending.push(job);saveUploadJob({...job,file:undefined});
+      }
     }
     $("attachmentPicker").value="";draw();
   });
