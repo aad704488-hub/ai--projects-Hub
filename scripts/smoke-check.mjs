@@ -172,6 +172,8 @@ await check("Sync monitoring stores private per-account events and receives real
   assert.match(app, /function startSyncMonitorRealtime\(\)/);
   assert.match(app, /appendSyncMonitorEvent\("sync_succeeded"/);
   assert.match(app, /appendSyncMonitorEvent\("network_offline"/);
+  assert.match(app, /appendSyncMonitorEvent\(conflict\?"conflict_detected":"sync_failed"/);
+  assert.match(app, /syncMonitorQueueKey\(ownerId\)/);
   const migration = await read("supabase/migrations/20270102069000_sync_monitor_event_history.sql");
   assert.match(migration, /enable row level security/i);
   assert.match(migration, /Users read own sync monitor events/i);
