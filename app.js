@@ -57,6 +57,52 @@
     state.textContent=integrityWarning||(!authUser?"سجّل الدخول لتفعيل المزامنة":!navigator.onLine?"محفوظة محلياً — بانتظار الإنترنت":syncInProgress?"جارٍ فحص التغييرات ومزامنتها…":retryStopped?"توقفت المحاولات التلقائية بعد "+SYNC_RETRY_MAX_ATTEMPTS+" محاولات؛ أعد المحاولة يدوياً":retryScheduled?"إعادة المحاولة مجدولة ("+syncRetryAttempt+"/"+SYNC_RETRY_MAX_ATTEMPTS+")":queue.length?"بانتظار الإرسال السحابي":"لا توجد تغييرات معلّقة");
   }
   let syncQueueReviewToken=0;
+  function syncQueueReviewHistoryStorageKey(){return storageKey+":sync-queue-review-history";}
+  function readSyncQueueReviewHistory(ownerId=authUser?.id){
+    if(!ownerId)return [];
+    try{
+      const parsed=JSON.parse(localStorage.getItem(syncQueueReviewHistoryStorageKey())||"[]");
+      return Array.isArray(parsed)?parsed.filter(item=>item&&item.ownerId===ownerId&&Array.isArray(item.states)).slice(0,20):[];
+    }catch{return [];}
+  }
+  function renderSyncQueueReviewHistory(){
+    const target=$("syncQueueReviewHistory");if(!target)return;
+    if(!authUser){target.textContent="سجّل الدخول لعرض سجل مراجعات هذا الحساب.";return;}
+    const history=readSyncQueueReviewHistory(authUser.id);
+    if(!history.length){target.textContent="لا توجد مراجعات محفوظة لهذا الحساب على هذا الجهاز.";return;}
+    const latest=history.slice(0,5);
+    target.textContent="المراجعات المحفوظة: "+history.length+" من 20. "+latest.map(item=>{
+      const changes=item.changes||{statusChanged:0,appeared:0,disappeared:0};
+      const date=item.reviewedAt?new Date(item.reviewedAt).toLocaleString("ar-DZ",{dateStyle:"short",timeStyle:"short"}):"وقت غير معروف";
+      return date+" — نشط "+item.activeCount+"، مؤرشف "+item.archivedCount+"، مفقود "+item.missingCount+"؛ تغير الحالة "+(changes.statusChanged||0)+"، ظهر "+(changes.appeared||0)+"، اختفى "+(changes.disappeared||0);
+    }).join(" | ");
+  }
+  function saveSyncQueueReviewHistory(report){
+    if(!authUser||report.ownerId!==authUser.id||report.readOnly!==true)return;
+    const previous=readSyncQueueReviewHistory(report.ownerId)[0];
+    const states={};
+    for(const id of report.activeCloud)states[id]="active";
+    for(const id of report.archivedCloud)states[id]="archived";
+    for(const id of report.missingEverywhere)states[id]="missing";
+    const priorStates=previous?.states||{};
+    const ids=new Set([...Object.keys(priorStates),...Object.keys(states)]);
+    const changes={statusChanged:0,appeared:0,disappeared:0};
+    for(const id of ids){
+      if(!(id in priorStates)&&id in states)changes.appeared++;
+      else if(id in priorStates&&!(id in states))changes.disappeared++;
+      else if(priorStates[id]!==states[id])changes.statusChanged++;
+    }
+    const entry={ownerId:report.ownerId,reviewedAt:report.reviewedAt,total:report.total,activeCount:report.activeCloud.length,archivedCount:report.archivedCloud.length,missingCount:report.missingEverywhere.length,states,changes};
+    try{
+      const history=[entry,...readSyncQueueReviewHistory(report.ownerId)].slice(0,20);
+      if(!isCurrentSyncOwner(authUser,syncOwnerEpoch))return;
+      localStorage.setItem(syncQueueReviewHistoryStorageKey(),JSON.stringify(history));
+      renderSyncQueueReviewHistory();
+    }catch(error){
+      const target=$("syncQueueReviewHistory");
+      if(target)target.textContent="اكتملت المراجعة، لكن تعذر حفظ سجلها المحلي: "+String(error.message||"مساحة التخزين غير متاحة")+".";
+    }
+  }
   async function reviewOrphanedSyncQueue(){
     const target=$("syncQueueReviewResult");
     if(!target)return;
@@ -77,6 +123,7 @@
       target.textContent="نتيجة المراجعة: "+active.length+" موجودة سحابياً ونشطة؛ "+archived.length+" موجودة في الأرشيف السحابي؛ "+missing.length+" غير موجودة في السجلات المحلية أو السحابية. يمكنك تصدير التقرير للمراجعة؛ لم تُجرَ أي تغييرات.";
       target.dataset.reviewed="true";
       target.dataset.report=JSON.stringify(report);
+      saveSyncQueueReviewHistory(report);
       const exportButton=$("exportSyncQueueReviewBtn");if(exportButton)exportButton.disabled=false;
     }catch(error){
       if(!isCurrentSyncOwner(owner,ownerEpoch)||token!==syncQueueReviewToken)return;
@@ -234,6 +281,9 @@
     deletedProjects = loadDeletedProjects();
     syncConflicts = loadSyncConflicts();
     syncArchiveRestorePreviews.clear();
+    const reviewResult=$("syncQueueReviewResult");if(reviewResult){reviewResult.textContent="المراجعة للقراءة فقط ولا تحذف أو تستعيد أي مشروع.";reviewResult.dataset.reviewed="false";delete reviewResult.dataset.report;}
+    const reviewExport=$("exportSyncQueueReviewBtn");if(reviewExport)reviewExport.disabled=true;
+    renderSyncQueueReviewHistory();
     syncLastSuccessAt=localStorage.getItem(storageKey+":last-sync-success");
     try{const failure=JSON.parse(localStorage.getItem(storageKey+":last-sync-failure")||"null");syncLastFailureAt=typeof failure?.at==="string"?failure.at:null;syncLastFailureMessage=typeof failure?.message==="string"?failure.message:"";}catch{syncLastFailureAt=null;syncLastFailureMessage="";}
     render();
