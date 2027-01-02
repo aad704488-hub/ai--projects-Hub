@@ -50,6 +50,7 @@ await check("Core account, sync, activity, and attachment controls exist", () =>
     "activityFilter", "activitySearch", "exportActivityBtn",
     "cloudStoragePanel", "openAttachmentTrashBtn", "attachmentTrashDialog",
     "syncMonitorPanel", "syncMonitorEventsList", "refreshSyncMonitorBtn",
+    "syncDeviceSessionsList", "syncDeviceSessionsSummary",
     "projectBackupsDialog", "backupPreviewDialog"
   ];
   const missing = required.filter(id => !html.includes('id="' + id + '"') && !html.includes("id='" + id + "'"));
@@ -180,6 +181,20 @@ await check("Sync monitoring stores private per-account events and receives real
   assert.match(migration, /Users insert own sync monitor events/i);
   assert.match(migration, /alter publication supabase_realtime add table public\.sync_monitor_events/i);
   assert.match(migration, /revoke all on public\.sync_monitor_events from anon, public/i);
+});
+await check("Device heartbeat is account-scoped, privacy-minimizing, and expires stale sessions", async () => {
+  assert.match(app, /from\("sync_device_sessions"\)\.upsert/);
+  assert.match(app, /setInterval\(sendSyncDeviceHeartbeat,30000\)/);
+  assert.match(app, /now-Date\.parse\(item\.last_seen_at\)<=90000/);
+  assert.match(app, /endSyncDeviceSession\(\)/);
+  assert.match(app, /table:"sync_device_sessions",filter:"user_id=eq\."\+ownerId/);
+  assert.doesNotMatch(app, /navigator\.userAgent|screen\.width|device_fingerprint/i);
+  const migration = await read("supabase/migrations/20270102070000_sync_device_heartbeat_sessions.sql");
+  assert.match(migration, /enable row level security/i);
+  assert.match(migration, /Users read own device sessions/i);
+  assert.match(migration, /Users update own device sessions/i);
+  assert.match(migration, /revoke all on public\.sync_device_sessions from anon, public/i);
+  assert.match(migration, /alter publication supabase_realtime add table public\.sync_device_sessions/i);
 });
 await check("Personal activity history uses user-scoped Realtime and cleans up on sign-out", () => {
   assert.match(app, /table:"activity_logs",filter:"user_id=eq\."\+ownerId/);
