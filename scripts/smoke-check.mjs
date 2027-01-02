@@ -972,8 +972,14 @@ await check("Sustained sync degradation detector requires repeated samples, reco
   for (const expected of [
     'const ADMIN_SYNC_DEGRADATION_HISTORY_KEY="aiProjectsHub.adminSyncDegradationAlertHistory.v1"',
     "function getAdminSyncDegradationAlert(rows=readAdminSyncTrendHistory())",
-    "rows.length<5",
-    "const baselineRows=rows.slice(-5,-3),recentRows=rows.slice(-3)",
+    "samples.length<5",
+    "const baselineRows=samples.slice(0,2),recentRows=samples.slice(2)",
+    "spanMs<base.quality.minSpanMs",
+    "latestAgeMs>base.quality.maxAgeMs",
+    "row.at<=samples[index-1].at",
+    "تحتاج المقارنة إلى خمس عينات على الأقل",
+    "العينات متقاربة زمنياً",
+    "أحدث عينة قديمة",
     'state:"insufficient"',
     'state:reasons.length?"degrading":"normal"',
     "function recordAdminSyncDegradationTransition(alert)",
@@ -982,6 +988,8 @@ await check("Sustained sync degradation detector requires repeated samples, reco
     "degradationAlertHistory:readAdminSyncDegradationAlertHistory()"
   ]) assert.ok(app.includes(expected), "Missing degradation detector behavior: " + expected);
   assert.ok(app.includes("recentRows.every(row=>row[key]>=baseline[key]+minimumIncrease)"), "Alert must require sustained elevated values across all recent samples");
+  assert.ok(app.includes("minSpanMs:600000")&&app.includes("maxAgeMs:86400000"), "Alert must require a 10-minute observation span and data no older than 24 hours");
+  assert.ok(app.includes("لا يُفسر نقص جودة العينة على أنه سلامة أو عطل"), "Insufficient data must not be presented as a healthy or failed state");
   assert.ok(app.includes("history.slice(-30)"), "Degradation transition history must be bounded");
   assert.ok(html.includes('id="adminSyncDegradationAlert"'));
   assert.ok(css.includes(".admin-sync-degradation-alert"));
