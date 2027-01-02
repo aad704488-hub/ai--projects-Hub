@@ -593,16 +593,19 @@
       return Number.isFinite(stamp)&&now-stamp<=day;
     });
     const recentNewEvents=notificationRows.filter(item=>item.metadata?.event_type==="session_started"&&Number.isFinite(Date.parse(item.created_at||""))&&now-Date.parse(item.created_at)<=day);
+    const recentLoginEvents=myAuthAuditRows.filter(item=>item.event_action==="login"&&Number.isFinite(Date.parse(item.event_at||""))&&now-Date.parse(item.event_at)<=day);
     const signals=[];
     if(recentSessions.length>=8)signals.push({level:"high",title:"عدد كبير من الجلسات الحديثة",detail:"رُصدت "+recentSessions.length+" جلسة بتحديث خلال آخر 24 ساعة. راجع الأجهزة وأنهِ ما لا تتعرف عليه."});
     else if(recentSessions.length>=5)signals.push({level:"medium",title:"جلسات حديثة متعددة",detail:"رُصدت "+recentSessions.length+" جلسات بتحديث خلال آخر 24 ساعة. تحقق من أنها تخص أجهزتك."});
     if(recentNewEvents.length>=4)signals.push({level:"high",title:"تسجيل عدة جلسات جديدة",detail:"وصلت "+recentNewEvents.length+" إشعارات جلسات جديدة خلال آخر 24 ساعة. راجع سجل الأجهزة."});
     else if(recentNewEvents.length>=2)signals.push({level:"medium",title:"تسجيل أكثر من جلسة جديدة",detail:"وصلت "+recentNewEvents.length+" إشعارات جلسات جديدة خلال آخر 24 ساعة."});
+    if(recentLoginEvents.length>=20)signals.push({level:"high",title:"نشاط تسجيل دخول كثيف",detail:"سُجلت "+recentLoginEvents.length+" أحداث login خلال 24 ساعة. هذه أحداث محاولات دخول ولا تثبت أن المحاولات فاشلة."});
+    else if(recentLoginEvents.length>=10)signals.push({level:"medium",title:"نشاط تسجيل دخول متكرر",detail:"سُجلت "+recentLoginEvents.length+" أحداث login خلال 24 ساعة. راجع الأجهزة والأوقات؛ لا يحدد السجل نجاح المحاولة أو فشلها."});
     const level=signals.some(s=>s.level==="high")?"high":signals.length?"medium":"normal";
     const labels={high:"مؤشر يستحق المراجعة",medium:"مراجعة موصى بها",normal:"لا توجد مؤشرات مرتفعة وفق البيانات المتاحة"};
     host.dataset.level=level;
     host.innerHTML='<div class="security-risk-summary"><b>'+escapeHTML(labels[level])+'</b><span>تقييم استدلالي محدود — ليس دليلاً على اختراق الحساب</span></div>'+(signals.length?signals.map(s=>'<article class="security-risk-signal '+s.level+'"><b>'+escapeHTML(s.title)+'</b><p>'+escapeHTML(s.detail)+'</p></article>').join(""):'<p class="activity-empty">لم تتجاوز أعداد الجلسات الحديثة حدود التنبيه الحالية.</p>');
-    const note=$("mySecurityRiskNote");if(note)note.textContent="يعتمد التقييم على الجلسات التي حدّثت بياناتها وإشعارات الجلسات الجديدة خلال 24 ساعة. سجل محاولات تسجيل الدخول Auth فارغ حالياً؛ لذلك لا يمكن تقييم محاولات الدخول الفاشلة أو عناوين IP غير المعتادة.";
+    const note=$("mySecurityRiskNote");if(note)note.textContent="يعتمد التقييم على الجلسات وإشعارات الأجهزة وأحداث login المسجلة خلال 24 ساعة. أحداث login لا تثبت فشل كلمة المرور. ميزة Password Verification Hook غير متاحة في باقة Supabase Free؛ لذلك لا يمكن حالياً قياس المحاولات الفاشلة بدقة أو تصنيف IP غير معتاد تلقائياً."
   }
   async function loadNotifications(){
     if(!authUser||!supabaseClient)return;
@@ -1900,12 +1903,13 @@
   }
   function renderMyAuthAuditEvents(){
     const host=$("myAuthAuditEvents");if(!host)return;
-    const labels={login:"حدث تسجيل دخول",logout:"تسجيل خروج",token_refreshed:"تجديد جلسة",mfa_code_login:"تحقق برمز المصادقة الثنائية",verification_attempted:"محاولة تحقق ثنائي",user_recovery_requested:"طلب استعادة الحساب"};
+    const labels={login:"محاولة تسجيل دخول",logout:"تسجيل خروج",token_refreshed:"تجديد جلسة",mfa_code_login:"دخول برمز المصادقة الثنائية",verification_attempted:"محاولة تحقق ثنائي",user_recovery_requested:"طلب استعادة الحساب",user_signedup:"إنشاء حساب",user_updated_password:"تغيير كلمة المرور",user_repeated_signup:"محاولة تسجيل مكرر",user_confirmation_requested:"طلب تأكيد الحساب",user_reauthenticate_requested:"طلب إعادة التحقق",token_revoked:"إلغاء رمز جلسة",factor_in_progress:"بدء إعداد عامل MFA",factor_unenrolled:"إزالة عامل MFA",challenge_created:"إنشاء تحدي MFA",factor_deleted:"حذف عامل MFA",factor_updated:"تحديث عامل MFA",generate_recovery_codes:"إنشاء رموز استرداد",recovery_codes_deleted:"حذف رموز الاسترداد",identity_unlinked:"فصل هوية مرتبطة",user_modified:"تعديل بيانات الحساب",user_deleted:"حذف الحساب",user_invited:"إرسال دعوة",invite_accepted:"قبول دعوة"};
     host.innerHTML=myAuthAuditRows.length?myAuthAuditRows.map(event=>{
       const date=event.event_at?new Date(event.event_at).toLocaleString("ar-DZ",{dateStyle:"medium",timeStyle:"short"}):"—";
-      return '<article class="security-auth-event"><div><b>'+escapeHTML(labels[event.event_action]||"حدث مصادقة")+'</b><time>'+escapeHTML(date)+'</time></div><small>'+(event.source_ip?"عنوان الشبكة: "+escapeHTML(event.source_ip):"عنوان الشبكة غير متاح في سجل هذا الحدث")+'</small></article>';
-    }).join(""):'<p class="activity-empty">لا توجد أحداث مصادقة محفوظة لهذا الحساب حالياً. تأكد من تفعيل تخزين سجلات Auth في قاعدة البيانات في إعدادات Supabase.</p>';
-    const summary=$("myAuthAuditSummary");if(summary)summary.textContent="آخر "+myAuthAuditRows.length+" حدثاً متاحاً (الحد الأقصى 50). لا يمكن استنتاج نجاح أو فشل الدخول من اسم الحدث وحده.";
+      const details=[event.source_ip?"عنوان الشبكة: "+escapeHTML(event.source_ip):"عنوان الشبكة غير متاح",event.event_user_agent?"الجهاز: "+escapeHTML(securityDeviceLabel(event.event_user_agent)):""].filter(Boolean).join(" · ");
+      return '<article class="security-auth-event"><div><b>'+escapeHTML(labels[event.event_action]||"حدث مصادقة")+'</b><time>'+escapeHTML(date)+'</time></div><small>'+details+'</small></article>';
+    }).join(""):'<p class="activity-empty">لا توجد أحداث مصادقة محفوظة لهذا الحساب حالياً. فعّل تخزين سجلات Auth في قاعدة البيانات من إعدادات Supabase.</p>';
+    const summary=$("myAuthAuditSummary");if(summary)summary.textContent="آخر "+myAuthAuditRows.length+" حدثاً متاحاً (الحد الأقصى 50). أحداث تسجيل الدخول لا تحدد وحدها إن كانت كلمة المرور خاطئة.";
   }
   async function loadMyAuthAuditEvents(){
     const host=$("myAuthAuditEvents");if(!authUser||!supabaseClient||!host)return;
@@ -1914,6 +1918,7 @@
     if(error){host.innerHTML='<p class="activity-empty">تعذر تحميل سجل المصادقة: '+escapeHTML(error.message)+'</p>';return;}
     myAuthAuditRows=Array.isArray(data)?data:[];
     renderMyAuthAuditEvents();
+    renderMySecurityRiskAssessment();
   }
   async function loadMySecuritySessions(){
     if(!authUser||!supabaseClient)return;
