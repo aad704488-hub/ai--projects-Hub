@@ -541,6 +541,15 @@ await check("Project Realtime diagnostics and network recovery are wired", () =>
   assert.match(app, /startProjectReconciliation\(ownerId\)/);
   assert.match(app, /document\.visibilityState==="visible"&&authUser&&cloudReady&&!mfaAuthPending\)runProjectReconciliation\(authUser\.id\)/);
   assert.match(app, /آخر فحص اتساق/);
+  assert.match(app, /let projectReconcileLastAttemptAt = null/);
+  assert.match(app, /let projectReconcileFailureCount = 0/);
+  assert.match(app, /projectReconcileFailureCount\+\+/);
+  assert.match(app, /projectReconcileFailureCount=0/);
+  assert.match(app, /فحص الاتساق متأخر عن موعده/);
+  assert.match(app, /آخر فحص اتساق ناجح/);
+  const realtimeStart=app.indexOf("function startProjectRealtime()");
+  const realtimeBody=app.slice(realtimeStart,app.indexOf("function renderAdminNotificationTargets()",realtimeStart));
+  assert.ok(realtimeBody.indexOf("startProjectReconciliation(ownerId)") < realtimeBody.indexOf("supabaseClient.channel("), "Reconciliation must start even if Realtime subscription fails");
 });
 
 console.log("\n" + passed + " checks passed; " + failures.length + " failed.");
