@@ -1763,6 +1763,66 @@
     if(recentRows.every(row=>row.events>0&&row.failures/row.events>=baseline.failureRate+.05&&row.failures/row.events>=Math.max(.05,baseline.failureRate*1.5)))reasons.push("ارتفاع مستمر في نسبة الإخفاق بما لا يقل عن 5 نقاط مئوية و1.5 مرة من خط الأساس.");
     return {state:reasons.length?"degrading":"normal",severity:reasons.length?"warning":"normal",sampleCount:Array.isArray(rows)?rows.length:0,baseline,current,quality:base.quality,reasons};
   }
+  function buildAdminSyncRiskForecast(rows=readAdminSyncTrendHistory(),now=Date.now()){
+    const samples=Array.isArray(rows)?rows.slice(-5):[];
+    const result={state:"insufficient",score:null,scoreMeaning:"مؤشر إرشادي وليس احتمالاً إحصائياً",confidence:"غير كافية",sampleCount:samples.length,window:"حتى العينة التالية بعد تحديث مؤشرات الصحة",factors:[],limitations:[]};
+    if(samples.length<5){result.limitations.push("يلزم توفر خمس عينات صالحة على الأقل.");return result;}
+    const keys=["events","failures","conflicts","staleAccounts"];
+    if(samples.some(row=>!row||!Number.isFinite(row.at)||!keys.every(key=>Number.isFinite(row[key])&&row[key]>=0))){
+      result.limitations.push("توجد عينة ناقصة أو غير صالحة؛ لم يُحسب مستوى المخاطر.");return result;
+    }
+    if(samples.some((row,index)=>index>0&&row.at<=samples[index-1].at)){
+      result.limitations.push("الطوابع الزمنية ليست متزايدة بصرامة؛ لا يمكن الاعتماد على اتجاه زمني.");return result;
+    }
+    const spanMs=samples[4].at-samples[0].at,ageMs=now-samples[4].at;
+    if(spanMs<600000){result.limitations.push("الفترة المرصودة أقل من عشر دقائق.");return result;}
+    if(ageMs<0||ageMs>86400000){result.limitations.push("أحدث عينة أقدم من 24 ساعة أو ساعة الجهاز غير متسقة.");return result;}
+    const base=samples.slice(0,2),recent=samples.slice(2);
+    const avg=(items,key)=>items.reduce((sum,row)=>sum+row[key],0)/items.length;
+    const baseline={failures:avg(base,"failures"),conflicts:avg(base,"conflicts"),staleAccounts:avg(base,"staleAccounts"),failureRate:avg(base.map(row=>({rate:row.events?row.failures/row.events:0})),"rate")};
+    const current={failures:avg(recent,"failures"),conflicts:avg(recent,"conflicts"),staleAccounts:avg(recent,"staleAccounts"),failureRate:avg(recent.map(row=>({rate:row.events?row.failures/row.events:0})),"rate")};
+    const increase=(value,prior)=>Math.max(0,value-prior);
+    const bounded=(value,max)=>Math.max(0,Math.min(max,value));
+    const components=[
+      {key:"failures",label:"اتجاه الإخفاقات",points:bounded(increase(current.failures,baseline.failures)/Math.max(2,baseline.failures*.5,1)*30,30),detail:"متوسط الإخفاقات الحديث "+current.failures.toFixed(1)+" مقابل "+baseline.failures.toFixed(1)+" لخط الأساس."},
+      {key:"conflicts",label:"اتجاه التعارضات",points:bounded(increase(current.conflicts,baseline.conflicts)/Math.max(2,baseline.conflicts*.5,1)*25,25),detail:"متوسط التعارضات الحديث "+current.conflicts.toFixed(1)+" مقابل "+baseline.conflicts.toFixed(1)+" لخط الأساس."},
+      {key:"staleAccounts",label:"الحسابات ذات النشاط القديم",points:bounded(increase(current.staleAccounts,baseline.staleAccounts)/Math.max(2,baseline.staleAccounts*.25,1)*15,15),detail:"المتوسط الحديث "+current.staleAccounts.toFixed(1)+" مقابل "+baseline.staleAccounts.toFixed(1)+" لخط الأساس."},
+      {key:"failureRate",label:"معدل الإخفاق",points:bounded(increase(current.failureRate,baseline.failureRate)/Math.max(.05,baseline.failureRate*.5,.01)*30,30),detail:"المعدل الحديث "+(current.failureRate*100).toFixed(1)+"٪ مقابل "+(baseline.failureRate*100).toFixed(1)+"٪ لخط الأساس."}
+    ];
+    const score=Math.round(components.reduce((sum,item)=>sum+item.points,0));
+    const worseningCount=recent.filter((row,index)=>index===0||(["failures","conflicts","staleAccounts"].some(key=>row[key]>recent[index-1][key])||(row.events>0&&row.failures/row.events>(recent[index-1].events>0?recent[index-1].failures/recent[index-1].events:0)))).length;
+    const sustained=recent.filter(row=>row.failures>baseline.failures||row.conflicts>baseline.conflicts||row.staleAccounts>baseline.staleAccounts).length;
+    const confidence=spanMs>=1800000&&ageMs<=7200000?"متوسطة": "محدودة";
+    result.state=score>=65&&sustained>=2?"high":score>=30&&sustained>=1?"elevated":"low";
+    result.score=score;result.confidence=confidence;result.factors=components.filter(item=>item.points>0).sort((a,b)=>b.points-a.points);
+    result.trendDirection=worseningCount>=2?"يميل إلى التدهور":score>=15?"متباين":"مستقر نسبياً";
+    result.sampleSpanMinutes=Math.round(spanMs/60000);result.latestSampleAgeMinutes=Math.round(ageMs/60000);
+    result.limitations.push("الدرجة ترتيبية مبنية على فروق آخر خمس عينات وليست احتمالاً أو تنبؤاً معايراً إحصائياً.");
+    result.limitations.push("تؤثر طبيعة نافذة المؤشرات المجمعة وعدم نشاط الحسابات في النتائج؛ لا يثبت الارتباط سبباً جذرياً.");
+    if(confidence==="محدودة")result.limitations.push("الثقة محدودة بسبب قصر الفترة المرصودة أو حداثة العينة غير الكافية.");
+    if(!result.factors.length)result.limitations.push("لم يظهر ارتفاع عن خط الأساس في المؤشرات الداخلة بالحساب.");
+    return result;
+  }
+  function renderAdminSyncRiskForecast(){
+    const target=$("adminSyncRiskForecast"),summary=$("adminSyncRiskForecastSummary");
+    if(!target||!summary)return;
+    if(!authUser||$("accountRole").textContent!=="مدير"){target.textContent="هذا التقدير متاح للمدير النشط فقط.";summary.textContent="";return;}
+    const forecast=buildAdminSyncRiskForecast();
+    target.replaceChildren();
+    target.dataset.state=forecast.state;
+    if(forecast.state==="insufficient"){
+      const message=document.createElement("p");message.className="admin-sync-diagnostic-empty";message.textContent=forecast.limitations.join(" ");
+      target.append(message);summary.textContent="لا توجد درجة مخاطر موثوقة بعد.";return;
+    }
+    const score=document.createElement("strong");score.className="admin-sync-risk-score";score.textContent=forecast.score+"/100";
+    const state=document.createElement("span");state.className="admin-sync-risk-state";state.textContent=forecast.state==="high"?"مخاطر مرتفعة":forecast.state==="elevated"?"مخاطر متزايدة":"مخاطر منخفضة";
+    const direction=document.createElement("p");direction.textContent="الاتجاه: "+forecast.trendDirection+" · الثقة: "+forecast.confidence+" · "+forecast.sampleCount+" عينات خلال "+forecast.sampleSpanMinutes+" دقيقة.";
+    target.append(score,state,direction);
+    forecast.factors.forEach(factor=>{const item=document.createElement("p");item.className="admin-sync-risk-factor";item.textContent=factor.label+" · مساهمة "+Math.round(factor.points)+" نقطة. "+factor.detail;target.append(item);});
+    const note=document.createElement("small");note.textContent=forecast.limitations.join(" ");target.append(note);
+    summary.textContent="تقدير اتجاهي للفترة حتى العينة التالية؛ الدرجة ليست احتمالاً إحصائياً ولا تُشغّل إصلاحات تلقائية.";
+  }
+
   function readAdminSyncDegradationAlertHistory(){
     try{const rows=JSON.parse(localStorage.getItem(ADMIN_SYNC_DEGRADATION_HISTORY_KEY)||"[]");return Array.isArray(rows)?rows.filter(row=>row&&Number.isFinite(row.at)&&["degrading","normal"].includes(row.state)).slice(-30):[];}catch{return [];}
   }
@@ -1782,6 +1842,7 @@
     if(!summaryEl||!list)return;
     const rows=readAdminSyncTrendHistory(),alert=getAdminSyncDegradationAlert(rows);
     recordAdminSyncDegradationTransition(alert);
+    renderAdminSyncRiskForecast();
     if(alertEl){
       alertEl.dataset.state=alert.state;
       if(alert.state==="insufficient")alertEl.textContent="لا يمكن إصدار حكم موثوق حالياً: "+(alert.reasons||[]).join(" ")+" لا يُفسر نقص جودة العينة على أنه سلامة أو عطل.";
