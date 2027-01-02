@@ -56,6 +56,32 @@
     const integrityWarning=diagnostics.corrupt?"تحذير: تعذرت قراءة قائمة المزامنة؛ لم تُحذف بياناتها المحفوظة.":diagnostics.invalidCount?"تحذير: توجد "+diagnostics.invalidCount+" عناصر غير صالحة في قائمة المزامنة؛ لم تُحذف تلقائياً.":diagnostics.orphanCount?"تنبيه: توجد "+diagnostics.orphanCount+" مراجع مشاريع غير موجودة محلياً؛ راجعها قبل أي تنظيف.":"";
     state.textContent=integrityWarning||(!authUser?"سجّل الدخول لتفعيل المزامنة":!navigator.onLine?"محفوظة محلياً — بانتظار الإنترنت":syncInProgress?"جارٍ فحص التغييرات ومزامنتها…":retryStopped?"توقفت المحاولات التلقائية بعد "+SYNC_RETRY_MAX_ATTEMPTS+" محاولات؛ أعد المحاولة يدوياً":retryScheduled?"إعادة المحاولة مجدولة ("+syncRetryAttempt+"/"+SYNC_RETRY_MAX_ATTEMPTS+")":queue.length?"بانتظار الإرسال السحابي":"لا توجد تغييرات معلّقة");
   }
+  let syncQueueReviewToken=0;
+  async function reviewOrphanedSyncQueue(){
+    const target=$("syncQueueReviewResult");
+    if(!target)return;
+    if(!authUser||!supabaseClient||!cloudReady||!navigator.onLine){target.textContent="تتطلب المراجعة اتصالاً سحابياً نشطاً وحساباً مسجلاً.";return;}
+    const diagnostics=inspectSyncQueue(),owner=authUser,ownerEpoch=syncOwnerEpoch,token=++syncQueueReviewToken;
+    const localIds=new Set([...(projects||[]),...(deletedProjects||[])].map(item=>String(item?.id||"")));
+    const orphanIds=diagnostics.queue.filter(id=>!localIds.has(id));
+    if(!orphanIds.length){target.textContent="لا توجد مراجع يتيمة تحتاج إلى مقارنة سحابية.";return;}
+    target.textContent="جارٍ مقارنة "+orphanIds.length+" مرجعاً مع سجلات الحساب السحابية…";
+    try{
+      const {data:rows,error}=await supabaseClient.from("projects").select("data,deleted_at").eq("user_id",owner.id);
+      if(!isCurrentSyncOwner(owner,ownerEpoch)||token!==syncQueueReviewToken)return;
+      if(error)throw error;
+      const cloudById=new Map((rows||[]).filter(row=>row.data&&typeof row.data.id==="string").map(row=>[String(row.data.id),row]));
+      const active=[],archived=[],missing=[];
+      for(const id of orphanIds){const row=cloudById.get(id);if(!row)missing.push(id);else if(row.deleted_at)archived.push(id);else active.push(id);}
+      target.textContent="نتيجة المراجعة: "+active.length+" موجودة سحابياً ونشطة؛ "+archived.length+" موجودة في الأرشيف السحابي؛ "+missing.length+" غير موجودة في السجلات المحلية أو السحابية. لم تُجرَ أي تغييرات.";
+      target.dataset.reviewed="true";
+      target.dataset.summary=JSON.stringify({total:orphanIds.length,activeCloud:active.length,archivedCloud:archived.length,missingEverywhere:missing.length,automaticChanges:0});
+    }catch(error){
+      if(!isCurrentSyncOwner(owner,ownerEpoch)||token!==syncQueueReviewToken)return;
+      target.textContent="تعذرت المقارنة السحابية: "+String(error.message||"خطأ غير معروف")+". بقي الطابور دون تغيير.";
+      target.dataset.reviewed="false";
+    }
+  }
   function enqueueSyncQueue(ids){if(!authUser)return;const current=readSyncQueue();const next=[...new Set([...current,...ids.map(String)])].slice(-200);try{localStorage.setItem(syncQueueStorageKey(),JSON.stringify(next));syncQueueRevision++;}catch(error){setAuthStatus("تعذر حفظ قائمة المزامنة على هذا الجهاز؛ بيانات المشاريع نفسها ما زالت محفوظة محلياً.",true);}renderSyncQueue();}
   function clearSyncQueue(ownerId,revision){if(!ownerId||revision!==syncQueueRevision)return;try{localStorage.removeItem(syncQueueStorageKey(ownerId));}catch{}renderSyncQueue();}
   function scheduleQueuedSync(){if(!authUser||!cloudReady||!navigator.onLine)return;if(syncQueueTimer)clearTimeout(syncQueueTimer);const ownerId=authUser.id,ownerEpoch=syncOwnerEpoch;syncQueueTimer=setTimeout(()=>{syncQueueTimer=null;if(authUser?.id===ownerId&&syncOwnerEpoch===ownerEpoch&&cloudReady&&navigator.onLine)syncAllProjects().catch(()=>{});},SYNC_QUEUE_DEBOUNCE_MS);}
@@ -3728,6 +3754,7 @@
   $("changePasswordBtn").addEventListener("click",()=>changeAccountPassword().catch(e=>setAccountFeedback(e.message,true)));
   $("resetPasswordBtn").addEventListener("click",()=>sendPasswordReset().catch(e=>setAccountFeedback(e.message,true)));
   $("refreshSyncMonitorBtn").addEventListener("click",()=>loadSyncMonitorEvents().catch(e=>{$("syncMonitorRealtimeStatus").textContent="تعذر تحديث السجل: "+e.message;}));
+  $("reviewSyncQueueBtn").addEventListener("click",()=>reviewOrphanedSyncQueue());
   $("syncMonitorFilters").addEventListener("click",event=>{
     const button=event.target.closest("[data-sync-monitor-filter]");
     if(!button||!Object.hasOwn(syncMonitorFilterTypes,button.dataset.syncMonitorFilter))return;
