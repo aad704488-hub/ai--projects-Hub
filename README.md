@@ -174,6 +174,12 @@ HTML5 · CSS3 · Vanilla JavaScript · Local Storage · Supabase JS v2
 - Account backups support selective one-project recovery. The owner lists projects in a selected snapshot, previews one project, then restores only that row after integrity, optimistic cloud-state, ownership, and active-project quota checks. Other project rows are left untouched.
 
 
+## قياس استجابة لوحة مراقبة المزامنة
+
+- تعرض لوحة المدير زمن الذهاب والإياب لاستعلام `admin_sync_health_overview` بالمللي ثانية.
+- القياس يشمل زمن الشبكة ومعالجة الاستعلام ونقل النتيجة إلى المتصفح؛ ولا يمثل قياساً خالصاً لزمن قاعدة البيانات أو فحصاً عاماً لتوفر Supabase.
+- يُعاد القياس عند كل تحديث يدوي أو تلقائي لمؤشرات الصحة، وتظهر حالة واضحة عند فشل الطلب.
+
 ## التعافي الذاتي للمزامنة
 
 - يعمل مراقب محلي كل 15 ثانية أثناء اتصال الحساب وظهور الصفحة، ويتوقف عند تسجيل الخروج أو تبديل الحساب.
