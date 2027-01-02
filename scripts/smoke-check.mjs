@@ -846,7 +846,7 @@ await check("Personal security timeline combines account-scoped session notifica
 
 await check("Per-user Auth audit feed calls a no-argument RPC and presents events without guessing login outcomes", () => {
   assert.match(app, /async function loadMyAuthAuditEvents\(\)/);
-  assert.match(app, /if\(storageKey!==nextStorageKey\)\{\s*syncOwnerEpoch\+\+;\s*myAuthAuditRows=\[\];mySecuritySessionRows=\[\];notificationRows=\[\]/, "Sync generation and security data must reset when account scope changes");
+  assert.match(app, /if\(storageKey!==nextStorageKey\)\{\s*syncOwnerEpoch\+\+;[\s\S]*?myAuthAuditRows=\[\];mySecuritySessionRows=\[\];notificationRows=\[\]/, "Sync generation and security data must reset when account scope changes");
   assert.match(app, /rpc\("list_my_auth_audit_events"\)/);
   assert.match(app, /event_action/);
   assert.match(app, /event_user_agent/);
@@ -983,7 +983,7 @@ await check("Self-healing watchdog restarts missing reconciliation timers and sc
   assert.match(app, /function startProjectRecoveryWatchdog\(ownerId=authUser\?\.id\)/);
   assert.match(app, /projectRecoveryWatchdogTimer=setInterval\(\(\)=>\{/);
   assert.match(app, /startProjectReconciliation\(ownerId,\{preserveState:true\}\)/);
-  assert.match(app, /if\(projectRealtimeChannel&&projectRealtimeUserId===authUser\.id\)\{startProjectRecoveryWatchdog\(authUser\.id\);return;\}[\s\S]*?if\(projectRealtimeChannel&&projectRealtimeUserId!==authUser\.id\)stopProjectRealtime\(\);\s*const ownerId=authUser\.id;\s*startProjectRecoveryWatchdog\(ownerId\)/, "Watchdog must start after stale account channels are cleaned up");
+  assert.match(app, /if\(projectRealtimeChannel&&projectRealtimeUserId===authUser\.id\)\{startProjectRecoveryWatchdog\(authUser\.id\);return;\}[\s\S]*?if\(projectRealtimeChannel&&projectRealtimeUserId!==authUser\.id\)stopProjectRealtime\(\);\s*const ownerId=authUser\.id,ownerEpoch=syncOwnerEpoch;\s*startProjectRecoveryWatchdog\(ownerId\)/, "Watchdog must start after stale account channels are cleaned up");
   assert.match(app, /!projectRealtimeChannel&&!projectRealtimeReconnectTimer/);
   assert.match(app, /scheduleProjectRealtimeReconnect\(ownerId\)/);
   assert.match(app, /function stopProjectRecoveryWatchdog\(\)/);
