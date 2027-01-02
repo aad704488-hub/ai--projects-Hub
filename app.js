@@ -708,6 +708,79 @@
     if(error){setAccountFeedback("تعذر إرسال رابط الاستعادة: "+error.message,true);return;}
     setAccountFeedback("تم طلب إرسال رابط إعادة التعيين إلى "+authUser.email+".");
   }
+  function setAccountBackupFeedback(message,isError=false){
+    const el=$("accountBackupsFeedback");
+    if(el){el.textContent=message;el.classList.toggle("auth-error",Boolean(isError));}
+  }
+  async function loadAccountBackups(){
+    if(!authUser||!supabaseClient)return;
+    const ownerId=authUser.id;
+    $("accountBackupsList").innerHTML='<p class="activity-empty">جارٍ تحميل النسخ السحابية...</p>';
+    const {data,error}=await supabaseClient.from("account_backups").select("id,project_count,active_project_count,created_at").eq("user_id",ownerId).order("created_at",{ascending:false}).limit(10);
+    if(error)throw error;
+    if(!authUser||authUser.id!==ownerId)return;
+    if(!data?.length){$("accountBackupsList").innerHTML='<p class="activity-empty">لا توجد نسخ كاملة بعد. أنشئ أول نسخة لحماية مشاريع حسابك.</p>';return;}
+    $("accountBackupsList").innerHTML=data.map(row=>{
+      const date=row.created_at?new Date(row.created_at).toLocaleString("ar-DZ",{dateStyle:"medium",timeStyle:"short"}):"—";
+      return '<article class="backup-row"><div class="backup-row-main"><b>نسخة حساب كاملة</b><small>'+escapeHTML(date)+'</small><small>'+escapeHTML(String(row.active_project_count))+' مشروعاً نشطاً · '+escapeHTML(String(row.project_count-row.active_project_count))+' في سلة المحذوفات</small></div><button class="btn btn-ghost" type="button" data-account-backup-restore="'+escapeHTML(row.id)+'">استعادة الحساب</button></article>';
+    }).join("");
+    $("accountBackupsList").querySelectorAll("[data-account-backup-restore]").forEach(button=>button.addEventListener("click",()=>restoreAccountBackup(button.dataset.accountBackupRestore,button)));
+  }
+  async function createAccountBackup(){
+    if(!authUser||!supabaseClient){setAccountBackupFeedback("سجّل الدخول أولاً.",true);return;}
+    if(!navigator.onLine||!cloudReady){setAccountBackupFeedback("يلزم اتصال سحابي نشط لإنشاء النسخة.",true);return;}
+    if(syncInProgress){setAccountBackupFeedback("انتظر انتهاء المزامنة الحالية ثم أعد المحاولة.",true);return;}
+    if(syncConflicts.length){setAccountBackupFeedback("حل تعارضات المزامنة المفتوحة قبل إنشاء نسخة حساب موثوقة.",true);return;}
+    const ownerId=authUser.id,button=$("createAccountBackupBtn");button.disabled=true;
+    try{
+      await syncAllProjects();
+      if(!authUser||authUser.id!==ownerId)throw new Error("تغير الحساب أثناء إنشاء النسخة.");
+      const {data,error}=await supabaseClient.rpc("create_account_backup");
+      if(error)throw error;
+      setAccountBackupFeedback("تم إنشاء النسخة السحابية الكاملة بنجاح. يحتفظ النظام بآخر 10 نسخ.");
+      await loadAccountBackups();
+    }catch(error){setAccountBackupFeedback("تعذر إنشاء النسخة: "+(error.message||"خطأ غير معروف"),true);}
+    finally{button.disabled=false;}
+  }
+  async function restoreAccountBackup(backupId,button){
+    if(!authUser||!supabaseClient||!backupId)return;
+    if(!confirm("تحذير: ستُستبدل حالة مشاريع الحساب السحابية بهذه النسخة. ستُنقل المشاريع الحالية غير الموجودة في النسخة إلى سلة المحذوفات. لا يمكن التراجع إلا عبر نسخة أخرى. هل تريد المتابعة؟"))return;
+    const ownerId=authUser.id;button.disabled=true;
+    try{
+      const {data:token,error:tokenError}=await supabaseClient.rpc("account_backup_state_token");
+      if(tokenError)throw tokenError;
+      if(!token)throw new Error("تعذر التحقق من حالة السحابة الحالية.");
+      const {data:result,error}=await supabaseClient.rpc("restore_account_backup",{p_backup_id:backupId,p_expected_state_token:token});
+      if(error)throw error;
+      if(!authUser||authUser.id!==ownerId)throw new Error("تغير الحساب بعد تنفيذ الاستعادة.");
+      const {data:rows,error:rowsError}=await supabaseClient.from("projects").select("data,version,deleted_at").eq("user_id",ownerId);
+      if(rowsError)throw rowsError;
+      if(!authUser||authUser.id!==ownerId)return;
+      projects=[];deletedProjects=[];syncConflicts=[];
+      for(const row of rows||[]){
+        if(!row.data||typeof row.data.id!=="string")continue;
+        if(row.deleted_at)deletedProjects.push({id:row.data.id,project:row.data,deletedAt:row.deleted_at,_cloudVersion:Number(row.version),restoreRequested:false});
+        else projects.push({...row.data,_cloudVersion:Number(row.version)});
+      }
+      localStorage.setItem(storageKey,JSON.stringify(projects));saveDeletedProjects();saveSyncConflicts();
+      syncHealthState="success";syncLastSuccessAt=new Date().toISOString();localStorage.setItem(storageKey+":last-sync-success",syncLastSuccessAt);
+      render();renderTrash();renderSyncConflicts();renderSyncHealth();
+      setAccountBackupFeedback("اكتملت الاستعادة الذرّية: "+Number(result?.active_projects||0)+" مشروعاً نشطاً. تم تحديث بيانات هذا الجهاز.");
+      await loadAccountBackups();
+      $("accountBackupsDialog").close();
+      setAuthStatus("تمت استعادة نسخة الحساب الكاملة بأمان.");
+    }catch(error){
+      const message=String(error.message||"");
+      setAccountBackupFeedback(message.includes("ACCOUNT_BACKUP_CONFLICT")?"توقفت الاستعادة لأن بيانات السحابة تغيرت بعد بدء العملية. حدّث القائمة وابدأ من جديد.":"تعذرت استعادة النسخة: "+message,true);
+    }finally{button.disabled=false;}
+  }
+  $("accountBackupBtn").addEventListener("click",()=>{
+    if(!authUser||!supabaseClient){setAuthStatus("سجّل الدخول لإدارة النسخ السحابية.",true);return;}
+    $("accountBackupsDialog").showModal();setAccountBackupFeedback("");loadAccountBackups().catch(error=>setAccountBackupFeedback(error.message,true));
+  });
+  $("closeAccountBackupsBtn").addEventListener("click",()=>$("accountBackupsDialog").close());
+  $("createAccountBackupBtn").addEventListener("click",()=>createAccountBackup());
+  $("refreshAccountBackupsBtn").addEventListener("click",()=>loadAccountBackups().catch(error=>setAccountBackupFeedback(error.message,true)));
   let backupProjectId = null;
   async function openProjectBackups(projectId){
     if(!authUser || !supabaseClient){setAuthStatus("سجّل الدخول لعرض النسخ الاحتياطية.",true);return;}
