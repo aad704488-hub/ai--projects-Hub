@@ -409,7 +409,8 @@ await check("Field-level conflict merge filters sensitive fields and requires ex
   assert.match(app, /!containsSensitiveConflictData\(local\?\.\[key\]\)/);
   assert.match(app, /data-merge-choice/);
   assert.match(app, /data-merge-conflict/);
-  assert.match(app, /choice==="merge"&&!window\.confirm/);
+  assert.match(app, /choice==="merge"&&!previewConfirmed/);
+  assert.match(app, /if\(!window\.confirm\(confirmationText\)\)return/);
   assert.match(app, /Number\(row\.version\)!==Number\(conflict\.cloudVersion\)/);
   assert.match(app, /\.eq\("version",Number\(row\.version\)\)/);
   assert.match(app, /if\(!row\|\|row\.deleted_at\)/);
