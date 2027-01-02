@@ -741,3 +741,15 @@ input,select,textarea{max-width:100%}
 .admin-sync-decision-filter-actions .btn{font-size:11px;padding:7px 10px}
 @media(max-width:760px){.admin-sync-decision-filters{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:480px){.admin-sync-decision-filters{grid-template-columns:1fr}.admin-sync-decision-filter-actions{display:grid}.admin-sync-decision-filter-actions .btn{width:100%}}
+
+/* Period comparison for central sync decision audit */
+.admin-sync-decision-period{margin:12px 0;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--surface,#fff)}
+.admin-sync-period-actions{display:flex;align-items:end;gap:8px;flex-wrap:wrap}
+.admin-sync-period-actions label{display:grid;gap:4px;font-size:11px;color:var(--muted,#7b8494)}
+.admin-sync-period-actions select{padding:7px;border:1px solid var(--line);border-radius:7px;background:var(--surface,#fff);color:inherit}
+.admin-sync-period-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:10px}
+.admin-sync-period-metric{display:grid;gap:5px;padding:10px;border:1px solid var(--line);border-radius:8px}
+.admin-sync-period-metric span,.admin-sync-period-metric small{font-size:11px;color:var(--muted,#7b8494)}
+.admin-sync-period-metric strong{font-size:20px;font-variant-numeric:tabular-nums}
+@media(max-width:700px){.admin-sync-period-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:420px){.admin-sync-period-grid{grid-template-columns:1fr}.admin-sync-period-actions{display:grid}.admin-sync-period-actions button{width:100%}}
