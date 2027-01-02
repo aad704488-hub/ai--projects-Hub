@@ -1037,6 +1037,35 @@ await check("Unified sync diagnostics export is admin-only, local and excludes p
   assert.match(readme, /تقرير تشخيص المزامنة الموحد/);
 });
 
+await check("Admin sync timeline is admin-only, timestamp-grounded, chronological, read-only and aggregate-only", () => {
+  const start=app.indexOf("function buildAdminSyncTimelineReport()");
+  const end=app.indexOf("function renderAdminSyncTimelineReport()",start);
+  assert.ok(start>=0&&end>start,"Timeline report builder must exist");
+  const builder=app.slice(start,end);
+  assert.match(builder,/if\(!authUser\|\|\$\("accountRole"\)\.textContent!=="مدير"\)return null/);
+  for(const source of ["readAdminSyncLatencyHistory()","readAdminSyncLatencyAlertHistory()","readAdminSyncTrendHistory()","readAdminSyncDegradationAlertHistory()","projectReconcileLastAttemptAt","projectReconcileLastAt","buildAdminSyncRootCauseAssessment()"]) assert.ok(builder.includes(source),"Missing timeline source: "+source);
+  assert.match(builder,/const toIso=value=>/);
+  assert.match(builder,/events\.sort\(\(a,b\)=>a\.at&&b\.at\?/);
+  assert.match(builder,/timestampAvailable:false/);
+  assert.match(builder,/readOnly:true/);
+  assert.match(builder,/containsUserIds:false/);
+  assert.match(builder,/containsEmails:false/);
+  assert.match(builder,/containsProjectIds:false/);
+  assert.match(builder,/containsProjectPayloads:false/);
+  assert.match(builder,/if\(!at\|\|!Number\.isFinite\(row\?\.ms\)/);
+  assert.match(builder,/تم استبعاد لقطة اتجاه مجمّع غير صالحة/);
+  assert.doesNotMatch(builder,/\.id\b|\.email\b|\.user_id\b|projects\b|syncConflicts\b/,"Timeline must not serialize identities or project/conflict records");
+  assert.match(app,/function exportAdminSyncTimelineReport\(\)/);
+  assert.match(app,/ai-projects-hub-sync-timeline\.json/);
+  assert.match(app,/exportAdminSyncTimelineReportBtn.*exportAdminSyncTimelineReport/);
+  assert.match(app,/renderAdminSyncTimelineReport\(\)/);
+  assert.match(html,/id="exportAdminSyncTimelineReportBtn"/);
+  assert.match(html,/id="adminSyncTimelineList"/);
+  assert.match(html,/id="adminSyncTimelineSummary"/);
+  assert.match(css,/\.admin-sync-timeline-item/);
+  assert.ok(readme.includes("التسلسل الزمني لتشخيص المزامنة"));
+  assert.ok(readme.includes("لا يُنشئ أوقاتاً اصطناعية"));
+});
 await check("Self-healing watchdog restarts missing reconciliation timers and schedules realtime reconnects without resetting user failure history", () => {
   assert.match(app, /function startProjectRecoveryWatchdog\(ownerId=authUser\?\.id\)/);
   assert.match(app, /projectRecoveryWatchdogTimer=setInterval\(\(\)=>\{/);
