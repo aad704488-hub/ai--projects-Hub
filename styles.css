@@ -573,3 +573,15 @@ input,select,textarea{max-width:100%}
 .sync-monitor-filter.is-active,.sync-monitor-filter[aria-pressed="true"]{background:#e9edfb;border-color:#9aa8dc;color:#354a91;font-weight:700}
 .sync-monitor-filter:focus-visible{outline:3px solid #7187d8;outline-offset:2px}
 @media(max-width:620px){.sync-monitor-filters{gap:6px}.sync-monitor-filter{flex:1 1 auto}}
+
+
+/* Safe, accessible sync event details */
+.sync-monitor-detail-btn{justify-self:start;margin-top:3px;padding:3px 0;border:0;background:transparent;color:#5364a8;font:inherit;font-size:10px;text-decoration:underline;cursor:pointer}
+.sync-monitor-detail-btn:focus-visible{outline:2px solid #7187d8;outline-offset:3px;border-radius:3px}
+.sync-monitor-detail-btn:disabled{opacity:.45;cursor:not-allowed}
+.sync-event-detail-dialog{width:min(560px,calc(100% - 28px))}
+.sync-event-detail-list{display:grid;gap:10px;margin:14px 0}
+.sync-event-detail-list>div{display:grid;gap:4px;padding:10px;border:1px solid var(--line);border-radius:9px;background:var(--surface,#f8fafc)}
+.sync-event-detail-list dt{font-size:10px;color:var(--muted,#7b8494)}
+.sync-event-detail-list dd{margin:0;font-size:12px;line-height:1.7;overflow-wrap:anywhere;color:#354158}
+.sync-event-privacy-note{font-size:10px;line-height:1.7;color:var(--muted,#7b8494)}
