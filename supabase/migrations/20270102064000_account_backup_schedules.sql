@@ -25,8 +25,7 @@ declare v_backup_id uuid; v_snapshot jsonb; v_total integer; v_active integer; v
 begin
  if p_user_id is null or p_backup_type not in ('manual','daily','weekly') or not private.account_is_active(p_user_id) then raise exception 'Invalid or inactive backup owner' using errcode='42501'; end if;
  perform pg_advisory_xact_lock(hashtextextended(p_user_id::text,0));
- lock table public.projects in share mode;
- select coalesce(jsonb_agg(jsonb_build_object('id',p.id,'data',p.data,'deleted_at',p.deleted_at,'version',p.version) order by p.id),'[]'::jsonb),
+  select coalesce(jsonb_agg(jsonb_build_object('id',p.id,'data',p.data,'deleted_at',p.deleted_at,'version',p.version) order by p.id),'[]'::jsonb),
  count(*)::integer,count(*) filter(where p.deleted_at is null)::integer into v_snapshot,v_total,v_active
  from public.projects p where p.user_id=p_user_id;
  insert into public.account_backups(user_id,projects_snapshot,project_count,active_project_count,backup_type)
