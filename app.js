@@ -94,6 +94,60 @@
     const last=syncLastSuccessAt||stored;
     $("syncLastSuccess").textContent=last?new Date(last).toLocaleString("ar-DZ",{dateStyle:"medium",timeStyle:"short"}):"لم تتم بعد";
   }
+  let syncMonitorRows=[];
+  let syncMonitorChannel=null;
+  let syncMonitorChannelUserId=null;
+  const syncMonitorLastLogged={};
+  const syncMonitorLabels={sync_succeeded:"اكتملت المزامنة",sync_failed:"فشلت المزامنة",conflict_detected:"تم رصد تعارض",network_offline:"انقطع الاتصال",network_online:"عاد الاتصال"};
+  function renderSyncMonitorEvents(){
+    const list=$("syncMonitorEventsList");if(!list)return;
+    list.innerHTML=syncMonitorRows.length?syncMonitorRows.map(item=>{
+      const date=item.created_at?new Date(item.created_at).toLocaleString("ar-DZ",{dateStyle:"medium",timeStyle:"short"}):"—";
+      return '<article class="sync-monitor-event" data-kind="'+escapeHTML(item.event_type)+'"><span class="sync-monitor-dot"></span><div><b>'+escapeHTML(syncMonitorLabels[item.event_type]||"حدث مزامنة")+'</b><p>'+escapeHTML(item.message||"")+'</p><time>'+escapeHTML(date)+'</time></div></article>';
+    }).join(""):'<p class="activity-empty">لا توجد أحداث مزامنة مسجلة بعد.</p>';
+    const failures=syncMonitorRows.filter(x=>x.event_type==="sync_failed"||x.event_type==="conflict_detected").length;
+    $("syncMonitorSummary").textContent=failures?failures+" حالات فشل أو تعارض ضمن آخر "+syncMonitorRows.length+" حدثاً":"لا توجد حالات فشل أو تعارض ضمن السجل المعروض.";
+  }
+  async function loadSyncMonitorEvents(){
+    if(!authUser||!supabaseClient)return;
+    const ownerId=authUser.id;
+    const {data,error}=await supabaseClient.from("sync_monitor_events").select("id,event_type,message,created_at").eq("user_id",ownerId).order("created_at",{ascending:false}).limit(50);
+    if(error)throw error;if(!authUser||authUser.id!==ownerId)return;
+    syncMonitorRows=Array.isArray(data)?data:[];
+    renderSyncMonitorEvents();startSyncMonitorRealtime();
+  }
+  async function appendSyncMonitorEvent(eventType,message){
+    if(!authUser||!supabaseClient||!["sync_succeeded","sync_failed","conflict_detected","network_offline","network_online"].includes(eventType))return;
+    const ownerId=authUser.id,now=Date.now(),last=syncMonitorLastLogged[eventType]||0;
+    if(now-last<30000)return;
+    syncMonitorLastLogged[eventType]=now;
+    const {error}=await supabaseClient.from("sync_monitor_events").insert({user_id:ownerId,event_type:eventType,message:String(message||syncMonitorLabels[eventType]).slice(0,300)});
+    if(error){console.warn("Sync monitor event could not be saved:",error.message);return;}
+    if(!authUser||authUser.id!==ownerId)return;
+    const {data}=await supabaseClient.from("sync_monitor_events").select("id,event_type,message,created_at").eq("user_id",ownerId).order("created_at",{ascending:false}).limit(50);
+    if(authUser?.id===ownerId&&Array.isArray(data)){syncMonitorRows=data;renderSyncMonitorEvents();}
+    const {data:oldRows}=await supabaseClient.from("sync_monitor_events").select("id").eq("user_id",ownerId).order("created_at",{ascending:false}).range(100,500);
+    if(oldRows?.length)await supabaseClient.from("sync_monitor_events").delete().eq("user_id",ownerId).in("id",oldRows.map(x=>x.id));
+  }
+  function startSyncMonitorRealtime(){
+    if(!authUser||!supabaseClient)return;
+    if(syncMonitorChannel&&syncMonitorChannelUserId===authUser.id)return;
+    stopSyncMonitorRealtime();
+    const ownerId=authUser.id;syncMonitorChannelUserId=ownerId;
+    syncMonitorChannel=supabaseClient.channel("sync-monitor-"+ownerId)
+      .on("postgres_changes",{event:"INSERT",schema:"public",table:"sync_monitor_events",filter:"user_id=eq."+ownerId},()=>loadSyncMonitorEvents().catch(()=>{}))
+      .subscribe(status=>{
+        if((status==="CHANNEL_ERROR"||status==="TIMED_OUT")&&authUser?.id===ownerId){
+          $("syncMonitorRealtimeStatus").textContent="التحديث الفوري غير متاح؛ استخدم زر التحديث.";
+        }else if(status==="SUBSCRIBED"&&authUser?.id===ownerId){
+          $("syncMonitorRealtimeStatus").textContent="السجل يتحدث فورياً.";
+        }
+      });
+  }
+  function stopSyncMonitorRealtime(){
+    if(syncMonitorChannel&&supabaseClient)supabaseClient.removeChannel(syncMonitorChannel).catch(()=>{});
+    syncMonitorChannel=null;syncMonitorChannelUserId=null;syncMonitorRows=[];
+  }
   function setAuthStatus(message, isError=false){
     const el=$("authStatus"); if(el){el.textContent=message;el.classList.toggle("auth-error",Boolean(isError));}
   }
@@ -102,6 +156,7 @@
     $("adminPanel").hidden=!authenticatedReady || $("accountRole").textContent!=="مدير";
     $("notificationCenter").hidden=!authenticatedReady;
     if(!authenticatedReady&&notificationChannel)stopNotificationRealtime();
+    if(!authenticatedReady&&syncMonitorChannel)stopSyncMonitorRealtime();
     $("authTitle").textContent=authUser ? (mfaAuthPending?"يلزم تحقق إضافي":"الحساب متصل") : "المزامنة السحابية";
     $("authControls").hidden=Boolean(authUser);
     $("signOutBtn").hidden=!authUser;
@@ -127,6 +182,7 @@
     if(data?.account_status==="suspended"){const reason=data.account_suspension_reason||"لم يحدد المدير سبباً إضافياً.";await supabaseClient.auth.signOut();authUser=null;cloudReady=false;switchStorageScope(null);updateAuthUI();setAuthStatus("هذا الحساب موقوف حالياً. السبب: "+reason,true);return;}
     $("profileName").value=data?.full_name||authUser.user_metadata?.full_name||"";
     startNotificationRealtime();
+    loadSyncMonitorEvents().catch(e=>{$("syncMonitorRealtimeStatus").textContent="تعذر تحميل سجل المزامنة: "+e.message;});
     loadNotifications().catch(e=>setNotificationFeedback("تعذر تحميل الإشعارات: "+e.message,true));
     loadAccountQuota().catch(e=>setAccountFeedback("تعذر تحميل حصة المشاريع: "+e.message,true));
     loadAccountPlan().catch(e=>setAccountFeedback("تعذر تحميل الخطة: "+e.message,true));
@@ -1045,10 +1101,16 @@
         syncLastSuccessAt=new Date().toISOString();
         localStorage.setItem(storageKey+":last-sync-success",syncLastSuccessAt);
         syncHealthState="success";
+        appendSyncMonitorEvent("sync_succeeded","اكتملت مزامنة "+snapshot.length+" مشروعاً بنجاح.").catch(()=>{});
         setAuthStatus("تمت مزامنة "+snapshot.length+" مشروعاً؛ في السلة "+deletedProjects.length+".");
       }
     }catch(error){
-      if(authUser&&authUser.id===owner.id)syncHealthState="error";
+      if(authUser&&authUser.id===owner.id){
+        syncHealthState="error";
+        const conflict=error.code==="SYNC_CONFLICT"||String(error.message||"").includes("SYNC_CONFLICT");
+        const quota=String(error.message||"").includes("PROJECT_QUOTA_EXCEEDED");
+        appendSyncMonitorEvent(conflict?"conflict_detected":"sync_failed",conflict?"توقفت المزامنة لحماية نسخة أحدث من الاستبدال.":quota?"تجاوز عدد المشاريع الحصة السحابية المسموح بها.":"تعذرت المزامنة؛ بقيت البيانات المحلية محفوظة.").catch(()=>{});
+      }
       throw error;
     }finally{
       syncInProgress=false;
@@ -1839,6 +1901,7 @@
   $("changeEmailBtn").addEventListener("click",()=>changeAccountEmail().catch(e=>setAccountFeedback(e.message,true)));
   $("changePasswordBtn").addEventListener("click",()=>changeAccountPassword().catch(e=>setAccountFeedback(e.message,true)));
   $("resetPasswordBtn").addEventListener("click",()=>sendPasswordReset().catch(e=>setAccountFeedback(e.message,true)));
+  $("refreshSyncMonitorBtn").addEventListener("click",()=>loadSyncMonitorEvents().catch(e=>{$("syncMonitorRealtimeStatus").textContent="تعذر تحديث السجل: "+e.message;}));
   $("syncNowBtn").addEventListener("click",async()=>{
     const button=$("syncNowBtn");
     if(!authUser||!supabaseClient){setAuthStatus("سجّل الدخول أولاً لتفعيل المزامنة.",true);return;}
@@ -1861,10 +1924,12 @@
     if(authUser)setAuthStatus("لا يوجد اتصال بالإنترنت. تُحفظ التغييرات محلياً وستتمكن من المزامنة عند عودة الاتصال.",true);
     $("syncNowBtn").disabled=true;
     syncHealthState="offline";renderSyncHealth();
+    appendSyncMonitorEvent("network_offline","انقطع اتصال هذا المتصفح بالإنترنت؛ يستمر الحفظ المحلي.").catch(()=>{});
   });
   window.addEventListener("online",()=>{
     if(!authUser)return;
     setAuthStatus("عاد الاتصال بالإنترنت. جارٍ التحقق من المزامنة...");
+    appendSyncMonitorEvent("network_online","عاد اتصال هذا المتصفح بالإنترنت.").catch(()=>{});
     $("syncNowBtn").disabled=!cloudReady;
     renderSyncHealth();
     if(cloudReady&&!syncInProgress)syncAllProjects().catch(error=>setAuthStatus("تعذرت المزامنة التلقائية: "+(error.message||"خطأ اتصال"),true));
