@@ -1436,55 +1436,80 @@
     });
     return {mode:"dry-run",generatedAt:new Date().toISOString(),executionEnabled:false,backupVerified:false,plans};
   }
-  const ADMIN_SYNC_REPAIR_DECISIONS_KEY="aiProjectsHub.adminSyncRepairDecisions.v1";
-  function readAdminSyncRepairDecisions(){
-    try{
-      const value=JSON.parse(localStorage.getItem(ADMIN_SYNC_REPAIR_DECISIONS_KEY)||"[]");
-      return Array.isArray(value)?value.filter(item=>item&&["approved","rejected"].includes(item.decision)&&typeof item.title==="string"&&typeof item.reason==="string").slice(-50):[];
-    }catch{return [];}
-  }
-  function recordAdminSyncRepairDecision(planItem,decision,reason){
-    if(!authUser||$("accountRole").textContent!=="مدير")return false;
-    if(!planItem||!["approved","rejected"].includes(decision)||!String(reason||"").trim())return false;
-    const history=readAdminSyncRepairDecisions();
-    history.push({at:new Date().toISOString(),decision,title:String(planItem.title||"خطة مزامنة").slice(0,180),risk:String(planItem.risk||"غير محدد").slice(0,30),reason:String(reason).trim().slice(0,1000),executionStarted:false});
-    try{localStorage.setItem(ADMIN_SYNC_REPAIR_DECISIONS_KEY,JSON.stringify(history.slice(-50)));return true;}catch{return false;}
+  let adminSyncRepairDecisionRows=[];
+  async function loadAdminSyncRepairDecisionHistory(){
+    const list=$("adminSyncRepairDecisionHistory"),summary=$("adminSyncRepairDecisionSummary");
+    if(!list||!summary)return;
+    if(!authUser||!supabaseClient||$("accountRole").textContent!=="مدير"){
+      adminSyncRepairDecisionRows=[];
+      list.innerHTML='<p class="admin-sync-diagnostic-empty">سجل القرارات متاح للمدير النشط فقط.</p>';
+      summary.textContent="غير متاح.";
+      return;
+    }
+    const actorId=authUser.id;
+    summary.textContent="جارٍ تحميل سجل القرارات المركزي...";
+    const {data,error}=await supabaseClient.from("admin_sync_repair_decisions")
+      .select("id,decision,plan_item_id,plan_title,risk,reason,created_at")
+      .order("created_at",{ascending:false}).limit(50);
+    if(error)throw error;
+    if(!authUser||authUser.id!==actorId||$("accountRole").textContent!=="مدير")return;
+    adminSyncRepairDecisionRows=Array.isArray(data)?data:[];
+    renderAdminSyncRepairDecisionHistory();
   }
   function renderAdminSyncRepairDecisionHistory(){
     const list=$("adminSyncRepairDecisionHistory"),summary=$("adminSyncRepairDecisionSummary");
     if(!list||!summary)return;
     if(!authUser||$("accountRole").textContent!=="مدير"){
-      list.innerHTML='<p class="admin-sync-diagnostic-empty">سجل القرارات متاح للمدير فقط.</p>';
+      list.innerHTML='<p class="admin-sync-diagnostic-empty">سجل القرارات متاح للمدير النشط فقط.</p>';
       summary.textContent="غير متاح.";
       return;
     }
-    const history=readAdminSyncRepairDecisions().slice().reverse();
-    summary.textContent=history.length+" قراراً محفوظاً محلياً؛ الحد الأقصى 50 قراراً.";
-    list.innerHTML=history.length?history.map(item=>'<article class="admin-sync-decision-item"><header><b>'+escapeHTML(item.title)+'</b><span data-decision="'+item.decision+'">'+(item.decision==="approved"?"موافقة إرشادية":"رفض")+'</span></header><p>'+escapeHTML(item.reason)+'</p><small>'+escapeHTML(new Date(item.at).toLocaleString("ar-DZ"))+' · المخاطر: '+escapeHTML(item.risk)+' · لم يبدأ أي تنفيذ</small></article>').join(""):'<p class="admin-sync-diagnostic-empty">لا توجد قرارات مسجلة بعد.</p>';
+    const history=adminSyncRepairDecisionRows;
+    summary.textContent=history.length+" قراراً في السجل المركزي؛ المعروض آخر 50 قراراً.";
+    list.innerHTML=history.length?history.map(item=>'<article class="admin-sync-decision-item"><header><b>'+escapeHTML(item.plan_title)+'</b><span data-decision="'+escapeHTML(item.decision)+'">'+(item.decision==="approved"?"موافقة إرشادية":"رفض")+'</span></header><p>'+escapeHTML(item.reason)+'</p><small>'+escapeHTML(new Date(item.created_at).toLocaleString("ar-DZ"))+' · المخاطر: '+escapeHTML(item.risk)+' · لم يبدأ أي تنفيذ</small></article>').join(""):'<p class="admin-sync-diagnostic-empty">لا توجد قرارات مسجلة بعد.</p>';
   }
-  function exportAdminSyncRepairDecisionHistory(){
+  async function recordAdminSyncRepairDecision(planItem,decision,reason){
+    if(!authUser||!supabaseClient||$("accountRole").textContent!=="مدير")throw new Error("يجب تسجيل الدخول بحساب مدير نشط.");
+    if(!planItem||!["approved","rejected"].includes(decision)||String(reason||"").trim().length<5)throw new Error("القرار أو سبب القرار غير صالح.");
+    const actorId=authUser.id;
+    const {error}=await supabaseClient.from("admin_sync_repair_decisions").insert({
+      actor_user_id:actorId,
+      decision,
+      plan_item_id:String(planItem.id||"").slice(0,100),
+      plan_title:String(planItem.title||"خطة مزامنة").slice(0,180),
+      risk:["منخفض","متوسط","مرتفع"].includes(planItem.risk)?planItem.risk:"غير محدد",
+      reason:String(reason).trim().slice(0,1000)
+    });
+    if(error)throw error;
+    if(!authUser||authUser.id!==actorId)throw new Error("تغيرت جلسة المدير قبل اكتمال العملية.");
+  }
+  async function exportAdminSyncRepairDecisionHistory(){
     if(!authUser||$("accountRole").textContent!=="مدير")return;
-    const report={generatedAt:new Date().toISOString(),localOnly:true,executionEnabled:false,decisions:readAdminSyncRepairDecisions()};
+    await loadAdminSyncRepairDecisionHistory();
+    const report={generatedAt:new Date().toISOString(),source:"supabase.admin_sync_repair_decisions",central:true,executionEnabled:false,decisions:adminSyncRepairDecisionRows};
     const blob=new Blob([JSON.stringify(report,null,2)],{type:"application/json;charset=utf-8"});
     const url=URL.createObjectURL(blob),link=document.createElement("a");
     link.href=url;link.download="ai-projects-hub-sync-repair-decisions.json";
     document.body.appendChild(link);link.click();link.remove();URL.revokeObjectURL(url);
   }
-  function handleAdminSyncRepairDecision(event){
+  async function handleAdminSyncRepairDecision(event){
     const button=event.target.closest("[data-sync-repair-decision]");
-    if(!button)return;
-    if(!authUser||$("accountRole").textContent!=="مدير")return;
+    if(!button||!authUser||$("accountRole").textContent!=="مدير")return;
     const plan=buildAdminSyncRepairPlan();
     const item=plan.plans.find(row=>row.id===button.dataset.repairId);
     if(!item)return;
     const decision=button.dataset.syncRepairDecision;
-    const reason=prompt(decision==="approved"?"اكتب سبب الموافقة الإرشادية (لن يتم تنفيذ الإصلاح):":"اكتب سبب رفض الخطة:");
+    const reason=prompt(decision==="approved"?"اكتب سبب الموافقة الإرشادية (5 أحرف على الأقل؛ لن يتم تنفيذ الإصلاح):":"اكتب سبب رفض الخطة (5 أحرف على الأقل):");
     if(reason===null)return;
-    if(!reason.trim()){alert("يجب إدخال سبب القرار.");return;}
-    if(!recordAdminSyncRepairDecision(item,decision,reason)){alert("تعذر حفظ القرار محلياً.");return;}
-    renderAdminSyncRepairDecisionHistory();
-    const summary=$("adminSyncRepairPlanSummary");
-    if(summary)summary.textContent="سُجل القرار محلياً فقط؛ الموافقة لا تنفذ أي إصلاح ولا تغيّر البيانات.";
+    if(reason.trim().length<5){alert("سبب القرار يجب ألا يقل عن 5 أحرف.");return;}
+    button.disabled=true;
+    try{
+      await recordAdminSyncRepairDecision(item,decision,reason);
+      await loadAdminSyncRepairDecisionHistory();
+      const summary=$("adminSyncRepairPlanSummary");
+      if(summary)summary.textContent="سُجل القرار مركزياً في Supabase؛ الموافقة لا تنفذ أي إصلاح ولا تغيّر بيانات المشاريع.";
+    }catch(error){alert("تعذر حفظ القرار في السجل المركزي: "+(error.message||"خطأ غير معروف"));}
+    finally{button.disabled=false;}
   }
   function renderAdminSyncRepairPlan(){
     const list=$("adminSyncRepairPlanList"),summary=$("adminSyncRepairPlanSummary");
@@ -1503,6 +1528,7 @@
     list.querySelectorAll("[data-sync-repair-decision]").forEach(button=>button.addEventListener("click",handleAdminSyncRepairDecision));
     summary.textContent="خطة إرشادية فقط: "+plan.plans.length+" بنداً. لا ينفذ النظام أي إصلاح، والتحقق من النسخة الاحتياطية شرط يدوي قبل الإجراء المؤثر.";
     renderAdminSyncRepairDecisionHistory();
+    loadAdminSyncRepairDecisionHistory().catch(error=>{const historySummary=$("adminSyncRepairDecisionSummary");if(historySummary)historySummary.textContent="تعذر تحميل السجل المركزي: "+(error.message||"خطأ اتصال");});
   }
   function exportAdminSyncRepairPlan(){
     if(!authUser||$("accountRole").textContent!=="مدير")return;
@@ -3270,7 +3296,7 @@
   $("refreshAdminSyncAlertsBtn").addEventListener("click",()=>loadAdminSyncAlerts().catch(e=>setAdminSyncAlertsFeedback("تعذر تحديث التنبيهات: "+e.message,true)));
   $("runAdminSyncDiagnosticsBtn").addEventListener("click",()=>runAdminSyncDiagnostics());
   $("exportAdminSyncRepairPlanBtn").addEventListener("click",exportAdminSyncRepairPlan);
-  $("exportAdminSyncRepairDecisionHistoryBtn").addEventListener("click",exportAdminSyncRepairDecisionHistory);
+  $("exportAdminSyncRepairDecisionHistoryBtn").addEventListener("click",()=>exportAdminSyncRepairDecisionHistory().catch(error=>alert("تعذر تصدير السجل المركزي: "+(error.message||"خطأ اتصال"))));
   $("refreshAdminActivityBtn").addEventListener("click",()=>loadAdminActivityHistory().catch(e=>setAdminActivityFeedback(e.message,true)));
   $("refreshAdminAccountEventsBtn").addEventListener("click",()=>loadAdminAccountEvents().catch(e=>setAdminFeedback("تعذر تحديث سجل القرارات: "+e.message,true)));
   $("refreshNotificationsBtn").addEventListener("click",()=>loadNotifications().catch(e=>setNotificationFeedback("تعذر تحديث الإشعارات: "+e.message,true)));
