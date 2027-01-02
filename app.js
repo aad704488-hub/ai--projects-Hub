@@ -2240,6 +2240,44 @@
     const safe=sanitizeConflictData(value),raw=typeof safe==="string"?safe:JSON.stringify(safe);
     return String(raw).length>240?String(raw).slice(0,237)+"…":String(raw);
   }
+  function syncConflictArchiveKey(){return storageKey+":sync-conflict-archives";}
+  function archiveSyncConflict(conflict,choice){
+    const key=syncConflictArchiveKey(),raw=localStorage.getItem(key)||"[]";
+    let entries;try{entries=JSON.parse(raw);}catch{throw new Error("تعذر قراءة سجل النسخ الاحتياطية المحلية؛ أوقفنا الحل حفاظاً على النسخ.");}
+    if(!Array.isArray(entries))throw new Error("سجل النسخ الاحتياطية المحلية غير صالح؛ لم نغيّر البيانات.");
+    const snapshot={id:String(conflict.id),resolvedAt:new Date().toISOString(),resolution:choice,reason:String(conflict.reason||"تعارض إصدار"),cloudVersion:Number(conflict.cloudVersion),local:conflict.local||{},cloud:conflict.cloud||{}};
+    try{localStorage.setItem(key,JSON.stringify([...entries,snapshot]));}
+    catch{throw new Error("تعذر أرشفة نسختَي التعارض على هذا الجهاز بسبب مساحة التخزين. صدّر بياناتك وحرّر مساحة قبل الحل؛ لم نغيّر السحابة.");}
+  }
+  function collectConflictMergeChoices(id){
+    const choices={};
+    $("syncConflictPanel").querySelectorAll("[data-merge-choice][data-conflict-id=\""+CSS.escape(String(id))+"\"]").forEach(select=>{choices[select.dataset.mergeKey]=select.value;});
+    return choices;
+  }
+  function buildConflictMerge(conflict,mergeChoices={}){
+    const local=conflict.local||{},cloud=conflict.cloud||{},resolved={...cloud},allowed=new Set(conflictMergeableKeys(local,cloud));
+    for(const [key,source] of Object.entries(mergeChoices)){
+      if(!allowed.has(key))continue;
+      if(source==="local"&&Object.prototype.hasOwnProperty.call(local,key))resolved[key]=local[key];
+      else if(source==="local")delete resolved[key];
+    }
+    resolved.id=String(conflict.id);delete resolved._cloudVersion;return resolved;
+  }
+  function previewSyncConflictMerge(id,mergeChoices){
+    const conflict=syncConflicts.find(item=>String(item.id)===String(id));
+    const card=$("syncConflictPanel").querySelector('[data-conflict-card="'+CSS.escape(String(id))+'"]');
+    if(!conflict||!card)return;
+    const preview=card.querySelector("[data-merge-preview]"),output=card.querySelector("[data-merge-preview-content]");
+    if(!preview||!output)return;
+    const resolved=buildConflictMerge(conflict,mergeChoices);
+    const keys=conflictMergeableKeys(conflict.local||{},conflict.cloud||{});
+    const changed=keys.filter(key=>backupProjectFingerprint(conflict.local?.[key])!==backupProjectFingerprint(conflict.cloud?.[key]));
+    const localSelected=changed.filter(key=>mergeChoices[key]==="local");
+    output.textContent=JSON.stringify(sanitizeConflictData(resolved),null,2);
+    const summary=preview.querySelector("[data-merge-preview-summary]");
+    if(summary)summary.textContent="الحقول المختلفة: "+changed.length+" · ستُعتمد من المحلية: "+localSelected.length+" · من السحابية: "+(changed.length-localSelected.length)+". هذه معاينة فقط؛ لم تُحفظ أي بيانات.";
+    preview.hidden=false;preview.scrollIntoView({behavior:"smooth",block:"nearest"});
+  }
   function renderSyncConflicts(){
     const panel=$("syncConflictPanel");if(!panel)return;
     $("conflictCount").textContent=String(syncConflicts.length);
@@ -2251,12 +2289,14 @@
         const localValue=conflictValueLabel(local[key]),cloudValue=conflictValueLabel(cloud[key]);
         return '<div class="conflict-merge-row"><div><b>'+escapeHTML(key)+'</b><small>محلي: '+escapeHTML(localValue)+'</small><small>سحابي: '+escapeHTML(cloudValue)+'</small></div><label>اعتماد <select data-merge-choice data-conflict-id="'+escapeHTML(item.id)+'" data-merge-key="'+escapeHTML(key)+'"><option value="cloud">السحابي</option><option value="local">المحلي</option></select></label></div>';
       }).join("");
-      return '<article class="conflict-card" data-conflict-card="'+escapeHTML(item.id)+'"><header><div><b>'+escapeHTML(local.name||cloud.name||"مشروع")+'</b><small>'+escapeHTML(item.reason||"تعارض إصدار")+' · إصدار السحابة '+escapeHTML(String(item.cloudVersion))+(tombstone?' · المشروع محذوف سحابياً':'')+'</small></div></header><div class="conflict-columns"><section><h4>النسخة المحلية</h4>'+fields(local)+'</section><section><h4>النسخة السحابية</h4>'+fields(cloud)+'</section></div><details><summary>عرض البيانات الكاملة (مع إخفاء الحقول الحساسة)</summary><div class="conflict-columns"><pre>'+escapeHTML(JSON.stringify(sanitizeConflictData(local),null,2))+'</pre><pre>'+escapeHTML(JSON.stringify(sanitizeConflictData(cloud),null,2))+'</pre></div></details>'+(tombstone?'<p class="conflict-merge-note">لا يمكن دمج مشروع محذوف سحابياً. استعده من سلة المحذوفات أو راجع حالة الحذف أولاً.</p>':'<section class="conflict-merge"><h4>دمج مخصص حسب الحقول</h4><p>اختر مصدر كل حقل. الافتراضي هو السحابي؛ لن تُحفظ أي تغييرات قبل ضغط زر التأكيد.</p>'+mergeRows+'<footer><button class="btn btn-primary" type="button" data-merge-conflict="'+escapeHTML(item.id)+'">معاينة الدمج ثم الحفظ</button></footer></section>')+'<footer><button class="btn btn-ghost" type="button" data-keep-cloud="'+escapeHTML(item.id)+'">الاحتفاظ بالسحابية</button><button class="btn btn-primary" type="button" data-keep-local="'+escapeHTML(item.id)+'">الاحتفاظ بالمحلية</button></footer></article>';
+      return '<article class="conflict-card" data-conflict-card="'+escapeHTML(item.id)+'"><header><div><b>'+escapeHTML(local.name||cloud.name||"مشروع")+'</b><small>'+escapeHTML(item.reason||"تعارض إصدار")+' · إصدار السحابة '+escapeHTML(String(item.cloudVersion))+(tombstone?' · المشروع محذوف سحابياً':'')+'</small></div></header><div class="conflict-columns"><section><h4>النسخة المحلية</h4>'+fields(local)+'</section><section><h4>النسخة السحابية</h4>'+fields(cloud)+'</section></div><details><summary>عرض البيانات الكاملة (مع إخفاء الحقول الحساسة)</summary><div class="conflict-columns"><pre>'+escapeHTML(JSON.stringify(sanitizeConflictData(local),null,2))+'</pre><pre>'+escapeHTML(JSON.stringify(sanitizeConflictData(cloud),null,2))+'</pre></div></details>'+(tombstone?'<p class="conflict-merge-note">لا يمكن دمج مشروع محذوف سحابياً. استعده من سلة المحذوفات أو راجع حالة الحذف أولاً.</p>':'<section class="conflict-merge"><h4>دمج مخصص حسب الحقول</h4><p>اختر مصدر كل حقل. الافتراضي هو السحابي؛ اعرض المعاينة أولاً ثم أكّد الحفظ.</p>'+mergeRows+'<footer><button class="btn btn-primary" type="button" data-merge-conflict="'+escapeHTML(item.id)+'">إنشاء معاينة الدمج</button></footer><section class="conflict-merge-preview" data-merge-preview hidden><h4>معاينة النسخة الناتجة</h4><p data-merge-preview-summary></p><pre data-merge-preview-content></pre><footer><button class="btn btn-primary" type="button" data-confirm-merge="'+escapeHTML(item.id)+'">تأكيد الدمج وحفظ النسخة</button></footer></section></section>')+'<footer><button class="btn btn-ghost" type="button" data-keep-cloud="'+escapeHTML(item.id)+'">الاحتفاظ بالسحابية</button><button class="btn btn-primary" type="button" data-keep-local="'+escapeHTML(item.id)+'">الاحتفاظ بالمحلية</button></footer></article>';
     }).join(""):'<div class="trash-empty">لا توجد تعارضات معلّقة.</div>';
   }
-  async function resolveSyncConflict(id,choice,mergeChoices={}){
+  async function resolveSyncConflict(id,choice,mergeChoices={},previewConfirmed=false){
     const conflict=syncConflicts.find(x=>x.id===id);if(!conflict||!authUser||!supabaseClient)return;
-    if(choice==="merge"&&!window.confirm("سيتم إنشاء إصدار سحابي جديد وفق اختيارات الحقول. النسخ الاحتياطية السابقة لن تُحذف. هل تريد المتابعة؟"))return;
+    if(choice==="merge"&&!previewConfirmed){setAuthStatus("اعرض معاينة الدمج قبل الحفظ.",true);return;}
+    const confirmationText=choice==="cloud"?"سيتم اعتماد النسخة السحابية على هذا الجهاز. ستُؤرشف النسخة المحلية والسحابية الحاليتان أولاً. هل تريد المتابعة؟":choice==="local"?"سيتم استبدال النسخة السحابية بالنسخة المحلية. ستُؤرشف النسختان أولاً. هل تريد المتابعة؟":"سيتم حفظ الدمج بعد المعاينة. ستُؤرشف النسختان أولاً، كما سيحفظ النظام النسخة السحابية السابقة تلقائياً. هل تريد المتابعة؟";
+    if(!window.confirm(confirmationText))return;
     const ownerId=authUser.id;
     const {data:row,error}=await supabaseClient.from("projects").select("id,data,version,deleted_at").eq("id",conflict.cloudRowId).eq("user_id",ownerId).maybeSingle();
     if(error)throw error;
@@ -2283,6 +2323,7 @@
       setAuthStatus("تغيّر الإصدار السحابي. لم نحفظ الدمج؛ راجع القيم المحدثة ثم أعد التأكيد.",true);return;
     }
     if(choice==="cloud"){
+      try{archiveSyncConflict(conflict,choice);}catch(error){setAuthStatus(error.message||"تعذرت أرشفة النسخ؛ لم نعتمد التغيير.",true);return;}
       const p={...(row.data||{}),_cloudVersion:Number(row.version)};
       projects=projects.map(x=>x.id===id?p:x);if(!projects.some(x=>x.id===id))projects.unshift(p);
       syncConflicts=syncConflicts.filter(x=>x.id!==id);localStorage.setItem(storageKey,JSON.stringify(projects));saveSyncConflicts();render();renderSyncConflicts();setAuthStatus("تم اعتماد النسخة السحابية.");return;
@@ -2292,18 +2333,10 @@
       if(backupCountError)throw backupCountError;
       if(Number(count||0)>=20){setAuthStatus("توقف الحفظ الآمن: بلغ سجل المشروع الحد الحالي (20 نسخة). لم نغيّر السحابة حتى لا تُحذف أقدم نسخة تلقائياً؛ صدّر أو راجع النسخ أولاً.",true);return;}
     }
-    let resolved={...(row.data||{})};
-    if(choice==="merge"){
-      const local=conflict.local||{},allowed=new Set(conflictMergeableKeys(local,row.data||{}));
-      for(const [key,source] of Object.entries(mergeChoices)){
-        if(!allowed.has(key))continue;
-        if(source==="local"&&Object.prototype.hasOwnProperty.call(local,key))resolved[key]=local[key];
-        else if(source==="local")delete resolved[key];
-      }
-    }else if(choice==="local"){
-      resolved={...(conflict.local||{})};
-    }else return;
+    if(choice!=="merge"&&choice!=="local")return;
+    let resolved=choice==="merge"?buildConflictMerge(conflict,mergeChoices):{...(conflict.local||{})};
     resolved.id=String(id);delete resolved._cloudVersion;
+    try{archiveSyncConflict(conflict,choice);}catch(error){setAuthStatus(error.message||"تعذرت أرشفة النسخ؛ لم نعتمد التغيير.",true);return;}
     const {data:updated,error:updateError}=await supabaseClient.from("projects").update({data:resolved}).eq("id",row.id).eq("user_id",ownerId).eq("version",Number(row.version)).is("deleted_at",null).select("version");
     if(updateError)throw updateError;
     if(!authUser||authUser.id!==ownerId)return;
@@ -2484,7 +2517,15 @@
   });
   $("trashPanel").addEventListener("click",event=>{const b=event.target.closest("[data-restore]");if(b)restoreDeletedProject(b.dataset.restore);});
   $("conflictToggleBtn").addEventListener("click",()=>{currentView=currentView==="conflicts"?"all":"conflicts";$("pageTitle").textContent=currentView==="conflicts"?"تعارضات المزامنة":"كل المشاريع";render();});
-  $("syncConflictPanel").addEventListener("click",async event=>{const l=event.target.closest("[data-keep-local]"),c=event.target.closest("[data-keep-cloud]"),m=event.target.closest("[data-merge-conflict]");try{if(l)await resolveSyncConflict(l.dataset.keepLocal,"local");if(c)await resolveSyncConflict(c.dataset.keepCloud,"cloud");if(m){const choices={};$("syncConflictPanel").querySelectorAll("[data-merge-choice][data-conflict-id=\""+CSS.escape(m.dataset.mergeConflict)+"\"]").forEach(select=>{choices[select.dataset.mergeKey]=select.value;});await resolveSyncConflict(m.dataset.mergeConflict,"merge",choices);}}catch(error){setAuthStatus("تعذر حل التعارض: "+(error.message||"خطأ غير معروف"),true);}});
+  $("syncConflictPanel").addEventListener("click",async event=>{
+    const l=event.target.closest("[data-keep-local]"),c=event.target.closest("[data-keep-cloud]"),m=event.target.closest("[data-merge-conflict]"),confirmMerge=event.target.closest("[data-confirm-merge]");
+    try{
+      if(l)await resolveSyncConflict(l.dataset.keepLocal,"local");
+      if(c)await resolveSyncConflict(c.dataset.keepCloud,"cloud");
+      if(m)previewSyncConflictMerge(m.dataset.mergeConflict,collectConflictMergeChoices(m.dataset.mergeConflict));
+      if(confirmMerge)await resolveSyncConflict(confirmMerge.dataset.confirmMerge,"merge",collectConflictMergeChoices(confirmMerge.dataset.confirmMerge),true);
+    }catch(error){setAuthStatus("تعذر حل التعارض: "+(error.message||"خطأ غير معروف"),true);}
+  });
   ["searchInput","categoryFilter","statusFilter"].forEach(id=>$(id).addEventListener(id==="searchInput"?"input":"change",render));
   document.querySelectorAll(".nav-item").forEach(button=>button.addEventListener("click",()=>{
     currentView=button.dataset.view;
