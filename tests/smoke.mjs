@@ -13,6 +13,7 @@ const ids = [...html.matchAll(/\bid=["']([^"']+)["']/g)].map((m) => m[1]);
 assert.equal(ids.length, new Set(ids).size, "Duplicate HTML id attributes found");
 
 const htmlIds = new Set(ids);
+assert.ok(htmlIds.has("adminSyncDegradationAlert"), "Missing sync degradation alert UI");
 const lookups = [...app.matchAll(/\$\(["']([^"']+)["']\)/g), ...attachments.matchAll(/\$\(["']([^"']+)["']\)/g)].map((m) => m[1]);
 const missing = [...new Set(lookups)].filter((id) => !htmlIds.has(id));
 assert.deepEqual(missing, [], "JavaScript references missing HTML elements");
