@@ -160,7 +160,7 @@ HTML5 · CSS3 · Vanilla JavaScript · Local Storage · Supabase JS v2
 ### Account-wide cloud backups
 
 - Authenticated users can create full account snapshots from the cloud; snapshots include active and soft-deleted project rows.
-- Each account retains at most 10 snapshots. Users can list only their own snapshots; writes and restores run through guarded RPCs.
+- Each account retains up to 10 manual, 14 daily, and 8 weekly snapshots. Users can list only their own snapshots; writes and restores run through guarded RPCs.
 - Restore is atomic and checks a server-generated state token immediately before applying changes. If cloud project data changed after the restore preview, the operation aborts rather than overwriting newer work.
 - Projects absent from the selected snapshot are moved to the recycle bin; current rows are automatically captured by the existing project-version backup trigger before changes.
 - Project attachment metadata and storage paths are preserved in the snapshot. Binary attachment objects remain in the account's private Storage bucket and are not duplicated by this database snapshot.
