@@ -245,6 +245,10 @@
           <section class="admin-sync-repair-decisions" aria-label="سجل موافقات وقرارات الإصلاح">
             <div class="admin-sync-subheading"><div><h4>سجل قرارات المدير</h4><span>توثيق مركزي للموافقة أو الرفض والسبب — متاح للمديرين النشطين</span></div><button class="btn btn-ghost" id="exportAdminSyncRepairDecisionHistoryBtn" type="button">تصدير سجل القرارات JSON</button></div>
             <p id="adminSyncRepairDecisionSummary" class="admin-sync-latency-summary" role="status" aria-live="polite">سيتم تحميل سجل القرارات من Supabase.</p>
+            <section class="admin-sync-decision-period" aria-label="التقرير الدوري لقرارات التدقيق">
+              <div class="admin-sync-subheading"><div><h4>التقرير الدوري ومقارنة الفترات</h4><span>مقارنة عدد القرارات واتجاه الموافقات والرفض والمخاطر</span></div><div class="admin-sync-period-actions"><label>الفترة<select id="adminSyncDecisionPeriod"><option value="7">آخر 7 أيام</option><option value="30" selected>آخر 30 يوماً</option><option value="90">آخر 90 يوماً</option></select></label><button class="btn btn-ghost" id="exportAdminSyncDecisionPeriodReportBtn" type="button">تصدير التقرير JSON</button></div></div>
+              <div id="adminSyncDecisionPeriodReport" aria-live="polite"><p class="admin-sync-diagnostic-empty">سيتم بناء التقرير من القرارات المحمّلة.</p></div>
+            </section>
             <div class="admin-sync-decision-filters" aria-label="عوامل تصفية سجل القرارات">
               <label>نوع القرار<select id="adminSyncDecisionFilter"><option value="all">كل القرارات</option><option value="approved">الموافقات</option><option value="rejected">الرفض</option></select></label>
               <label>مستوى المخاطر<select id="adminSyncRiskFilter"><option value="all">كل المستويات</option><option value="منخفض">منخفض</option><option value="متوسط">متوسط</option><option value="مرتفع">مرتفع</option><option value="غير محدد">غير محدد</option></select></label>
