@@ -41,6 +41,7 @@ const authAuditMigration = read("../supabase/migrations/20270102150749_move_auth
 const backupRlsMigration = read("../supabase/migrations/20270102150823_optimize_account_backup_rls_initplans.sql");
 const deviceSessionMigration = read("../supabase/migrations/20270102151034_protect_sync_device_session_lifecycle.sql");
 const backupEventsIndexMigration = read("../supabase/migrations/20270102151257_index_account_backup_events_owner_history.sql");
+const backupProjectRestoreMigration = read("../supabase/migrations/20270102067000_account_backup_single_project_restore.sql");
 
 assert.match(app, /async function syncOneProject[\s\S]*?\.eq\("version",expected\)[\s\S]*?SYNC_CONFLICT/);
 assert.match(app, /function startProjectRealtime[\s\S]*?table:"projects",filter:"user_id=eq\."\+ownerId/);
@@ -63,5 +64,13 @@ assert.match(deviceSessionMigration, /before update on public\.sync_device_sessi
 assert.match(deviceSessionMigration, /old\.ended_at is not null and new\.ended_at is distinct from old\.ended_at/i);
 assert.match(deviceSessionMigration, /sync device session identity fields are immutable/i);
 assert.match(deviceSessionMigration, /new\.last_seen_at < old\.last_seen_at/i);
+
+
+assert.match(backupProjectRestoreMigration, /md5\(coalesce\(jsonb_agg\(jsonb_build_object\('id',p\.id,'data',p\.data,'deleted_at',p\.deleted_at\) order by p\.id\)::text,'\[\]'\)\)/);
+assert.match(backupProjectRestoreMigration, /if v_token is distinct from p_expected_state_token then[\s\S]*?ACCOUNT_BACKUP_CONFLICT/);
+assert.match(backupProjectRestoreMigration, /perform pg_advisory_xact_lock\(hashtextextended\(auth\.uid\(\)::text,0\)\);lock table public\.projects in share row exclusive mode/i);
+assert.match(backupProjectRestoreMigration, /from public\.account_backups where id=p_backup_id and user_id=auth\.uid\(\) for update/i);
+assert.match(backupProjectRestoreMigration, /PROJECT_QUOTA_EXCEEDED/);
+assert.match(backupProjectRestoreMigration, /snapshot_checksum[\s\S]*?size_bytes/);
 
 console.log("AI Projects Hub smoke checks passed: " + ids.length + " unique HTML ids, " + new Set(lookups).size + " DOM lookups, local scripts and security guards.");
