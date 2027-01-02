@@ -155,3 +155,12 @@ HTML5 · CSS3 · Vanilla JavaScript · Local Storage · Supabase JS v2
 - The report intentionally excludes project payloads, project names, email addresses, and per-user rows.
 - The RPC implementation lives in the non-exposed `private` schema, checks that the caller is an active administrator, and exposes only a guarded `public.admin_sync_health_overview()` wrapper.
 - “Recent update” metrics are based on server-side `projects.updated_at`; they indicate cloud row activity, not proof that a particular device is currently online.
+
+
+### Account-wide cloud backups
+
+- Authenticated users can create full account snapshots from the cloud; snapshots include active and soft-deleted project rows.
+- Each account retains at most 10 snapshots. Users can list only their own snapshots; writes and restores run through guarded RPCs.
+- Restore is atomic and checks a server-generated state token immediately before applying changes. If cloud project data changed after the restore preview, the operation aborts rather than overwriting newer work.
+- Projects absent from the selected snapshot are moved to the recycle bin; current rows are automatically captured by the existing project-version backup trigger before changes.
+- Project attachment metadata and storage paths are preserved in the snapshot. Binary attachment objects remain in the account's private Storage bucket and are not duplicated by this database snapshot.
