@@ -106,6 +106,8 @@
   async function reviewOrphanedSyncQueue(){
     const target=$("syncQueueReviewResult");
     if(!target)return;
+    target.dataset.reviewed="false";delete target.dataset.report;
+    const exportButton=$("exportSyncQueueReviewBtn");if(exportButton)exportButton.disabled=true;
     if(!authUser||!supabaseClient||!cloudReady||!navigator.onLine){target.textContent="تتطلب المراجعة اتصالاً سحابياً نشطاً وحساباً مسجلاً.";return;}
     const diagnostics=inspectSyncQueue(),owner=authUser,ownerEpoch=syncOwnerEpoch,token=++syncQueueReviewToken;
     const localIds=new Set([...(projects||[]),...(deletedProjects||[])].map(item=>String(item?.id||"")));
