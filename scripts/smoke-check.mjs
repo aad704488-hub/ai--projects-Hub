@@ -31,7 +31,7 @@ const [html, app, attachments, config, readme, css, repairAuditMigration] = awai
   read("supabase-config.js"),
   read("README.md"),
   read("styles.css"),
-  read("supabase/migrations/20270102130000_admin_sync_repair_decision_audit.sql")
+  read("supabase/migrations/20270102140214_admin_sync_repair_decision_audit.sql")
 ]);
 
 await check("JavaScript files parse without syntax errors", () => {
