@@ -890,17 +890,19 @@ await check("Realtime diagnostics expose local reconnect, outage and reconciliat
 });
 
 await check("Aggregate sync trend history stores only bounded numeric snapshots and is included in diagnostics export", () => {
-  assert.match(app, /const ADMIN_SYNC_TREND_HISTORY_KEY="aiProjectsHub\\.adminSyncTrendHistory\\.v1"/);
-  assert.match(app, /function readAdminSyncTrendHistory\\(\\)/);
-  assert.match(app, /slice\\(-30\\)/);
-  assert.match(app, /function recordAdminSyncTrendSnapshot\\(summary\\)/);
-  assert.match(app, /recordAdminSyncTrendSnapshot\\(summary\\)/);
-  assert.match(app, /function buildAdminSyncTrendSummary\\(\\)/);
-  assert.match(app, /trend:buildAdminSyncTrendSummary\\(\\)/);
-  assert.match(html, /id="adminSyncTrendSummary"/);
-  assert.match(html, /id="adminSyncTrendList"/);
-  assert.match(css, /\\.admin-sync-trend-grid/);
-  assert.match(readme, /الاتجاه الزمني لأعطال المزامنة/);
+  for (const expected of [
+    'const ADMIN_SYNC_TREND_HISTORY_KEY="aiProjectsHub.adminSyncTrendHistory.v1"',
+    "function readAdminSyncTrendHistory()",
+    "function recordAdminSyncTrendSnapshot(summary)",
+    "recordAdminSyncTrendSnapshot(summary)",
+    "function buildAdminSyncTrendSummary()",
+    "trend:buildAdminSyncTrendSummary()"
+  ]) assert.ok(app.includes(expected), "Missing trend implementation: " + expected);
+  assert.ok(app.includes("slice(-30)"), "Trend history must be bounded to 30 samples");
+  assert.ok(html.includes('id="adminSyncTrendSummary"'));
+  assert.ok(html.includes('id="adminSyncTrendList"'));
+  assert.ok(css.includes(".admin-sync-trend-grid"));
+  assert.ok(readme.includes("الاتجاه الزمني لأعطال المزامنة"));
 });
 
 await check("Unified sync diagnostics export is admin-only, local and excludes project payloads", () => {
