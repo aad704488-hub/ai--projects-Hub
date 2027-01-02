@@ -174,6 +174,13 @@ HTML5 · CSS3 · Vanilla JavaScript · Local Storage · Supabase JS v2
 - Account backups support selective one-project recovery. The owner lists projects in a selected snapshot, previews one project, then restores only that row after integrity, optimistic cloud-state, ownership, and active-project quota checks. Other project rows are left untouched.
 
 
+## سجل قياسات استجابة المزامنة
+
+- يسجل المتصفح زمن الذهاب والإياب عند نجاح استعلام مؤشرات الصحة، ويعرض آخر 10 قياسات ومتوسطها واتجاهها التقريبي.
+- يحتفظ السجل بحد أقصى 60 قياساً محلياً في متصفح المدير، ولا يرسل هذه القياسات إلى Supabase أو يشاركها بين الأجهزة والمتصفحات.
+- مقارنة الاتجاه وصفية وليست إنذار توافر أو قياساً خالصاً لأداء قاعدة البيانات؛ قد تتأثر بالشبكة والجهاز وحجم الاستجابة.
+- لا تُسجل قياسات عند فشل طلب الصحة، ولا تُخزن بيانات الحسابات أو المشاريع ضمن سجل الأداء.
+
 ## قياس استجابة لوحة مراقبة المزامنة
 
 - تعرض لوحة المدير زمن الذهاب والإياب لاستعلام `admin_sync_health_overview` بالمللي ثانية.
