@@ -111,6 +111,17 @@
     const persistentCount=findings.filter(item=>item.kind==="persistent").length;
     return {sampleCount:samples.length,findings,summary:persistentCount?"ظهرت "+persistentCount+" إشارات متكررة تحتاج مراجعة.":findings.length?"الإشارات الحالية محدودة؛ لا تكفي وحدها لإثبات استمرار المشكلة.":"لم تظهر إشارات ضمن العتبات المحددة في هذه العينة.",persistentCount};
   }
+  function exportSyncReviewRiskReport(){
+    if(!authUser)return;
+    const history=readSyncQueueReviewHistory(authUser.id).slice(0,5);
+    if(!history.length)return;
+    const snapshots=history.slice().reverse().map(item=>({reviewedAt:item.reviewedAt||null,total:Number(item.total)||0,activeCount:Number(item.activeCount)||0,archivedCount:Number(item.archivedCount)||0,missingCount:Number(item.missingCount)||0,changes:{statusChanged:Number(item.changes?.statusChanged)||0,appeared:Number(item.changes?.appeared)||0,disappeared:Number(item.changes?.disappeared)||0}}));
+    const payload={reportType:"sync-review-risk-summary",generatedAt:new Date().toISOString(),readOnly:true,scope:"aggregate-only; current account local review history",sampleCount:history.length,priority:buildSyncReviewPriorityAssessment(history),trend:buildSyncReviewPriorityTrend(history),patterns:buildSyncReviewPatternAssessment(history),snapshots};
+    const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json;charset=utf-8"});
+    const url=URL.createObjectURL(blob),link=document.createElement("a");
+    link.href=url;link.download="ai-projects-hub-sync-risk-summary.json";
+    document.body.appendChild(link);link.click();link.remove();URL.revokeObjectURL(url);
+  }
   function renderSyncQueueReviewAnalytics(){
     const target=$("syncQueueReviewAnalytics");if(!target)return;
     target.replaceChildren();
@@ -257,6 +268,7 @@
       table.append(row);
     }
     target.append(table);
+    const exportRiskButton=document.createElement("button");exportRiskButton.type="button";exportRiskButton.className="sync-review-export-risk-btn";exportRiskButton.textContent="تصدير تقرير المخاطر والتحليل";exportRiskButton.addEventListener("click",exportSyncReviewRiskReport);target.append(exportRiskButton);
   }
   function renderSyncQueueReviewHistory(){
     renderSyncQueueReviewAnalytics();
