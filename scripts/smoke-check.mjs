@@ -67,6 +67,14 @@ await check("Application handlers cover the visible activity and recycle-bin con
   }
 });
 
+await check("Personal activity history uses user-scoped Realtime and cleans up on sign-out", () => {
+  assert.match(app, /table:"activity_logs",filter:"user_id=eq\."\+ownerId/);
+  assert.match(app, /function startAccountActivityRealtime\(\)/);
+  assert.match(app, /function stopAccountActivityRealtime\(\)/);
+  assert.match(app, /stopAccountActivityRealtime\(\);\s*accountActivityRows=\[\];/);
+  assert.match(readme, /20270102040000_enable_account_activity_realtime\.sql/);
+});
+
 await check("Supabase browser configuration contains no privileged key", () => {
   assert.match(config, /publishableKey\s*:/);
   assert.doesNotMatch(config, /service_role|sb_secret_/i);
@@ -80,7 +88,8 @@ await check("Security and cloud-recovery migrations are present", async () => {
     "20270102010000_add_project_version_backups.sql",
     "20270102012000_lock_down_project_backup_access.sql",
     "20270102020000_add_project_attachment_trash.sql",
-    "20270102030000_secure_admin_account_events_rls.sql"
+    "20270102030000_secure_admin_account_events_rls.sql",
+    "20270102040000_enable_account_activity_realtime.sql"
   ]) {
     assert.ok(files.includes(prefix), "Missing migration: " + prefix);
   }
