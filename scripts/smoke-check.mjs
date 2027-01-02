@@ -971,7 +971,7 @@ await check("Aggregate sync trend history stores only bounded numeric snapshots 
 await check("Sustained sync degradation detector requires repeated samples, records local transitions and is included in diagnostics", () => {
   for (const expected of [
     'const ADMIN_SYNC_DEGRADATION_HISTORY_KEY="aiProjectsHub.adminSyncDegradationAlertHistory.v1"',
-    "function getAdminSyncDegradationAlert(rows=readAdminSyncTrendHistory())",
+    "function getAdminSyncDegradationAlert(rows=readAdminSyncTrendHistory(),now=Date.now())",
     "samples.length<5",
     "const baselineRows=samples.slice(0,2),recentRows=samples.slice(2)",
     "spanMs<base.quality.minSpanMs",
