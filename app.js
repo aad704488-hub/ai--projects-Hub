@@ -663,7 +663,7 @@
     projectRealtimeSeenVersions.clear();
   }
   async function runProjectReconciliation(ownerId=authUser?.id){
-    if(!ownerId||!authUser||authUser.id!==ownerId||!supabaseClient||!cloudReady||!navigator.onLine||document.visibilityState!=="visible"||projectReconcileInProgress)return;
+    if(syncArchiveRestoreInProgress||!ownerId||!authUser||authUser.id!==ownerId||!supabaseClient||!cloudReady||!navigator.onLine||document.visibilityState!=="visible"||projectReconcileInProgress)return;
     projectReconcileInProgress=true;
     projectReconcileLastAttemptAt=new Date().toISOString();
     renderProjectRealtimeStatus();
@@ -725,11 +725,11 @@
     },delay);
   }
   async function refreshProjectsFromRealtime(ownerId){
-    if(!authUser||authUser.id!==ownerId||!supabaseClient||!cloudReady)return;
+    if(syncArchiveRestoreInProgress||!authUser||authUser.id!==ownerId||!supabaseClient||!cloudReady)return;
     const owner=authUser;
     const {data:rows,error}=await supabaseClient.from("projects").select("id,data,version,deleted_at").eq("user_id",ownerId);
     if(error)throw error;
-    if(!authUser||authUser.id!==ownerId)return;
+    if(syncArchiveRestoreInProgress||!authUser||authUser.id!==ownerId)return;
     const queuedIds=new Set(readSyncQueue(ownerId));
     let changed=false,conflictsAdded=0;
     for(const row of rows||[]){
@@ -1756,8 +1756,9 @@
     }
   }
   async function loadAccountProjects(user){
+    if(syncArchiveRestoreInProgress)return;
     const {data:rows,error}=await supabaseClient.from("projects").select("data,version,deleted_at").eq("user_id",user.id);
-    if(error)throw error;if(!authUser||authUser.id!==user.id)return;
+    if(error)throw error;if(syncArchiveRestoreInProgress||!authUser||authUser.id!==user.id)return;
     const local=loadProjects(),tombById=new Map(deletedProjects.map(t=>[t.id,t])),combined=new Map();
     for(const row of rows||[]){
       if(!row.data||typeof row.data.id!=="string")continue;const id=row.data.id;
@@ -2293,7 +2294,7 @@
   async function prepareSyncArchiveRestore(index,source,button){
     if(!authUser||!supabaseClient){setAuthStatus("سجّل الدخول قبل استعادة نسخة مؤرشفة.",true);return;}
     if(!navigator.onLine||!cloudReady){setAuthStatus("يلزم اتصال سحابي نشط لمعاينة الاستعادة والتحقق من الإصدار الحالي.",true);return;}
-    if(syncArchiveRestoreInProgress||syncInProgress||syncPending||syncConflicts.length||readSyncQueue(authUser.id).length){setAuthStatus("أوقف الاستعادة حتى تنتهي المزامنة ويُفرّغ طابور التغييرات وتُحل التعارضات المفتوحة.",true);return;}
+    if(syncArchiveRestoreInProgress||syncInProgress||syncPending||projectReconcileInProgress||syncConflicts.length||readSyncQueue(authUser.id).length){setAuthStatus("أوقف الاستعادة حتى تنتهي المزامنة ويُفرّغ طابور التغييرات وتُحل التعارضات المفتوحة.",true);return;}
     const archives=readSyncConflictArchives(),snapshot=archives?.[index],target=snapshot?.[source];
     if(!snapshot||!target||typeof target!=="object"||Array.isArray(target)||!snapshot.id){setAuthStatus("النسخة المؤرشفة أو بيانات المشروع غير صالحة للاستعادة.",true);return;}
     const projectId=String(snapshot.id);
@@ -2316,7 +2317,7 @@
   async function confirmSyncArchiveRestore(index,source,button){
     const key=String(index)+":"+source,preview=syncArchiveRestorePreviews.get(key);
     if(!preview||!authUser||!supabaseClient){setAuthStatus("انتهت صلاحية معاينة الاستعادة؛ أعد المعاينة.",true);return;}
-    if(syncArchiveRestoreInProgress||!navigator.onLine||!cloudReady||syncInProgress||syncPending||syncConflicts.length||readSyncQueue(preview.ownerId).length){setAuthStatus("لا يمكن الاستعادة أثناء انقطاع الاتصال أو وجود مزامنة معلّقة أو تعارض مفتوح.",true);return;}
+    if(syncArchiveRestoreInProgress||!navigator.onLine||!cloudReady||syncInProgress||syncPending||projectReconcileInProgress||syncConflicts.length||readSyncQueue(preview.ownerId).length){setAuthStatus("لا يمكن الاستعادة أثناء انقطاع الاتصال أو وجود مزامنة معلّقة أو تعارض مفتوح.",true);return;}
     if(authUser.id!==preview.ownerId||storageKey!==preview.ownerStorageKey){setAuthStatus("تغيّر الحساب؛ أعد اختيار النسخة من حسابك الحالي.",true);return;}
     const archives=readSyncConflictArchives(),snapshot=archives?.[index],target=snapshot?.[source];
     if(!snapshot||String(snapshot.id)!==preview.projectId||!target||backupProjectFingerprint(target)!==backupProjectFingerprint(preview.target)){syncArchiveRestorePreviews.delete(key);renderSyncConflicts();setAuthStatus("تغيّر سجل الأرشيف بعد المعاينة؛ أعد المعاينة.",true);return;}
