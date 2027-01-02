@@ -95,6 +95,14 @@ await check("Security and cloud-recovery migrations are present", async () => {
   }
 });
 
+await check("Activity Realtime migration is idempotent and preserves existing RLS isolation", async () => {
+  const migration = await read("supabase/migrations/20270102040000_enable_account_activity_realtime.sql");
+  assert.match(migration, /to_regclass\('public\.activity_logs'\)/);
+  assert.match(migration, /pg_publication_tables/);
+  assert.match(migration, /alter publication supabase_realtime add table public\.activity_logs/i);
+  assert.doesNotMatch(migration, /disable row level security|drop policy|create policy/i);
+});
+
 await check("README documents local-only operation and avoids automatic deployment", () => {
   assert.match(readme, /الموقع غير منشور/);
   assert.match(readme, /لا تنفّذ نشر Netlify/);
