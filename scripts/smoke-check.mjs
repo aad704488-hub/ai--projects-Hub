@@ -380,6 +380,21 @@ await check("Sync monitor Realtime ignores stale account callbacks and debounces
   assert.ok(app.includes("syncMonitorRealtimeTimer=setTimeout"));
   assert.ok(app.includes("syncMonitorLoadToken++;"));
 });
+await check("Account scope changes stop the previous device heartbeat before the next account starts", () => {
+  const start=app.indexOf("function switchStorageScope(user)");
+  const end=app.indexOf("function persist()",start);
+  const scope=app.slice(start,end);
+  assert.ok(scope.includes("syncOwnerEpoch++;"));
+  assert.ok(scope.includes("stopSyncDeviceHeartbeat();"));
+  assert.ok(scope.includes("syncDeviceSessionsLoadToken++;"));
+  assert.ok(scope.indexOf("stopSyncDeviceHeartbeat();")<scope.indexOf("storageKey = nextStorageKey;"));
+  const stop=app.slice(app.indexOf("function stopSyncDeviceHeartbeat()"),app.indexOf("function startSyncDeviceHeartbeat()"));
+  assert.ok(stop.includes("clearInterval(syncDeviceHeartbeatTimer)"));
+  assert.ok(stop.includes("syncDeviceHeartbeatOwnerId=null"));
+  assert.ok(stop.includes("syncDeviceSessionId=null"));
+  assert.ok(stop.includes("syncDeviceHeartbeatInProgress=false"));
+});
+
 await check("Device session loads reject stale account generations", () => {
   assert.ok(app.includes("let syncDeviceSessionsLoadToken = 0"));
   assert.ok(app.includes("const owner=authUser,ownerId=owner.id,ownerEpoch=syncOwnerEpoch,loadToken=++syncDeviceSessionsLoadToken"));
