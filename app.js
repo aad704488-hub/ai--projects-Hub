@@ -19,6 +19,7 @@
   let syncLastSuccessAt = null;
   let cloudReady = false;
   let adminUsersCache = [];
+  let adminSyncHealthRefreshTimer = null;
   let adminActivityRows = [];
   let accountActivityRows = [];
   let accountActivityChannel = null;
@@ -277,6 +278,7 @@
     $("notificationCenter").hidden=!authenticatedReady;
     $("syncMonitorPanel").hidden=!authenticatedReady;
     if(!authenticatedReady&&notificationChannel)stopNotificationRealtime();
+    if(!authenticatedReady)stopAdminSyncHealthAutoRefresh();
     if(!authenticatedReady&&syncMonitorChannel)stopSyncMonitorRealtime();
     if(syncDeviceHeartbeatTimer&&syncDeviceHeartbeatOwnerId!==authUser?.id)stopSyncDeviceHeartbeat();
     if(!authenticatedReady&&syncDeviceHeartbeatTimer)stopSyncDeviceHeartbeat();
@@ -317,11 +319,12 @@
     $("userSupportPanel").hidden=!authUser||isAdmin;
     $("accountRole").textContent=isAdmin?"مدير":"مستخدم";
     $("adminPanel").hidden=!isAdmin;
-    if(!isAdmin)loadMySecuritySessions().catch(e=>{$("mySecuritySessionsFeedback").textContent="تعذر تحميل الجلسات: "+e.message;});
+    if(!isAdmin){stopAdminSyncHealthAutoRefresh();loadMySecuritySessions().catch(e=>{$("mySecuritySessionsFeedback").textContent="تعذر تحميل الجلسات: "+e.message;});}
     if(isAdmin){
       loadAdminUsers().catch(e=>setAdminFeedback("تعذر تحميل المستخدمين: "+e.message,true));
       loadAdminDashboard().catch(e=>setAdminDashboardFeedback("تعذر تحميل الملخص: "+e.message,true));
       loadAdminSyncHealth().catch(e=>{$("adminSyncHealthFeedback").textContent="تعذر تحميل مؤشرات المزامنة: "+e.message;$("adminSyncHealthFeedback").classList.add("auth-error");});
+      startAdminSyncHealthAutoRefresh();
       loadAdminActivityHistory().catch(e=>setAdminActivityFeedback("تعذر تحميل سجل الأنشطة: "+e.message,true));
       loadAdminPlanRequests().catch(e=>setPlanRequestsFeedback("تعذر تحميل الطلبات: "+e.message,true));
       loadAdminPlanPricing().catch(e=>setPlanPricingFeedback("تعذر تحميل الأسعار: "+e.message,true));
@@ -578,6 +581,28 @@
   function setAdminDashboardFeedback(message,isError=false){
     const el=$("adminDashboardFeedback");
     if(el){el.textContent=message;el.classList.toggle("auth-error",Boolean(isError));}
+  }
+  function stopAdminSyncHealthAutoRefresh(){
+    if(adminSyncHealthRefreshTimer)clearInterval(adminSyncHealthRefreshTimer);
+    adminSyncHealthRefreshTimer=null;
+  }
+  function startAdminSyncHealthAutoRefresh(){
+    if(!authUser||mfaAuthPending||$("accountRole").textContent!=="مدير")return;
+    if(adminSyncHealthRefreshTimer)return;
+    adminSyncHealthRefreshTimer=setInterval(()=>{
+      if(!authUser||mfaAuthPending||$("accountRole").textContent!=="مدير"){
+        stopAdminSyncHealthAutoRefresh();
+        return;
+      }
+      if(document.visibilityState!=="visible"||!navigator.onLine)return;
+      loadAdminSyncHealth().catch(error=>{
+        const feedback=$("adminSyncHealthFeedback");
+        if(feedback){
+          feedback.textContent="تعذر التحديث التلقائي للمؤشرات: "+(error.message||"خطأ اتصال");
+          feedback.classList.add("auth-error");
+        }
+      });
+    },60000);
   }
   async function loadAdminSyncHealth(){
     if(!authUser||!supabaseClient||$("accountRole").textContent!=="مدير")return;
