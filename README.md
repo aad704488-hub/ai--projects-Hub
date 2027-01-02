@@ -147,3 +147,11 @@ HTML5 · CSS3 · Vanilla JavaScript · Local Storage · Supabase JS v2
 - Direct table access is revoked from `anon`; authenticated users receive SELECT only, with RLS enforcing administrator role and active account status. Writes remain reserved for trusted server-side functions.
 - The administrative account-event listing and account-status changes continue to use guarded SECURITY DEFINER functions.
 - Supabase Auth leaked-password protection remains a dashboard-level setting and must be enabled in Authentication security settings; it was not changed by this migration.
+
+
+### Administrative cloud activity monitor
+
+- The administrator dashboard includes aggregate cloud-activity indicators: active accounts, active and deleted cloud projects, project updates in the last 24 hours, accounts with updates in the last 15 minutes, and accounts whose active projects have not changed for 24 hours.
+- The report intentionally excludes project payloads, project names, email addresses, and per-user rows.
+- The RPC implementation lives in the non-exposed `private` schema, checks that the caller is an active administrator, and exposes only a guarded `public.admin_sync_health_overview()` wrapper.
+- “Recent update” metrics are based on server-side `projects.updated_at`; they indicate cloud row activity, not proof that a particular device is currently online.
