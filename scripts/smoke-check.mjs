@@ -430,7 +430,9 @@ await check("Cross-device Realtime ignores stale versions and deduplicates repea
 });
 
 await check("Project Realtime channel reconnects with bounded backoff and cleans up timers", () => {
-  assert.match(app, /function scheduleProjectRealtimeReconnect\(ownerId\)/);
+  assert.match(app, /function scheduleProjectRealtimeReconnect\(ownerId,ownerEpoch=syncOwnerEpoch\)/);
+  assert.match(app, /authUser\.id!==ownerId\|\|syncOwnerEpoch!==ownerEpoch\|\|!supabaseClient\|\|!cloudReady/);
+  assert.match(app, /const ownerEpoch=syncOwnerEpoch;\s*projectRecoveryWatchdogTimer=setInterval\(\(\)=>\{\s*if\(!authUser\|\|authUser\.id!==ownerId\|\|syncOwnerEpoch!==ownerEpoch\)/);
   assert.match(app, /Math\.min\(30000,1000\*Math\.pow\(2,projectRealtimeReconnectAttempt\)\)/);
   assert.match(app, /status==="CHANNEL_ERROR"\|\|status==="TIMED_OUT"\|\|status==="CLOSED"/);
   assert.match(app, /status==="SUBSCRIBED"/);
