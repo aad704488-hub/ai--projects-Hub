@@ -368,6 +368,22 @@ await check("Notification Realtime and mutations reject stale account generation
   assert.ok(app.includes("if(!isCurrentSyncOwner(owner,ownerEpoch))return;"));
   assert.ok(app.includes("await loadNotifications()"));
 });
+await check("Sync monitor Realtime ignores stale account callbacks and debounces event bursts", () => {
+  assert.ok(app.includes("let syncMonitorLoadToken = 0"));
+  assert.ok(app.includes("let syncMonitorRealtimeTimer = null"));
+  assert.ok(app.includes("const owner=authUser,ownerId=owner.id,ownerEpoch=syncOwnerEpoch,loadToken=++syncMonitorLoadToken"));
+  assert.ok(app.includes("!isCurrentSyncOwner(owner,ownerEpoch)||loadToken!==syncMonitorLoadToken"));
+  assert.ok(app.includes("if(isCurrentSyncOwner(owner,ownerEpoch))loadSyncMonitorEvents()"));
+  assert.ok(app.includes("syncMonitorRealtimeTimer=setTimeout"));
+  assert.ok(app.includes("syncMonitorLoadToken++;"));
+});
+await check("Device session loads reject stale account generations", () => {
+  assert.ok(app.includes("let syncDeviceSessionsLoadToken = 0"));
+  assert.ok(app.includes("const owner=authUser,ownerId=owner.id,ownerEpoch=syncOwnerEpoch,loadToken=++syncDeviceSessionsLoadToken"));
+  assert.ok(app.includes("!isCurrentSyncOwner(owner,ownerEpoch)||loadToken!==syncDeviceSessionsLoadToken"));
+  assert.ok(app.includes("syncDeviceSessionsLoadToken++;"));
+});
+
 
 await check("Account quota UI matches the effective database-enforced per-user quota", () => {
   assert.ok(app.includes("async function loadAccountQuota()"));
