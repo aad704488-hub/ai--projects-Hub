@@ -68,6 +68,8 @@
   let projectReconcileLastAttemptAt = null;
   let projectReconcileFailureCount = 0;
   let projectReconcileLastLoggedState = null;
+  let projectRecoveryWatchdogTimer = null;
+  let projectRecoveryLastLoggedState = "";
   function renderProjectRealtimeStatus(){
     const el=$("projectRealtimeStatus");if(!el)return;
     const labels={idle:"بانتظار تهيئة القناة",connecting:"جارٍ الاتصال بقناة المشاريع",connected:"متصل — استقبال التحديثات الفورية",reconnecting:"انقطع الاتصال — إعادة المحاولة تلقائياً",offline:"غير متصل — ستُستأنف المزامنة عند عودة الشبكة"};
@@ -660,6 +662,7 @@
   }
 
   function stopProjectRealtime(){
+    stopProjectRecoveryWatchdog();
     stopProjectReconciliation();
     if(projectRealtimeTimer){clearTimeout(projectRealtimeTimer);projectRealtimeTimer=null;}
     if(projectRealtimeReconnectTimer){clearTimeout(projectRealtimeReconnectTimer);projectRealtimeReconnectTimer=null;}
@@ -698,16 +701,18 @@
       renderProjectRealtimeStatus();
     }
   }
-  function startProjectReconciliation(ownerId=authUser?.id){
+  function startProjectReconciliation(ownerId=authUser?.id,options={}){
     if(!ownerId||!authUser||authUser.id!==ownerId||!cloudReady)return;
     if(projectReconcileTimer&&projectReconcileOwnerId===ownerId)return;
     stopProjectReconciliation();
     projectReconcileOwnerId=ownerId;
-    projectReconcileFailureCount=0;
-    projectReconcileLastError="";
-    projectReconcileLastAttemptAt=null;
-    projectReconcileLastAt=null;
-    projectReconcileLastLoggedState=null;
+    if(!options.preserveState){
+      projectReconcileFailureCount=0;
+      projectReconcileLastError="";
+      projectReconcileLastAttemptAt=null;
+      projectReconcileLastAt=null;
+      projectReconcileLastLoggedState=null;
+    }
     renderProjectRealtimeStatus();
     runProjectReconciliation(ownerId).catch(()=>{});
     projectReconcileTimer=setInterval(()=>{
@@ -719,6 +724,34 @@
     if(projectReconcileTimer)clearInterval(projectReconcileTimer);
     projectReconcileTimer=null;
     projectReconcileOwnerId=null;
+  }
+  function startProjectRecoveryWatchdog(ownerId=authUser?.id){
+    if(!ownerId||!authUser||authUser.id!==ownerId||!cloudReady||projectRecoveryWatchdogTimer)return;
+    projectRecoveryWatchdogTimer=setInterval(()=>{
+      if(!authUser||authUser.id!==ownerId){stopProjectRecoveryWatchdog();return;}
+      if(!cloudReady||!navigator.onLine||document.visibilityState!=="visible"||syncArchiveRestoreInProgress)return;
+      let action="";
+      if(!projectReconcileTimer||projectReconcileOwnerId!==ownerId){
+        startProjectReconciliation(ownerId,{preserveState:true});
+        action="reconcile_timer_restarted";
+      }else if(!projectReconcileInProgress&&projectReconcileLastAttemptAt&&Date.now()-Date.parse(projectReconcileLastAttemptAt)>130000){
+        runProjectReconciliation(ownerId).catch(()=>{});
+        action="stale_reconciliation_retried";
+      }
+      if(!projectRealtimeChannel&&!projectRealtimeReconnectTimer){
+        scheduleProjectRealtimeReconnect(ownerId);
+        if(!action)action="realtime_reconnect_scheduled";
+      }
+      if(action&&action!==projectRecoveryLastLoggedState){
+        projectRecoveryLastLoggedState=action;
+        appendSyncMonitorEvent("sync_failed","مراقب التعافي الذاتي اكتشف خللاً في دورة المزامنة ونفّذ إجراء استعادة آمن: "+action+".").catch(()=>{});
+      }else if(!action&&projectRecoveryLastLoggedState)projectRecoveryLastLoggedState="";
+    },15000);
+  }
+  function stopProjectRecoveryWatchdog(){
+    if(projectRecoveryWatchdogTimer)clearInterval(projectRecoveryWatchdogTimer);
+    projectRecoveryWatchdogTimer=null;
+    projectRecoveryLastLoggedState="";
   }
   function scheduleProjectRealtimeReconnect(ownerId){
     if(projectRealtimeReconnectTimer||!ownerId)return;
@@ -803,6 +836,7 @@
   }
   function startProjectRealtime(){
     if(!authUser||!supabaseClient||!cloudReady)return;
+    startProjectRecoveryWatchdog(authUser.id);
     if(projectRealtimeChannel&&projectRealtimeUserId===authUser.id)return;
     if(projectRealtimeReconnectTimer){clearTimeout(projectRealtimeReconnectTimer);projectRealtimeReconnectTimer=null;}
     if(projectRealtimeChannel&&projectRealtimeUserId!==authUser.id)stopProjectRealtime();
