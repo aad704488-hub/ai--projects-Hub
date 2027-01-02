@@ -857,7 +857,7 @@ await check("New sync failures and conflicts create account-scoped notifications
   assert.match(app, /metadata:\{dedupe_key:/);
   assert.match(app, /error\.code!=="23505"/);
   assert.match(app, /syncMonitorKnownEventIds=new Set\(rows\.map/);
-  assert.match(app, /if\(!firstLoad\)await notifyNewSyncMonitorEvents/);
+  assert.match(app, /if\(!firstLoad&&isCurrentSyncOwner\(owner,ownerEpoch\)\)await notifyNewSyncMonitorEvents/);
   assert.match(app, /await loadSyncMonitorEvents\(\)/);
   assert.match(app, /syncMonitorKnownOwnerId=null/);
 });
