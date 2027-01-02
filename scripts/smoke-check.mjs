@@ -417,6 +417,15 @@ await check("Device sessions show only coarse platform and browser labels", () =
   assert.match(app, /item\.device_label\|\|"متصفح ويب"/);
 });
 
+await check("Sync retry exhaustion is visible and requires a deliberate manual restart", () => {
+  assert.match(app, /retryStopped=retryOwnerMatches&&syncRetryAttempt>=SYNC_RETRY_MAX_ATTEMPTS/);
+  assert.match(app, /توقفت المحاولات التلقائية بعد /);
+  assert.match(app, /syncRetryAttempt>=SYNC_RETRY_MAX_ATTEMPTS\|\|syncRetryTimer/);
+  const manualSync=app.slice(app.indexOf('$("syncNowBtn").addEventListener("click"'),app.indexOf('window.addEventListener("offline"'));
+  assert.match(manualSync, /clearSyncRetryState\(\)/);
+  assert.ok(manualSync.indexOf("clearSyncRetryState()") < manualSync.indexOf("await syncAllProjects()"), "Manual retry must reset an exhausted retry budget before starting");
+});
+
 await check("Offline-first sync queue is durable, coalesced, and account-scoped", () => {
   assert.ok(html.includes('id="syncQueueCount"'));
   assert.ok(html.includes('id="syncQueueState"'));
