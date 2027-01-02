@@ -1,6 +1,6 @@
 (() => {
   "use strict";
-  const KEY="ai-projects-hub-v1", BUCKET="project-attachments", LIMIT=10*1024*1024, ACCOUNT_LIMIT=100*1024*1024;
+  const KEY="ai-projects-hub-v1", BUCKET="project-attachments", LIMIT=10*1024*1024, ACCOUNT_LIMIT=100*1024*1024, TUS_CHUNK_SIZE=6*1024*1024;
   const mimeByExt={pdf:"application/pdf",png:"image/png",jpg:"image/jpeg",jpeg:"image/jpeg",webp:"image/webp",txt:"text/plain",csv:"text/csv",doc:"application/msword",docx:"application/vnd.openxmlformats-officedocument.wordprocessingml.document",xls:"application/vnd.ms-excel",xlsx:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",ppt:"application/vnd.ms-powerpoint",pptx:"application/vnd.openxmlformats-officedocument.presentationml.presentation"};
   const $=id=>document.getElementById(id);
   let client=null,user=null,projectId=null,existing=[],pending=[],removed=[];
@@ -12,6 +12,69 @@
     client.auth.onAuthStateChange((_e,s)=>{user=s&&s.user||null;});
   }
   function getStorageKey(){return window.AIHUB_STORAGE_KEY||KEY+":guest";}
+  function uploadQueueKey(){return KEY+":resumable-uploads:"+(user?.id||"guest")+":"+String(projectId||"");}
+  function readUploadQueue(){try{const rows=JSON.parse(localStorage.getItem(uploadQueueKey())||"[]");return Array.isArray(rows)?rows.filter(x=>x&&typeof x.path==="string"):[];}catch{return [];}}
+  function writeUploadQueue(rows){try{if(rows.length)localStorage.setItem(uploadQueueKey(),JSON.stringify(rows));else localStorage.removeItem(uploadQueueKey());}catch{feedback("تعذر حفظ حالة الرفع على هذا الجهاز؛ لا تغلق الصفحة حتى يكتمل الرفع.",true);}}
+  function saveUploadJob(job){const rows=readUploadQueue(),index=rows.findIndex(x=>x.path===job.path);if(index>=0)rows[index]={...rows[index],...job};else rows.push(job);writeUploadQueue(rows);}
+  function removeUploadJob(path){writeUploadQueue(readUploadQueue().filter(x=>x.path!==path));}
+  function encodeTusMetadata(value){const bytes=new TextEncoder().encode(String(value));let binary="";bytes.forEach(byte=>binary+=String.fromCharCode(byte));return btoa(binary);}
+  function tusEndpoint(){
+    const parsed=new URL(cfg.url),host=parsed.hostname;
+    const projectRef=host.endsWith(".supabase.co")?host.slice(0,-".supabase.co".length):"";
+    if(!projectRef)throw new Error("تعذر تحديد عنوان الرفع المتقطع لمشروع Supabase.");
+    return "https://"+projectRef+".storage.supabase.co/storage/v1/upload/resumable";
+  }
+  async function tusHeaders(){
+    const {data,error}=await client.auth.getSession();
+    if(error)throw error;
+    const token=data.session?.access_token;
+    if(!token)throw new Error("انتهت جلسة الدخول؛ سجّل الدخول مجدداً لاستئناف الرفع.");
+    return {authorization:"Bearer "+token,apikey:cfg.publishableKey,"Tus-Resumable":"1.0.0"};
+  }
+  async function uploadResumable(job,onProgress){
+    if(!navigator.onLine)throw new Error("لا يوجد اتصال بالإنترنت. احتُفظ بحالة الرفع لاستئنافه لاحقاً.");
+    const endpoint=tusEndpoint(),headers=await tusHeaders();
+    let uploadUrl=job.uploadUrl||"",offset=0;
+    const head=async url=>fetch(url,{method:"HEAD",headers});
+    if(uploadUrl){
+      const response=await head(uploadUrl);
+      if(response.ok)offset=Number(response.headers.get("Upload-Offset")||0);
+      else if(response.status===404||response.status===410){uploadUrl="";job.uploadUrl="";job.offset=0;saveUploadJob(job);}
+      else throw new Error("تعذر استعادة جلسة الرفع (HTTP "+response.status+"). أعد المحاولة.");
+    }
+    if(!uploadUrl){
+      const metadata=[
+        "bucketName "+encodeTusMetadata(BUCKET),
+        "objectName "+encodeTusMetadata(job.path),
+        "contentType "+encodeTusMetadata(job.type||"application/octet-stream"),
+        "cacheControl "+encodeTusMetadata("3600")
+      ].join(",");
+      const response=await fetch(endpoint,{method:"POST",headers:{...headers,"Upload-Length":String(job.size),"Upload-Metadata":metadata,"x-upsert":"false"}});
+      if(!response.ok)throw new Error("تعذر بدء الرفع المتقطع (HTTP "+response.status+").");
+      const location=response.headers.get("Location");
+      if(!location)throw new Error("لم يُرجع التخزين عنوان جلسة الرفع.");
+      uploadUrl=new URL(location,endpoint).toString();
+      job.uploadUrl=uploadUrl;job.offset=0;saveUploadJob(job);offset=0;
+    }
+    if(offset>job.size)throw new Error("حالة الرفع غير متطابقة مع حجم الملف؛ أعد اختيار الملف لبدء رفع جديد.");
+    while(offset<job.size){
+      if(!navigator.onLine)throw new Error("انقطع الإنترنت. حُفظ موضع الرفع ويمكن استئنافه عند عودة الاتصال.");
+      const end=Math.min(offset+TUS_CHUNK_SIZE,job.size);
+      const response=await fetch(uploadUrl,{method:"PATCH",headers:{...headers,"Upload-Offset":String(offset),"Content-Type":"application/offset+octet-stream"},body:job.file.slice(offset,end)});
+      if(response.status===409){
+        const latest=await head(uploadUrl);
+        if(!latest.ok)throw new Error("انتهت جلسة الرفع؛ أعد المحاولة لبدء جلسة جديدة.");
+        const latestOffset=Number(latest.headers.get("Upload-Offset")||0);
+        if(latestOffset<=offset)throw new Error("تعارض في موضع الرفع؛ أعد المحاولة.");
+        offset=latestOffset;job.offset=offset;saveUploadJob(job);onProgress?.(Math.min(100,offset/job.size*100));continue;
+      }
+      if(!response.ok)throw new Error("توقف رفع جزء من الملف (HTTP "+response.status+"). ستُحفظ الجلسة للاستئناف.");
+      offset=Number(response.headers.get("Upload-Offset")||end);
+      job.offset=offset;saveUploadJob(job);onProgress?.(Math.min(100,offset/job.size*100));
+    }
+    job.uploaded=true;job.offset=job.size;job.uploadUrl="";saveUploadJob(job);onProgress?.(100);
+    return {name:job.name,path:job.path,size:job.size,type:job.type,createdAt:job.createdAt||new Date().toISOString()};
+  }
   function getProjects(){try{return JSON.parse(localStorage.getItem(getStorageKey())||"[]");}catch{return [];}}
   function saveLocal(list){localStorage.setItem(getStorageKey(),JSON.stringify(list));window.dispatchEvent(new Event("aihub:projects-updated"));}
   function safeName(name){return String(name).normalize("NFKD").replace(/[^a-zA-Z0-9._-]/g,"_").replace(/^\.+/,"").slice(-100)||"file";}
