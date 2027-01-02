@@ -177,6 +177,25 @@
     const latest=syncMonitorRows[0];
     const latestLabel=latest?(syncMonitorLabels[latest.event_type]||"حدث مزامنة"):"لا توجد أحداث";
     $("syncMonitorSummary").textContent="آخر "+syncMonitorRows.length+" حدثاً · إخفاقات: "+failures+" · تعارضات: "+conflicts+" · تغيّرات الشبكة: "+networkEvents+" · أحدث حدث: "+latestLabel;
+    renderSyncSmartAlerts();
+  }
+  function renderSyncSmartAlerts(){
+    const host=$("syncSmartAlerts");if(!host)return;
+    const failures=syncMonitorRows.filter(item=>item.event_type==="sync_failed");
+    const conflicts=syncMonitorRows.filter(item=>item.event_type==="conflict_detected");
+    const offline=syncMonitorRows.filter(item=>item.event_type==="network_offline");
+    const online=syncMonitorRows.filter(item=>item.event_type==="network_online");
+    const alerts=[];
+    if(conflicts.length)alerts.push({kind:"critical",title:"تعارضات تحتاج مراجعتك",description:"توجد تعارضات مسجلة. قارن النسخة المحلية بالسحابية قبل اعتماد أي تغيير.",count:conflicts.length,latest:conflicts[0],filter:"conflicts",action:"مراجعة التعارضات"});
+    if(failures.length>=2)alerts.push({kind:"critical",title:"إخفاقات مزامنة متكررة",description:"تكرر فشل المزامنة ضمن الأحداث المحمّلة. افحص الاتصال ثم أعد المحاولة.",count:failures.length,latest:failures[0],filter:"failures",action:"عرض الإخفاقات"});
+    else if(failures.length===1)alerts.push({kind:"warning",title:"إخفاق مزامنة مسجل",description:"لم يُسجل تكرار ضمن الأحداث الحالية؛ قد تنجح إعادة المحاولة بعد استقرار الاتصال.",count:1,latest:failures[0],filter:"failures",action:"عرض الحدث"});
+    if(!navigator.onLine||offline.length>online.length)alerts.push({kind:"info",title:"المزامنة تنتظر الاتصال",description:"الحفظ المحلي مستمر، وستُرسل التغييرات عند عودة الإنترنت.",count:Math.max(1,offline.length-online.length),latest:offline[0],filter:"network",action:"حالة الشبكة"});
+    else if(online.length)alerts.push({kind:"info",title:"عاد الاتصال بالشبكة",description:"تحقق من طابور التغييرات المعلّقة للتأكد من اكتمال الإرسال.",count:online.length,latest:online[0],filter:"network",action:"عرض أحداث الشبكة"});
+    if(!alerts.length){host.innerHTML='<p class="sync-smart-alert-empty">لا توجد تنبيهات تتطلب الانتباه حالياً. تتم مراقبة أحداث المزامنة تلقائياً.</p>';return;}
+    host.innerHTML=alerts.map(alert=>{
+      const date=alert.latest?.created_at?new Date(alert.latest.created_at).toLocaleString("ar-DZ",{dateStyle:"medium",timeStyle:"short"}):"الحالة الحالية";
+      return '<article class="sync-smart-alert is-'+alert.kind+'"><div class="sync-smart-alert-main"><b>'+escapeHTML(alert.title)+'</b><p>'+escapeHTML(alert.description)+'</p><small>'+escapeHTML(date)+'</small></div><div class="sync-smart-alert-side"><strong>'+alert.count+'</strong><button type="button" class="sync-smart-alert-action" data-smart-alert-filter="'+alert.filter+'">'+alert.action+'</button></div></article>';
+    }).join("");
   }
   function createSyncDeviceSessionId(){
     return window.crypto?.randomUUID?.()||"xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g,c=>{
