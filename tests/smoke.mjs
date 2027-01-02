@@ -73,6 +73,14 @@ assert.match(app, /function isCurrentSyncOwner\(owner,epoch\)/);
 assert.match(app, /syncOneProject\(project,owner,ownerEpoch\)/);
 assert.match(app, /if\(!isCurrentSyncOwner\(owner,ownerEpoch\)\)return/);
 assert.match(app, /localStorage\.setItem\(KEY\+":user:"\+owner\.id,JSON\.stringify\(projects\)\)/, "A stale sync must never write into the newly selected account storage scope");
+assert.match(app, /const ownerId=authUser\.id,ownerEpoch=syncOwnerEpoch;syncQueueTimer=setTimeout/);
+assert.match(app, /authUser\?\.id===ownerId&&syncOwnerEpoch===ownerEpoch&&cloudReady/);
+assert.match(app, /const owner=authUser,ownerEpoch=syncOwnerEpoch;[\s\S]*?if\(!isCurrentSyncOwner\(owner,ownerEpoch\)\)return;[\s\S]*?async function refreshProjectsFromRealtime/);
+assert.match(app, /localStorage\.setItem\(KEY\+":user:"\+owner\.id,JSON\.stringify\(projects\)\)/);
+assert.match(app, /let projectReconcileRunToken = 0/);
+assert.match(app, /runToken===projectReconcileRunToken/);
+assert.match(app, /stopProjectRealtime\(\);\s*projectReconcileRunToken\+\+;\s*projectReconcileInProgress=false/);
+assert.match(app, /syncOwnerEpoch!==ownerEpoch/);
 
 
 assert.match(authAuditMigration, /alter function public\.list_my_auth_audit_events\(\) set schema private/i);
