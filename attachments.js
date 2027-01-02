@@ -157,31 +157,29 @@
       if(!currentUser||!user||currentUser.id!==user.id){user=currentUser;feedback("تغيّر الحساب أو انتهت الجلسة. أغلق النافذة وافتح المرفقات مجدداً.",true);return;}
     }catch{feedback("تعذر التحقق من جلسة الحساب. سجّل الدخول مجدداً.",true);return;}
     const list=getProjects(),p=list.find(x=>x.id===projectId);if(!p)return;
-    $("attachmentsSave").disabled=true;feedback("جارٍ رفع الملفات وحفظ بيانات المشروع...");
-    const uploaded=[];let databaseSaved=false;
-    const removedAfterSave=removed.slice();
+    $("attachmentsSave").disabled=true;
+    const missing=pending.filter(job=>!job.uploaded&&!job.file);
+    if(missing.length){feedback("أعد اختيار الملفات المعلّقة نفسها من جهازك حتى نستأنف رفعها من موضع الانقطاع.",true);$("attachmentsSave").disabled=false;return;}
+    if(!navigator.onLine){feedback("لا يوجد اتصال بالإنترنت. بقيت الملفات في قائمة الاستئناف؛ أعد المحاولة عند عودة الاتصال.",true);$("attachmentsSave").disabled=false;return;}
+    feedback("جارٍ استئناف الرفع المتقطع وحفظ بيانات المشروع...");
+    const uploaded=[];const removedAfterSave=removed.slice();
     try{
-      for(const file of pending){
-        const ext=file.name.split(".").pop().toLowerCase();
-        const contentType=mimeByExt[ext];
-        const path=user.id+"/"+projectId+"/"+crypto.randomUUID()+"-"+safeName(file.name);
-        const {error}=await client.storage.from(BUCKET).upload(path,file,{cacheControl:"3600",upsert:false,contentType});
-        if(error)throw error;
-        uploaded.push({name:file.name,path,size:file.size,type:contentType,createdAt:new Date().toISOString()});
+      for(const job of pending){
+        const attachment=job.uploaded?{name:job.name,path:job.path,size:job.size,type:job.type,createdAt:job.createdAt||new Date().toISOString()}:await uploadResumable(job,percent=>{feedback("جارٍ رفع "+job.name+" — "+Math.round(percent)+"%.");});
+        uploaded.push(attachment);
       }
       const nextAttachments=existing.concat(uploaded);
       p.attachments=nextAttachments;p.updatedAt=new Date().toISOString();
       const trashRows=removedAfterSave.filter(a=>typeof a.path==="string"&&a.path.startsWith(user.id+"/"+projectId+"/")).map(a=>({user_id:user.id,project_id:String(projectId),storage_path:a.path,file_name:a.name,file_size:Number(a.size)||0,content_type:a.type||"application/octet-stream"}));
       if(trashRows.length){const {error}=await client.from("project_attachment_trash").upsert(trashRows,{onConflict:"user_id,storage_path",ignoreDuplicates:true});if(error)throw error;}
-      try{await persistProject(p,list);databaseSaved=true;}catch(error){if(trashRows.length)await client.from("project_attachment_trash").delete().eq("user_id",user.id).in("storage_path",trashRows.map(x=>x.storage_path));throw error;}
+      try{await persistProject(p,list);}catch(error){if(trashRows.length)await client.from("project_attachment_trash").delete().eq("user_id",user.id).in("storage_path",trashRows.map(x=>x.storage_path));throw error;}
+      pending.forEach(job=>removeUploadJob(job.path));
       await renderStorageSummary();
       existing=nextAttachments.slice();pending=[];removed=[];draw();$("attachmentPicker").value="";
       feedback(removedAfterSave.length?"تم حفظ التغييرات ونقل الملفات المُزالة إلى سلة المحذوفات.":"تم حفظ المرفقات ومزامنتها مع حسابك.");
     }catch(err){
-      if(!databaseSaved&&uploaded.length){
-        await client.storage.from(BUCKET).remove(uploaded.map(a=>a.path)).catch(()=>{});
-      }
-      feedback("تعذر إكمال العملية: "+(err.message||"خطأ غير معروف")+".",true);
+      feedback("تعذر إكمال العملية: "+(err.message||"خطأ غير معروف")+". احتُفظ بجلسة الرفع والملفات المكتملة لإعادة المحاولة دون إعادة رفع الأجزاء المنجزة.",true);
+      draw();
     }finally{$("attachmentsSave").disabled=false;}
   });
   $("openAttachmentTrashBtn").addEventListener("click",()=>openTrash());
