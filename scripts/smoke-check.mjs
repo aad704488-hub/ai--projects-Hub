@@ -110,6 +110,11 @@ await check("Admin cloud activity monitor is aggregate-only and role-protected",
   }
   assert.match(app, /async function loadAdminSyncHealth\(\)/);
   assert.match(app, /rpc\("admin_sync_health_overview"\)/);
+  assert.match(app, /const latencyStartedAt=performance\.now\(\)/);
+  assert.match(app, /performance\.now\(\)-latencyStartedAt/);
+  assert.match(app, /adminSyncHealthLatency/);
+  assert.match(html, /id="adminSyncHealthLatency"/);
+  assert.match(html, /زمن استجابة استعلام الصحة \(ذهاب وعودة\)/);
   assert.match(app, /function startAdminSyncHealthAutoRefresh\(\)/);
   assert.match(app, /adminSyncHealthRefreshTimer=setInterval\([\s\S]*?\},60000\)/, "Admin health metrics should refresh every 60 seconds");
   assert.match(app, /document\.visibilityState!=="visible"\|\|!navigator\.onLine/, "Background tabs and offline clients must skip refreshes");
