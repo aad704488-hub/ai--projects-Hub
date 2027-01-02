@@ -647,6 +647,25 @@ await check("Local conflict archive centre is account-scoped, read-only, compara
   assert.match(css, /\.conflict-archive-diff/);
 });
 
+await check("Archived conflict restore requires preview, fresh cloud version, local fingerprint, and pre-restore backups", () => {
+  assert.match(app, /const syncArchiveRestorePreviews = new Map\(\)/);
+  assert.match(app, /async function prepareSyncArchiveRestore\(index,source,button\)/);
+  assert.match(app, /async function confirmSyncArchiveRestore\(index,source,button\)/);
+  assert.match(app, /data-prepare-archive-restore=/);
+  assert.match(app, /data-confirm-archive-restore=/);
+  assert.match(app, /Number\(row\.version\)!==preview\.cloudVersion/);
+  assert.match(app, /backupProjectFingerprint\(currentLocal\|\|\{\}\)!==preview\.localFingerprint/);
+  assert.match(app, /archiveSyncConflict\(\{id:preview\.projectId,reason:/);
+  assert.match(app, /from\("project_backups"\)/);
+  assert.match(app, /\.eq\("version",Number\(row\.version\)\)/);
+  assert.match(app, /\.is\("deleted_at",null\)\.select\("version"\)/);
+  assert.match(app, /if\(!updated\|\|updated\.length!==1\)/);
+  assert.match(app, /localStorage\.setItem\(ownerStorageKey,JSON\.stringify\(nextProjects\)\)/);
+  assert.match(app, /localStorage\.setItem\(ownerStorageKey,previousLocalRaw\)/);
+  assert.match(app, /syncArchiveRestorePreviews\.clear\(\)/);
+  assert.match(app, /value\.every\(item=>item&&typeof item==="object"&&!Array\.isArray\(item\)\)/);
+  assert.match(css, /\.conflict-archive-restore-preview/);
+});
 await check("Sync monitor event details are safely rendered and provide event-specific guidance", () => {
   assert.match(app, /data-open-sync-event=/);
   assert.match(app, /syncMonitorRows\.find\(item=>String\(item\.id\)===button\.dataset\.openSyncEvent\)/);
