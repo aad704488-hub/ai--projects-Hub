@@ -179,6 +179,20 @@
     $("syncMonitorSummary").textContent="آخر "+syncMonitorRows.length+" حدثاً · إخفاقات: "+failures+" · تعارضات: "+conflicts+" · تغيّرات الشبكة: "+networkEvents+" · أحدث حدث: "+latestLabel;
     renderSyncSmartAlerts();
   }
+  function syncSmartAlertStorageKey(ownerId=authUser?.id){return KEY+":smart-sync-alerts:"+ownerId;}
+  function readSyncSmartAlertStates(){
+    if(!authUser?.id)return {};
+    try{const value=JSON.parse(localStorage.getItem(syncSmartAlertStorageKey())||"{}");return value&&typeof value==="object"&&!Array.isArray(value)?value:{};}catch{return {};}
+  }
+  function saveSyncSmartAlertStates(states){
+    if(!authUser?.id)return;
+    try{localStorage.setItem(syncSmartAlertStorageKey(),JSON.stringify(states));}catch(error){console.warn("Smart alert state could not be saved locally:",error.message);}
+  }
+  function setSyncSmartAlertReviewed(key,latestId,reviewed){
+    const states=readSyncSmartAlertStates();
+    states[key]={latestId:String(latestId||"current"),reviewed:Boolean(reviewed),updatedAt:new Date().toISOString()};
+    saveSyncSmartAlertStates(states);renderSyncSmartAlerts();
+  }
   function renderSyncSmartAlerts(){
     const host=$("syncSmartAlerts");if(!host)return;
     const failures=syncMonitorRows.filter(item=>item.event_type==="sync_failed");
@@ -186,15 +200,17 @@
     const offline=syncMonitorRows.filter(item=>item.event_type==="network_offline");
     const online=syncMonitorRows.filter(item=>item.event_type==="network_online");
     const alerts=[];
-    if(conflicts.length)alerts.push({kind:"critical",title:"تعارضات تحتاج مراجعتك",description:"توجد تعارضات مسجلة. قارن النسخة المحلية بالسحابية قبل اعتماد أي تغيير.",count:conflicts.length,latest:conflicts[0],filter:"conflicts",action:"مراجعة التعارضات"});
-    if(failures.length>=2)alerts.push({kind:"critical",title:"إخفاقات مزامنة متكررة",description:"تكرر فشل المزامنة ضمن الأحداث المحمّلة. افحص الاتصال ثم أعد المحاولة.",count:failures.length,latest:failures[0],filter:"failures",action:"عرض الإخفاقات"});
-    else if(failures.length===1)alerts.push({kind:"warning",title:"إخفاق مزامنة مسجل",description:"لم يُسجل تكرار ضمن الأحداث الحالية؛ قد تنجح إعادة المحاولة بعد استقرار الاتصال.",count:1,latest:failures[0],filter:"failures",action:"عرض الحدث"});
-    if(!navigator.onLine||offline.length>online.length)alerts.push({kind:"info",title:"المزامنة تنتظر الاتصال",description:"الحفظ المحلي مستمر، وستُرسل التغييرات عند عودة الإنترنت.",count:Math.max(1,offline.length-online.length),latest:offline[0],filter:"network",action:"حالة الشبكة"});
-    else if(online.length)alerts.push({kind:"info",title:"عاد الاتصال بالشبكة",description:"تحقق من طابور التغييرات المعلّقة للتأكد من اكتمال الإرسال.",count:online.length,latest:online[0],filter:"network",action:"عرض أحداث الشبكة"});
+    if(conflicts.length)alerts.push({key:"conflicts",kind:"critical",title:"تعارضات تحتاج مراجعتك",description:"توجد تعارضات مسجلة. قارن النسخة المحلية بالسحابية قبل اعتماد أي تغيير.",count:conflicts.length,latest:conflicts[0],filter:"conflicts",action:"مراجعة التعارضات"});
+    if(failures.length>=2)alerts.push({key:"failures",kind:"critical",title:"إخفاقات مزامنة متكررة",description:"تكرر فشل المزامنة ضمن الأحداث المحمّلة. افحص الاتصال ثم أعد المحاولة.",count:failures.length,latest:failures[0],filter:"failures",action:"عرض الإخفاقات"});
+    else if(failures.length===1)alerts.push({key:"failures",kind:"warning",title:"إخفاق مزامنة مسجل",description:"لم يُسجل تكرار ضمن الأحداث الحالية؛ قد تنجح إعادة المحاولة بعد استقرار الاتصال.",count:1,latest:failures[0],filter:"failures",action:"عرض الحدث"});
+    if(!navigator.onLine||offline.length>online.length)alerts.push({key:"network",kind:"info",title:"المزامنة تنتظر الاتصال",description:"الحفظ المحلي مستمر، وستُرسل التغييرات عند عودة الإنترنت.",count:Math.max(1,offline.length-online.length),latest:offline[0],filter:"network",action:"حالة الشبكة"});
+    else if(online.length)alerts.push({key:"network",kind:"info",title:"عاد الاتصال بالشبكة",description:"تحقق من طابور التغييرات المعلّقة للتأكد من اكتمال الإرسال.",count:online.length,latest:online[0],filter:"network",action:"عرض أحداث الشبكة"});
     if(!alerts.length){host.innerHTML='<p class="sync-smart-alert-empty">لا توجد تنبيهات تتطلب الانتباه حالياً. تتم مراقبة أحداث المزامنة تلقائياً.</p>';return;}
+    const states=readSyncSmartAlertStates();
     host.innerHTML=alerts.map(alert=>{
+      const latestId=String(alert.latest?.id||"current"),state=states[alert.key],reviewed=Boolean(state&&state.latestId===latestId&&state.reviewed);
       const date=alert.latest?.created_at?new Date(alert.latest.created_at).toLocaleString("ar-DZ",{dateStyle:"medium",timeStyle:"short"}):"الحالة الحالية";
-      return '<article class="sync-smart-alert is-'+alert.kind+'"><div class="sync-smart-alert-main"><b>'+escapeHTML(alert.title)+'</b><p>'+escapeHTML(alert.description)+'</p><small>'+escapeHTML(date)+'</small></div><div class="sync-smart-alert-side"><strong>'+alert.count+'</strong><button type="button" class="sync-smart-alert-action" data-smart-alert-filter="'+alert.filter+'">'+alert.action+'</button></div></article>';
+      return '<article class="sync-smart-alert is-'+alert.kind+(reviewed?' is-reviewed':'')+'"><div class="sync-smart-alert-main"><b>'+escapeHTML(alert.title)+'</b><p>'+escapeHTML(alert.description)+'</p><small>'+escapeHTML(date)+' · '+(reviewed?"تمت المراجعة":"تحتاج إلى متابعة")+'</small></div><div class="sync-smart-alert-side"><strong>'+alert.count+'</strong><button type="button" class="sync-smart-alert-action" data-smart-alert-filter="'+alert.filter+'">'+alert.action+'</button><button type="button" class="sync-smart-alert-review" data-smart-alert-review="'+alert.key+'" data-alert-latest="'+escapeHTML(latestId)+'">'+(reviewed?"إعادة فتح التنبيه":"تمت المراجعة")+'</button></div></article>';
     }).join("");
   }
   function createSyncDeviceSessionId(){
@@ -2441,6 +2457,8 @@
     renderSyncMonitorEvents();
   });
   $("syncSmartAlerts").addEventListener("click",event=>{
+    const reviewButton=event.target.closest("[data-smart-alert-review]");
+    if(reviewButton){const states=readSyncSmartAlertStates(),key=reviewButton.dataset.smartAlertReview,latestId=reviewButton.dataset.alertLatest,current=states[key];setSyncSmartAlertReviewed(key,latestId,!(current&&current.latestId===latestId&&current.reviewed));return;}
     const button=event.target.closest("[data-smart-alert-filter]");
     if(!button||!Object.hasOwn(syncMonitorFilterTypes,button.dataset.smartAlertFilter))return;
     syncMonitorFilter=button.dataset.smartAlertFilter;
