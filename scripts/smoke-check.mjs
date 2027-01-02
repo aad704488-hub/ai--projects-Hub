@@ -428,5 +428,39 @@ await check("Attachment UI explains resuming and displays per-file progress", ()
   assert.match(attachments, /<progress max="100" value="/);
 });
 
+
+await check("Remote project refresh notifies the attachment manager without adding a second Realtime channel", () => {
+  assert.match(app, /aihub:remote-projects-updated/);
+  assert.match(app, /window\.dispatchEvent\(new CustomEvent\("aihub:remote-projects-updated",\{detail:\{ownerId\}\}\)\)/);
+  assert.match(app, /\.on\("postgres_changes",\{event:"\*",schema:"public",table:"projects",filter:"user_id=eq\."\+ownerId\}/);
+  assert.match(attachments, /window\.addEventListener\("aihub:remote-projects-updated"/);
+  assert.match(attachments, /event\.detail\?\.ownerId!==user\.id/);
+});
+
+await check("Remote attachment metadata refresh preserves local removal edits", () => {
+  assert.match(attachments, /if\(removed\.length\)/);
+  assert.match(attachments, /وصلت تغييرات من جهاز آخر/);
+  assert.match(attachments, /existing=Array\.isArray\(project\.attachments\)/);
+  assert.match(attachments, /تم تحديث قائمة المرفقات من جهاز آخر تلقائياً/);
+});
+
+await check("Private attachments preview and download use authenticated Storage SDK methods", () => {
+  assert.match(attachments, /storage\.from\(BUCKET\)\.download\(item\.path\)/);
+  assert.match(attachments, /URL\.createObjectURL\(data\)/);
+  assert.match(attachments, /URL\.revokeObjectURL/);
+  assert.match(attachments, /attachmentPreviewDialog/);
+  assert.doesNotMatch(attachments, /getPublicUrl\(/);
+  assert.match(html, /id="attachmentPreviewDialog"/);
+  assert.match(html, /id="attachmentPreviewDownload"/);
+  assert.match(html, /data-preview-existing/);
+  assert.match(html, /data-download-existing/);
+});
+
+await check("Attachment preview revokes temporary object URLs when closed", () => {
+  assert.match(attachments, /function closeAttachmentPreview\(\)/);
+  assert.match(attachments, /attachmentPreviewDialog"\)\.addEventListener\("close"/);
+  assert.match(attachments, /if\(previewObjectUrl\)\{URL\.revokeObjectURL\(previewObjectUrl\);previewObjectUrl=null;\}/);
+});
+
 console.log("\n" + passed + " checks passed; " + failures.length + " failed.");
 if (failures.length) process.exitCode = 1;
