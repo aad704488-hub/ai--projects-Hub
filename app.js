@@ -3701,13 +3701,24 @@
     const key=syncConflictArchiveKey(),raw=localStorage.getItem(key)||"[]";
     let entries;try{entries=JSON.parse(raw);}catch{throw new Error("تعذر قراءة سجل النسخ الاحتياطية المحلية؛ أوقفنا الحل حفاظاً على النسخ.");}
     if(!Array.isArray(entries))throw new Error("سجل النسخ الاحتياطية المحلية غير صالح؛ لم نغيّر البيانات.");
-    const snapshot={id:String(conflict.id),resolvedAt:new Date().toISOString(),resolution:choice,reason:String(conflict.reason||"تعارض إصدار"),cloudVersion:Number(conflict.cloudVersion),local:conflict.local||{},cloud:conflict.cloud||{}};
+    const local=conflict.local||{},cloud=conflict.cloud||{};
+    const archiveId="sca-"+Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,10);
+    const snapshot={archiveSchemaVersion:2,archiveId,id:String(conflict.id),resolvedAt:new Date().toISOString(),resolution:choice,reason:String(conflict.reason||"تعارض إصدار"),cloudVersion:Number(conflict.cloudVersion),local,cloud,integrity:{localFingerprint:backupProjectFingerprint(local),cloudFingerprint:backupProjectFingerprint(cloud)}};
     try{localStorage.setItem(key,JSON.stringify([...entries,snapshot]));}
     catch{throw new Error("تعذر أرشفة نسختَي التعارض على هذا الجهاز بسبب مساحة التخزين. صدّر بياناتك وحرّر مساحة قبل الحل؛ لم نغيّر السحابة.");}
   }
   function readSyncConflictArchives(){
-    try{const value=JSON.parse(localStorage.getItem(syncConflictArchiveKey())||"[]");return Array.isArray(value)&&value.every(item=>item&&typeof item==="object"&&!Array.isArray(item))?value:null;}
-    catch{return null;}
+    try{
+      const value=JSON.parse(localStorage.getItem(syncConflictArchiveKey())||"[]");
+      if(!Array.isArray(value)||!value.every(item=>item&&typeof item==="object"&&!Array.isArray(item)))return null;
+      for(const item of value){
+        if(item.archiveSchemaVersion===2){
+          if(typeof item.archiveId!=="string"||!item.integrity||typeof item.integrity.localFingerprint!=="string"||typeof item.integrity.cloudFingerprint!=="string")return null;
+          if(item.integrity.localFingerprint!==backupProjectFingerprint(item.local||{})||item.integrity.cloudFingerprint!==backupProjectFingerprint(item.cloud||{}))return null;
+        }
+      }
+      return value;
+    }catch{return null;}
   }
   function downloadSyncConflictArchive(payload,filename){
     const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json"});
