@@ -88,6 +88,36 @@
       card.append(caption,strong);grid.append(card);
     }
     target.append(grid);
+    const previous=history[1]||null;
+    const alerts=[];
+    const missingNow=Number(latest.missingCount)||0,missingBefore=Number(previous?.missingCount)||0;
+    const totalNow=Number(latest.total)||0,totalBefore=Number(previous?.total)||0;
+    const missingDelta=missingNow-missingBefore,totalDelta=totalNow-totalBefore;
+    if(missingNow>0){
+      const rising=previous&&missingDelta>0;
+      alerts.push({level:rising&&missingDelta>=2?"high":"warning",title:rising?"ارتفاع المراجع غير الموجودة":"توجد مراجع غير موجودة",detail:"عدد المراجع المصنفة مفقودة في أحدث لقطة: "+missingNow+(previous?" (التغير عن المراجعة السابقة: "+(missingDelta>0?"+":"")+missingDelta+").":"؛ لا تتوفر لقطة سابقة للمقارنة.")});
+    }
+    if(previous&&totalDelta>=Math.max(3,Math.ceil(Math.max(1,totalBefore)*0.5))){
+      alerts.push({level:"high",title:"ارتفاع ملحوظ في إجمالي المراجع اليتيمة",detail:"زاد الإجمالي بمقدار "+totalDelta+" مقارنة بالمراجعة السابقة ("+totalBefore+" ← "+totalNow+")."});
+    }
+    const recentChangeTotal=recent.reduce((sum,item)=>sum+changeCount(item),0);
+    if(recentChangeTotal>=5){
+      alerts.push({level:"warning",title:"نشاط انتقالات مرتفع",detail:"سُجل "+recentChangeTotal+" انتقالاً في آخر "+recent.length+" مراجعات؛ راجع تفاصيل الظهور والاختفاء وتغير التصنيف."});
+    }
+    const alertPanel=document.createElement("section");alertPanel.className="sync-review-alerts";alertPanel.setAttribute("aria-label","تنبيهات مراجعة المزامنة");
+    const alertHeading=document.createElement("h4");alertHeading.textContent="الإنذار المبكر";alertPanel.append(alertHeading);
+    if(!alerts.length){
+      const calm=document.createElement("p");calm.className="sync-review-alert-item is-ok";calm.textContent="لا توجد مؤشرات تستدعي التنبيه وفق اللقطات المحفوظة حالياً.";alertPanel.append(calm);
+    }else{
+      for(const alert of alerts){
+        const item=document.createElement("article");item.className="sync-review-alert-item is-"+alert.level;
+        const title=document.createElement("strong");title.textContent=(alert.level==="high"?"خطورة مرتفعة: ":"تنبيه: ")+alert.title;
+        const detail=document.createElement("p");detail.textContent=alert.detail;
+        item.append(title,detail);alertPanel.append(item);
+      }
+    }
+    const disclaimer=document.createElement("p");disclaimer.className="sync-review-analytics-note";disclaimer.textContent="التنبيهات استدلالية من آخر لقطتين وسجل الانتقالات المحلي، وليست تشخيصاً نهائياً لخلل. المراجع المفقودة تحتاج إلى تحقق يدوي قبل أي إجراء.";alertPanel.append(disclaimer);
+    target.append(alertPanel);
     const heading=document.createElement("h4");heading.textContent="اتجاه إجمالي المراجع اليتيمة — آخر خمس مراجعات";target.append(heading);
     const chart=document.createElement("div");chart.className="sync-review-analytics-trend";chart.setAttribute("role","list");
     const maxTotal=Math.max(1,...recent.map(item=>Number(item.total)||0));
