@@ -1113,6 +1113,7 @@
       trend:buildAdminSyncTrendSummary(),
       degradation:getAdminSyncDegradationAlert(),
       degradationAlertHistory:readAdminSyncDegradationAlertHistory().map(row=>({at:new Date(row.at).toISOString(),state:row.state,reasons:row.reasons})),
+      rootCauseAssessment:buildAdminSyncRootCauseAssessment(),
       diagnosis
     };
   }
@@ -1349,6 +1350,39 @@
     setAdminSyncAlertsFeedback("اكتمل التحليل: "+Number(summary.total_alert_types||0).toLocaleString("ar-DZ")+" أنواع تنبيه، و"+Number(summary.total_affected_accounts||0).toLocaleString("ar-DZ")+" حالات حساب مجمّعة. آخر تحليل: "+generated+".");
     renderAdminSyncDiagnostics();
   }
+  function buildAdminSyncRootCauseAssessment(){
+    const findings=[];
+    const add=(level,title,detail,action)=>findings.push({level,title,detail,action});
+    if(!navigator.onLine){
+      add("critical","انقطاع اتصال هذا الجهاز","المتصفح يعلن أن الجهاز غير متصل بالإنترنت؛ لا يمكن استنتاج حالة خدمة Supabase من هذه الإشارة وحدها.","استعد اتصال الشبكة أولاً، ثم انتظر إعادة الاتصال التلقائية. لا تمسح التخزين المحلي.");
+    }else if(projectRealtimeStatus==="offline"||projectRealtimeStatus==="reconnecting"){
+      const outage=projectRealtimeLastDisconnectAt?Math.max(0,Date.now()-projectRealtimeLastDisconnectAt):null;
+      add(outage!==null&&outage>120000?"warning":"info","قناة Realtime غير مستقرة","حالة القناة: "+projectRealtimeStatus+(outage!==null?"؛ مدة الانقطاع الحالية نحو "+Math.round(outage/1000)+" ثانية.":".")+" هذا يرجّح مشكلة قناة أو شبكة، لكنه لا يحدد السبب النهائي.","تحقق من اتصال الجهاز وجلسة الدخول، ثم راقب عودة القناة. تجنب إنشاء قنوات إضافية أو إعادة تحميل متكرر.");
+    }
+    if(projectReconcileFailureCount>=3){
+      const error=String(projectReconcileLastError||"").toLowerCase();
+      let likely="تعذر تحديد الفئة من رسالة الخطأ المتاحة.";
+      if(/jwt|token|auth|session|401|403/.test(error))likely="قد تكون جلسة الدخول أو صلاحية الوصول منتهية.";
+      else if(/network|fetch|timeout|offline|connection/.test(error))likely="يرجح انقطاع الشبكة أو انتهاء مهلة الاتصال.";
+      else if(/429|rate|too many/.test(error))likely="قد يكون هناك حد معدل طلبات مؤقت.";
+      else if(/500|502|503|504|postgres|database|rpc/.test(error))likely="قد يكون الخلل في استجابة الخدمة أو قاعدة البيانات أو RPC.";
+      add("warning","فشل متكرر في فحص الاتساق","عدد الإخفاقات المتتالية: "+projectReconcileFailureCount+". "+likely,"تحقق من الجلسة والشبكة أولاً. إذا استمر الخطأ، راجع سجلات Supabase باستخدام وقت المحاولة؛ لا تعِد إرسال تغييرات قديمة يدوياً.");
+    }
+    const lastAttempt=projectReconcileLastAttemptAt?Date.parse(projectReconcileLastAttemptAt):null;
+    if(projectReconcileTimer&&navigator.onLine&&document.visibilityState==="visible"&&!projectReconcileInProgress&&lastAttempt&&Date.now()-lastAttempt>130000){
+      add("warning","مؤقت فحص الاتساق قد يكون متوقفاً","لم يُسجل تنفيذ محاولة فحص حديثة رغم أن الصفحة ظاهرة والاتصال متاح.","اترك مراقب الاستعادة يعمل؛ إذا لم يعد الفحص، أعد تحميل الصفحة بعد التأكد من حفظ التعديلات المحلية.");
+    }
+    const latencyAlert=getAdminSyncLatencyAlert(readAdminSyncLatencyHistory());
+    if(latencyAlert.state==="slow"){
+      add("warning","بطء في استجابة مؤشرات الصحة","متوسط آخر القياسات "+latencyAlert.recent+" ms مقابل خط أساس "+latencyAlert.baseline+" ms. القياس يشمل الشبكة والمعالجة وحجم الاستجابة.","قارن النتيجة عبر عدة فترات، وافحص الشبكة وزمن استجابة RPC. لا تعتبر البطء وحده دليلاً على خلل قاعدة البيانات.");
+    }
+    const degradation=getAdminSyncDegradationAlert();
+    if(degradation.state==="degrading"){
+      add("warning","تدهور تدريجي في المؤشرات المجمعة",degradation.reasons.join(" "),"راجع اتجاه الإخفاقات والتعارضات والحسابات ذات النشاط القديم، ثم طابق أوقات الارتفاع مع سجل أحداث المزامنة قبل اتخاذ إجراء.");
+    }
+    if(!findings.length)add("ok","لم يظهر سبب محلي واضح","الاتصال المحلي وقناة Realtime وفحص الاتساق لا تعرض حالياً مؤشراً واضحاً ضمن البيانات المتاحة.","استمر في المراقبة. النتيجة لا تثبت سلامة جميع الأجهزة أو الخدمات.");
+    return findings;
+  }
   function renderAdminSyncDiagnostics(){
     const list=$("adminSyncDiagnosticsList");
     const feedback=$("adminSyncDiagnosticsFeedback");
@@ -1362,6 +1396,7 @@
     }
     const items=[];
     const add=(level,title,detail,action)=>items.push({level,title,detail,action});
+    buildAdminSyncRootCauseAssessment().forEach(item=>add(item.level,item.title,item.detail,item.action));
     if(health){
       const events=Number(health.sync_events_24h||0);
       const failures=Number(health.sync_failures_24h||0);
