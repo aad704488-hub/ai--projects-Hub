@@ -46,6 +46,9 @@
   let projectRealtimeChannel = null;
   let projectRealtimeUserId = null;
   let projectRealtimeTimer = null;
+  let projectRealtimeReconnectTimer = null;
+  let projectRealtimeReconnectAttempt = 0;
+  const projectRealtimeSeenVersions = new Map();
   let accountProjectLimit = 10;
   let mfaFactors = [];
   let pendingMfaFactorId = null;
@@ -473,8 +476,23 @@
 
   function stopProjectRealtime(){
     if(projectRealtimeTimer){clearTimeout(projectRealtimeTimer);projectRealtimeTimer=null;}
+    if(projectRealtimeReconnectTimer){clearTimeout(projectRealtimeReconnectTimer);projectRealtimeReconnectTimer=null;}
     if(projectRealtimeChannel&&supabaseClient)supabaseClient.removeChannel(projectRealtimeChannel).catch(()=>{});
-    projectRealtimeChannel=null;projectRealtimeUserId=null;
+    projectRealtimeChannel=null;projectRealtimeUserId=null;projectRealtimeReconnectAttempt=0;
+    projectRealtimeSeenVersions.clear();
+  }
+  function scheduleProjectRealtimeReconnect(ownerId){
+    if(projectRealtimeReconnectTimer||!ownerId)return;
+    const delay=Math.min(30000,1000*Math.pow(2,projectRealtimeReconnectAttempt));
+    projectRealtimeReconnectAttempt=Math.min(projectRealtimeReconnectAttempt+1,5);
+    projectRealtimeReconnectTimer=setTimeout(()=>{
+      projectRealtimeReconnectTimer=null;
+      if(!authUser||authUser.id!==ownerId||!supabaseClient||!cloudReady)return;
+      const stale=projectRealtimeChannel;
+      projectRealtimeChannel=null;projectRealtimeUserId=null;
+      if(stale)supabaseClient.removeChannel(stale).catch(()=>{});
+      startProjectRealtime();
+    },delay);
   }
   async function refreshProjectsFromRealtime(ownerId){
     if(!authUser||authUser.id!==ownerId||!supabaseClient||!cloudReady)return;
@@ -482,32 +500,52 @@
     const {data:rows,error}=await supabaseClient.from("projects").select("id,data,version,deleted_at").eq("user_id",ownerId);
     if(error)throw error;
     if(!authUser||authUser.id!==ownerId)return;
-    let changed=false;
+    const queuedIds=new Set(readSyncQueue(ownerId));
+    let changed=false,conflictsAdded=0;
     for(const row of rows||[]){
       if(!row.data||typeof row.data.id!=="string")continue;
-      const id=row.data.id;
+      const id=row.data.id,cloudVersion=Number(row.version);
+      const seenVersion=projectRealtimeSeenVersions.get(id)||0;
+      if(Number.isFinite(cloudVersion)&&cloudVersion>seenVersion)projectRealtimeSeenVersions.set(id,cloudVersion);
       const local=projects.find(p=>p.id===id);
       const tomb=deletedProjects.find(item=>item.id===id);
+      const hasPendingLocal=queuedIds.has(id);
       if(row.deleted_at){
-        if(tomb){tomb.deletedAt=row.deleted_at;tomb._cloudVersion=Number(row.version);tomb.project={...(tomb.project||{}),...row.data};}
-        else deletedProjects.push({id,project:{...row.data},deletedAt:row.deleted_at,_cloudVersion:Number(row.version),restoreRequested:false});
-        projects=projects.filter(p=>p.id!==id);changed=true;continue;
+        if(hasPendingLocal&&local){
+          const before=syncConflicts.length;
+          recordSyncConflict(local,row,"حُذف المشروع سحابياً بينما توجد تعديلات محلية لم تُرسل؛ احتُفظ بالنسخة المحلية.");
+          if(syncConflicts.length!==before)conflictsAdded++;
+          continue;
+        }
+        if(tomb){tomb.deletedAt=row.deleted_at;tomb._cloudVersion=cloudVersion;tomb.project={...(tomb.project||{}),...row.data};}
+        else deletedProjects.push({id,project:{...row.data},deletedAt:row.deleted_at,_cloudVersion:cloudVersion,restoreRequested:false});
+        if(local){projects=projects.filter(p=>p.id!==id);changed=true;}
+        continue;
       }
       if(tomb){
         if(tomb.restoreRequested){await syncAllProjects();return;}
         continue;
       }
-      const cloud={...row.data,_cloudVersion:Number(row.version)};
+      const cloud={...row.data,_cloudVersion:cloudVersion};
       if(!local){projects.unshift(cloud);changed=true;continue;}
-      const localVersion=Number(local._cloudVersion),cloudVersion=Number(row.version);
+      const localVersion=Number(local._cloudVersion);
       if(Number.isFinite(localVersion)&&localVersion===cloudVersion)continue;
+      if(Number.isFinite(localVersion)&&Number.isFinite(cloudVersion)&&cloudVersion<localVersion)continue;
+      if(hasPendingLocal){
+        const before=syncConflicts.length;
+        recordSyncConflict(local,row,"وصل إصدار سحابي أحدث بينما توجد تعديلات محلية في قائمة الإرسال؛ لم تُستبدل البيانات المحلية.");
+        if(syncConflicts.length!==before)conflictsAdded++;
+        continue;
+      }
+      if(Number.isFinite(cloudVersion)&&(!Number.isFinite(localVersion)||cloudVersion>localVersion)){
+        projects=projects.map(p=>p.id===id?cloud:p);changed=true;continue;
+      }
       if(String(local.updatedAt||"")===String(cloud.updatedAt||"")){
         local._cloudVersion=cloudVersion;changed=true;continue;
       }
-      if(String(cloud.updatedAt||"")>String(local.updatedAt||"")){
-        projects=projects.map(p=>p.id===id?cloud:p);changed=true;continue;
-      }
-      recordSyncConflict(local,row,"وصل تعديل من جهاز آخر بينما توجد نسخة محلية أحدث أو غير متزامنة.");
+      const before=syncConflicts.length;
+      recordSyncConflict(local,row,"تعذر إثبات أن النسخة المحلية نظيفة؛ يتطلب اختلاف الإصدار مراجعة التعارض.");
+      if(syncConflicts.length!==before)conflictsAdded++;
     }
     if(!authUser||authUser.id!==owner.id)return;
     if(changed){
@@ -515,16 +553,30 @@
       saveDeletedProjects();
       render();renderTrash();renderSyncConflicts();
       setAuthStatus("تم استلام تحديثات المشاريع من جهاز آخر.");
+    }else if(conflictsAdded){
+      renderSyncConflicts();renderSyncHealth();
+      appendSyncMonitorEvent("conflict_detected","تم رصد تعارض مزامنة وارد من جهاز آخر.").catch(()=>{});
+      setAuthStatus("وصل تحديث من جهاز آخر لمشروع عليه تعديلات محلية؛ احتُفظ بالنسختين للمراجعة.",true);
     }
   }
   function startProjectRealtime(){
     if(!authUser||!supabaseClient||!cloudReady)return;
     if(projectRealtimeChannel&&projectRealtimeUserId===authUser.id)return;
-    stopProjectRealtime();
+    if(projectRealtimeReconnectTimer){clearTimeout(projectRealtimeReconnectTimer);projectRealtimeReconnectTimer=null;}
+    if(projectRealtimeChannel&&projectRealtimeUserId!==authUser.id)stopProjectRealtime();
     const ownerId=authUser.id;
     projectRealtimeUserId=ownerId;
     projectRealtimeChannel=supabaseClient.channel("user-projects-"+ownerId)
-      .on("postgres_changes",{event:"*",schema:"public",table:"projects",filter:"user_id=eq."+ownerId},()=>{
+      .on("postgres_changes",{event:"*",schema:"public",table:"projects",filter:"user_id=eq."+ownerId},payload=>{
+        if(authUser?.id!==ownerId)return;
+        const record=payload?.new||payload?.old||{};
+        const projectId=record.data?.id||record.id;
+        const version=Number(record.version);
+        if(projectId&&Number.isFinite(version)){
+          const previous=projectRealtimeSeenVersions.get(String(projectId))||0;
+          if(version<=previous)return;
+          projectRealtimeSeenVersions.set(String(projectId),version);
+        }
         if(projectRealtimeTimer)clearTimeout(projectRealtimeTimer);
         projectRealtimeTimer=setTimeout(()=>{
           projectRealtimeTimer=null;
@@ -534,8 +586,13 @@
         },450);
       })
       .subscribe(status=>{
-        if(status==="CHANNEL_ERROR"||status==="TIMED_OUT"){
-          if(authUser?.id===ownerId)setAuthStatus("الاتصال الفوري بالمشاريع غير متاح حالياً؛ ستظل المزامنة اليدوية متاحة.",true);
+        if(authUser?.id!==ownerId)return;
+        if(status==="SUBSCRIBED"){
+          projectRealtimeReconnectAttempt=0;
+          setAuthStatus("اتصال المزامنة الفورية نشط؛ ستظهر تحديثات أجهزتك الأخرى تلقائياً.");
+        }else if(status==="CHANNEL_ERROR"||status==="TIMED_OUT"||status==="CLOSED"){
+          setAuthStatus("انقطع اتصال التحديث الفوري؛ ستتم إعادة المحاولة تلقائياً مع استمرار الحفظ المحلي.",true);
+          scheduleProjectRealtimeReconnect(ownerId);
         }
       });
   }
