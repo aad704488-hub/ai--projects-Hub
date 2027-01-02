@@ -65,7 +65,57 @@
       return Array.isArray(parsed)?parsed.filter(item=>item&&item.ownerId===ownerId&&Array.isArray(item.states)).slice(0,20):[];
     }catch{return [];}
   }
+  function renderSyncQueueReviewAnalytics(){
+    const target=$("syncQueueReviewAnalytics");if(!target)return;
+    target.replaceChildren();
+    const history=authUser?readSyncQueueReviewHistory(authUser.id):[];
+    if(!authUser){target.textContent="سجّل الدخول لعرض تحليل مراجعات هذا الحساب.";return;}
+    if(!history.length){target.textContent="ستظهر المؤشرات بعد حفظ أول مراجعة سحابية ناجحة.";return;}
+    const latest=history[0],recent=history.slice(0,5);
+    const changeCount=item=>{const changes=item?.changes||{};return (Number(changes.statusChanged)||0)+(Number(changes.appeared)||0)+(Number(changes.disappeared)||0);};
+    const recentChanges=recent.reduce((sum,item)=>sum+changeCount(item),0);
+    const metrics=[
+      ["المراجعات المحفوظة",history.length+" / 20"],
+      ["إجمالي أحدث مراجعة",Number(latest.total)||0],
+      ["نشطة / مؤرشفة / مفقودة",(Number(latest.activeCount)||0)+" / "+(Number(latest.archivedCount)||0)+" / "+(Number(latest.missingCount)||0)],
+      ["التغييرات في آخر 5 مراجعات",recentChanges]
+    ];
+    const grid=document.createElement("div");grid.className="sync-review-analytics-metrics";
+    for(const [label,value] of metrics){
+      const card=document.createElement("div");card.className="sync-review-analytics-metric";
+      const caption=document.createElement("small");caption.textContent=label;
+      const strong=document.createElement("strong");strong.textContent=String(value);
+      card.append(caption,strong);grid.append(card);
+    }
+    target.append(grid);
+    const heading=document.createElement("h4");heading.textContent="اتجاه إجمالي المراجع اليتيمة — آخر خمس مراجعات";target.append(heading);
+    const chart=document.createElement("div");chart.className="sync-review-analytics-trend";chart.setAttribute("role","list");
+    const maxTotal=Math.max(1,...recent.map(item=>Number(item.total)||0));
+    for(const item of [...recent].reverse()){
+      const row=document.createElement("div");row.className="sync-review-trend-row";row.setAttribute("role","listitem");
+      const date=document.createElement("span");date.textContent=item.reviewedAt?new Date(item.reviewedAt).toLocaleDateString("ar-DZ"):"—";
+      const track=document.createElement("div");track.className="sync-review-trend-track";track.setAttribute("role","img");track.setAttribute("aria-label","إجمالي المراجع: "+(Number(item.total)||0));
+      const fill=document.createElement("span");fill.className="sync-review-trend-fill";fill.style.width=Math.max(0,Math.min(100,((Number(item.total)||0)/maxTotal)*100))+"%";track.append(fill);
+      const value=document.createElement("strong");value.textContent=String(Number(item.total)||0);
+      row.append(date,track,value);chart.append(row);
+    }
+    target.append(chart);
+    const note=document.createElement("p");note.className="sync-review-analytics-note";note.textContent="هذه الاتجاهات تقارن لقطات المراجع اليتيمة التي شملتها المراجعات فقط؛ ولا تمثل إجمالي مشاريع الحساب أو جميع تغييرات المزامنة.";
+    target.append(note);
+    const table=document.createElement("div");table.className="sync-review-analytics-table";table.setAttribute("role","table");table.setAttribute("aria-label","ملخص آخر خمس مراجعات");
+    const header=document.createElement("div");header.className="sync-review-analytics-row is-header";header.setAttribute("role","row");
+    for(const label of ["التاريخ","نشطة","مؤرشفة","مفقودة","تغير الحالة","ظهرت","اختفت"]){const cell=document.createElement("span");cell.textContent=label;cell.setAttribute("role","columnheader");header.append(cell);}
+    table.append(header);
+    for(const item of recent){
+      const row=document.createElement("div");row.className="sync-review-analytics-row";row.setAttribute("role","row");
+      const date=document.createElement("span");date.textContent=item.reviewedAt?new Date(item.reviewedAt).toLocaleDateString("ar-DZ"):"—";date.setAttribute("role","cell");row.append(date);
+      for(const value of [item.activeCount,item.archivedCount,item.missingCount,item.changes?.statusChanged,item.changes?.appeared,item.changes?.disappeared]){const cell=document.createElement("span");cell.textContent=String(Number(value)||0);cell.setAttribute("role","cell");row.append(cell);}
+      table.append(row);
+    }
+    target.append(table);
+  }
   function renderSyncQueueReviewHistory(){
+    renderSyncQueueReviewAnalytics();
     const target=$("syncQueueReviewHistory");if(!target)return;
     if(!authUser){target.textContent="سجّل الدخول لعرض سجل مراجعات هذا الحساب.";return;}
     const history=readSyncQueueReviewHistory(authUser.id);
