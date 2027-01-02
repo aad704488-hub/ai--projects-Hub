@@ -397,6 +397,7 @@ await check("Interrupted attachment uploads persist per-user project resume stat
   assert.match(attachments, /resumable-uploads:/);
   assert.match(attachments, /function readUploadQueue\(\)/);
   assert.match(attachments, /function saveUploadJob\(job\)/);
+  assert.match(attachments, /const \{file,\.\.\.stored\}=job/);
   assert.match(attachments, /job\.uploadUrl=uploadUrl;job\.offset=0;saveUploadJob\(job\)/);
   assert.match(attachments, /job\.offset=offset;saveUploadJob\(job\)/);
   assert.match(attachments, /job\.uploaded=true;job\.offset=job\.size/);
