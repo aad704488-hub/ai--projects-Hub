@@ -67,6 +67,12 @@ assert.match(app, /async function sendSyncDeviceHeartbeat[\s\S]*?eq\("session_id
 assert.match(app, /if\(existingSession\.ended_at\)[\s\S]*?auth\.signOut\(\{scope:"local"\}\)/);
 assert.match(app, /document\.addEventListener\("visibilitychange",\(\)=>\{[\s\S]*?if\(syncInProgress\)syncPending=true;[\s\S]*?else if\(syncRetryOwnerId!==authUser\.id&&readSyncQueue\(\)\.length\)scheduleQueuedSync\(\)/);
 assert.match(app, /window\.addEventListener\("online",\(\)=>\{[\s\S]*?if\(syncInProgress\)syncPending=true;[\s\S]*?else if\(syncRetryOwnerId===authUser\.id\)resumeSyncRetry\(\)[\s\S]*?else if\(readSyncQueue\(\)\.length\)scheduleQueuedSync\(\)/);
+assert.match(app, /let syncOwnerEpoch = 0/);
+assert.match(app, /syncOwnerEpoch\+\+/);
+assert.match(app, /function isCurrentSyncOwner\(owner,epoch\)/);
+assert.match(app, /syncOneProject\(project,owner,ownerEpoch\)/);
+assert.match(app, /if\(!isCurrentSyncOwner\(owner,ownerEpoch\)\)return/);
+assert.match(app, /localStorage\.setItem\(KEY\+":user:"\+owner\.id,JSON\.stringify\(projects\)\)/, "A stale sync must never write into the newly selected account storage scope");
 
 
 assert.match(authAuditMigration, /alter function public\.list_my_auth_audit_events\(\) set schema private/i);
