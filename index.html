@@ -331,8 +331,16 @@
   </dialog>
   <dialog id="accountBackupsDialog" class="project-dialog backup-dialog">
     <div class="dialog-head"><div><span class="eyebrow">حماية الحساب</span><h2>النسخ السحابية الكاملة</h2></div><button type="button" class="close-btn" id="closeAccountBackupsBtn" aria-label="إغلاق">×</button></div>
-    <p class="attachment-help">كل نسخة تحفظ جميع سجلات مشاريعك السحابية، بما فيها سلة المحذوفات. يحتفظ النظام بآخر 10 نسخ. ملفات المرفقات تبقى في التخزين الخاص وتُحفظ مراجعها ضمن بيانات المشروع.</p>
+    <p class="attachment-help">كل نسخة تحفظ سجلات مشاريعك السحابية وسلة المحذوفات. يحتفظ النظام بآخر 10 نسخ يدوية، و14 يومية، و8 أسبوعية. ملفات المرفقات تبقى في التخزين الخاص وتُحفظ مراجعها ضمن بيانات المشروع.</p>
     <div class="dialog-actions"><button class="btn btn-primary" id="createAccountBackupBtn" type="button">إنشاء نسخة الآن</button><button class="btn btn-ghost" id="refreshAccountBackupsBtn" type="button">تحديث القائمة</button></div>
+    <section class="account-backup-schedule">
+      <h3>النسخ التلقائي</h3>
+      <p class="attachment-help">تعمل الجدولة يومياً عند 03:15 بتوقيت الجزائر. النسخ الأسبوعية تُنشأ يوم الأحد.</p>
+      <label class="backup-schedule-option"><input id="dailyBackupEnabled" type="checkbox"> نسخة يومية تلقائية (آخر 14 نسخة)</label>
+      <label class="backup-schedule-option"><input id="weeklyBackupEnabled" type="checkbox"> نسخة أسبوعية تلقائية (آخر 8 نسخ)</label>
+      <button class="btn btn-ghost" id="saveBackupScheduleBtn" type="button">حفظ إعدادات الجدولة</button>
+      <p id="backupScheduleFeedback" class="account-feedback" role="status" aria-live="polite"></p>
+    </section>
     <p id="accountBackupsFeedback" class="account-feedback" role="status" aria-live="polite"></p>
     <div id="accountBackupsList" class="project-backups-list"><p class="activity-empty">افتح النافذة لتحميل النسخ.</p></div>
   </dialog>
