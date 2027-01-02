@@ -324,6 +324,7 @@
       loadAdminUsers().catch(e=>setAdminFeedback("تعذر تحميل المستخدمين: "+e.message,true));
       loadAdminDashboard().catch(e=>setAdminDashboardFeedback("تعذر تحميل الملخص: "+e.message,true));
       loadAdminSyncHealth().catch(e=>{$("adminSyncHealthFeedback").textContent="تعذر تحميل مؤشرات المزامنة: "+e.message;$("adminSyncHealthFeedback").classList.add("auth-error");});
+      loadAdminSyncAlerts().catch(e=>setAdminSyncAlertsFeedback("تعذر تحميل التنبيهات: "+e.message,true));
       startAdminSyncHealthAutoRefresh();
       loadAdminActivityHistory().catch(e=>setAdminActivityFeedback("تعذر تحميل سجل الأنشطة: "+e.message,true));
       loadAdminPlanRequests().catch(e=>setPlanRequestsFeedback("تعذر تحميل الطلبات: "+e.message,true));
@@ -602,6 +603,7 @@
           feedback.classList.add("auth-error");
         }
       });
+      loadAdminSyncAlerts().catch(error=>setAdminSyncAlertsFeedback("تعذر تحديث التنبيهات: "+(error.message||"خطأ اتصال"),true));
     },60000);
   }
   async function loadAdminSyncHealth(){
@@ -623,6 +625,32 @@
     const last=$("adminSyncLastUpdate");
     if(last)last.textContent=summary.last_cloud_update_at?new Date(summary.last_cloud_update_at).toLocaleString("ar-DZ",{dateStyle:"medium",timeStyle:"short"}):"لا توجد تحديثات مسجلة";
     if(feedback)feedback.textContent="تم تحديث المؤشرات المجمّعة. وقت إنشاء التقرير: "+(summary.generated_at?new Date(summary.generated_at).toLocaleString("ar-DZ",{dateStyle:"medium",timeStyle:"short"}):"الآن")+".";
+  }
+  function setAdminSyncAlertsFeedback(message,isError=false){
+    const el=$("adminSyncAlertsFeedback");
+    if(el){el.textContent=message;el.classList.toggle("auth-error",Boolean(isError));}
+  }
+  async function loadAdminSyncAlerts(){
+    if(!authUser||!supabaseClient||$("accountRole").textContent!=="مدير")return;
+    setAdminSyncAlertsFeedback("جارٍ تحليل أحداث المزامنة الأخيرة...");
+    const {data,error}=await supabaseClient.rpc("admin_sync_alerts_overview");
+    if(error)throw error;
+    const summary=data||{};
+    const alerts=Array.isArray(summary.alerts)?summary.alerts:[];
+    const labels={
+      repeated_failures:{title:"تكرار فشل المزامنة",description:"ثلاث محاولات فاشلة أو أكثر للحساب خلال 30 دقيقة."},
+      repeated_conflicts:{title:"تعارضات مزامنة متكررة",description:"تعارضان أو أكثر للحساب خلال 60 دقيقة."},
+      unresolved_offline:{title:"انقطاع اتصال مستمر",description:"لم يُسجّل رجوع الاتصال بعد آخر انقطاع خلال 15 دقيقة."}
+    };
+    const list=$("adminSyncAlertsList");
+    if(list)list.innerHTML=alerts.length?alerts.map(alert=>{
+      const item=labels[alert.alert_type]||{title:"تنبيه مزامنة",description:"نشاط يحتاج إلى المراجعة."};
+      const severity=alert.severity==="critical"?"is-critical":"is-warning";
+      const latest=alert.latest_at?new Date(alert.latest_at).toLocaleString("ar-DZ",{dateStyle:"medium",timeStyle:"short"}):"—";
+      return '<article class="admin-sync-alert '+severity+'"><div class="admin-sync-alert-main"><b>'+escapeHTML(item.title)+'</b><p>'+escapeHTML(item.description)+'</p><small>آخر حدث: '+escapeHTML(latest)+'</small></div><div class="admin-sync-alert-counts"><strong>'+Number(alert.affected_accounts||0).toLocaleString("ar-DZ")+'</strong><span>حساب متأثر</span><strong>'+Number(alert.event_count||0).toLocaleString("ar-DZ")+'</strong><span>حدث مسجل</span></div></article>';
+    }).join(""):'<p class="admin-sync-alert-empty">لا توجد أنماط أعطال تستدعي التنبيه حالياً.</p>';
+    const generated=summary.generated_at?new Date(summary.generated_at).toLocaleString("ar-DZ",{dateStyle:"medium",timeStyle:"short"}):"الآن";
+    setAdminSyncAlertsFeedback("اكتمل التحليل: "+Number(summary.total_alert_types||0).toLocaleString("ar-DZ")+" أنواع تنبيه، و"+Number(summary.total_affected_accounts||0).toLocaleString("ar-DZ")+" حالات حساب مجمّعة. آخر تحليل: "+generated+".");
   }
   async function loadAdminDashboard(){
     if(!authUser||!supabaseClient)return;
@@ -1988,6 +2016,7 @@
   $("refreshUsersBtn").addEventListener("click",()=>loadAdminUsers().catch(e=>setAdminFeedback(e.message,true)));
   $("refreshAdminDashboardBtn").addEventListener("click",()=>loadAdminDashboard().catch(e=>setAdminDashboardFeedback(e.message,true)));
   $("refreshAdminSyncHealthBtn").addEventListener("click",()=>loadAdminSyncHealth().catch(e=>{$("adminSyncHealthFeedback").textContent="تعذر تحديث المؤشرات: "+e.message;$("adminSyncHealthFeedback").classList.add("auth-error");}));
+  $("refreshAdminSyncAlertsBtn").addEventListener("click",()=>loadAdminSyncAlerts().catch(e=>setAdminSyncAlertsFeedback("تعذر تحديث التنبيهات: "+e.message,true)));
   $("refreshAdminActivityBtn").addEventListener("click",()=>loadAdminActivityHistory().catch(e=>setAdminActivityFeedback(e.message,true)));
   $("refreshAdminAccountEventsBtn").addEventListener("click",()=>loadAdminAccountEvents().catch(e=>setAdminFeedback("تعذر تحديث سجل القرارات: "+e.message,true)));
   $("refreshNotificationsBtn").addEventListener("click",()=>loadNotifications().catch(e=>setNotificationFeedback("تعذر تحديث الإشعارات: "+e.message,true)));
