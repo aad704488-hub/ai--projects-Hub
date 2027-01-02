@@ -1065,6 +1065,23 @@ await check("Safe sync repair plan is dry-run only, admin guarded and non-destru
   assert.ok(readme.includes("backupVerified:false"));
 });
 
+await check("Pending sync queue diagnostics deduplicate safely and never auto-delete suspicious entries", () => {
+  for (const expected of [
+    "function inspectSyncQueue(ownerId=authUser?.id)",
+    "duplicateCount++",
+    "invalidCount++",
+    "orphanCount=queue.filter",
+    "function readSyncQueue(ownerId=authUser?.id){return inspectSyncQueue(ownerId).queue;}",
+    "لم تُحذف بياناتها المحفوظة",
+    "لم تُحذف تلقائياً",
+    "راجعها قبل أي تنظيف"
+  ]) assert.ok(app.includes(expected), "Missing queue integrity safeguard: " + expected);
+  const inspector=app.slice(app.indexOf("function inspectSyncQueue("),app.indexOf("function renderSyncQueue()",app.indexOf("function inspectSyncQueue(")));
+  assert.ok(!inspector.includes("localStorage.removeItem"));
+  assert.ok(!inspector.includes("localStorage.setItem"));
+  assert.ok(readme.includes("تشخيص سلامة طابور المزامنة"));
+});
+
 await check("Network recovery restores active realtime channels with account-generation guards", () => {
   for (const expected of [
     "function scheduleRealtimeRecoveryAfterNetworkOnline()",
