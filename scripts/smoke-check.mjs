@@ -1045,11 +1045,6 @@ await check("Sync repair decisions use a central append-only admin audit table w
   ]) assert.ok(repairAuditMigration.toLowerCase().includes(expected.toLowerCase()), "Missing secure audit migration clause: " + expected);
 });
 
-console.log("\n" + passed + " checks passed; " + failures.length + " failed.");
-if (failures.length) process.exitCode = 1;
-
-
-
 await check("Admin sync repair audit review filters and CSV export remain admin-only and local", () => {
   for (const id of ["adminSyncDecisionFilter","adminSyncRiskFilter","adminSyncDecisionSearch","adminSyncDecisionActorFilter","adminSyncDecisionDateFrom","adminSyncDecisionDateTo","resetAdminSyncDecisionFiltersBtn","exportFilteredAdminSyncRepairDecisionsCsvBtn"]) assert.ok(html.includes('id="'+id+'"'), "Missing audit review control: "+id);
   for (const expected of ["function getFilteredAdminSyncRepairDecisions()","function exportFilteredAdminSyncRepairDecisionsCsv()","adminSyncRepairDecisionRows.filter","ai-projects-hub-sync-repair-decisions-filtered.csv","مدير • "]) assert.ok(app.includes(expected), "Missing audit review behavior: "+expected);
@@ -1059,3 +1054,6 @@ await check("Admin sync repair audit review filters and CSV export remain admin-
   assert.ok(css.includes(".admin-sync-decision-filters"));
   assert.ok(readme.includes("مركز مراجعة سجل التدقيق"));
 });
+
+console.log("\n" + passed + " checks passed; " + failures.length + " failed.");
+if (failures.length) process.exitCode = 1;
