@@ -73,7 +73,7 @@
       job.offset=offset;saveUploadJob(job);onProgress?.(Math.min(100,offset/job.size*100));
     }
     job.uploaded=true;job.offset=job.size;job.uploadUrl="";saveUploadJob(job);onProgress?.(100);
-    return {name:job.name,path:job.path,size:job.size,type:job.type,createdAt:job.createdAt||new Date().toISOString()};
+    return {name:job.versionName||job.name,path:job.path,size:job.size,type:job.type,createdAt:job.createdAt||new Date().toISOString(),...(job.versionGroupId?{versionGroupId:job.versionGroupId,versionNumber:Number(job.versionNumber)||1,activeVersion:Number(job.versionNumber)||1}:{})};
   }
   function getProjects(){try{return JSON.parse(localStorage.getItem(getStorageKey())||"[]");}catch{return [];}}
   function saveLocal(list){localStorage.setItem(getStorageKey(),JSON.stringify(list));window.dispatchEvent(new Event("aihub:projects-updated"));}
@@ -87,9 +87,23 @@
   async function openTrash(){try{const rows=await listTrash();$("attachmentTrashList").innerHTML=rows.map(row=>'<div class="attachment-trash-row"><div><b>'+escape(row.file_name)+'</b><small>'+escape((getProjects().find(p=>p.id===row.project_id)||{}).name||"مشروع محذوف أو غير متاح")+' · '+(Number(row.file_size||0)/1048576).toFixed(2)+' MB</small><small>حُذف في '+new Date(row.deleted_at).toLocaleString("ar")+'</small></div><div><button type="button" class="btn btn-ghost" data-trash-restore="'+escape(row.id)+'">استعادة</button><button type="button" class="btn btn-danger" data-trash-delete="'+escape(row.id)+'">حذف نهائي</button></div></div>').join("")||'<p class="trash-empty">سلة الملفات فارغة.</p>'; $("attachmentTrashFeedback").textContent="";$("attachmentTrashDialog").showModal();}catch(error){$("attachmentTrashFeedback").textContent="تعذر تحميل السلة: "+error.message;}}
   async function restoreTrash(id){const rows=await listTrash(),item=rows.find(x=>x.id===id);if(!item)return;const list=getProjects(),p=list.find(x=>String(x.id)===String(item.project_id));if(!p){$("attachmentTrashFeedback").textContent="تعذر العثور على المشروع الأصلي. لم يُحذف الملف من التخزين.";return;}if(!Array.isArray(p.attachments))p.attachments=[];if(p.attachments.length>=10){$("attachmentTrashFeedback").textContent="وصل المشروع إلى الحد الأقصى (10 ملفات). أزل مرفقاً ثم أعد المحاولة.";return;}if(p.attachments.some(a=>a.path===item.storage_path)){await client.from("project_attachment_trash").delete().eq("id",id).eq("user_id",user.id);$("attachmentTrashFeedback").textContent="الملف موجود بالفعل ضمن مرفقات المشروع.";await openTrash();return;}p.attachments.push({name:item.file_name,path:item.storage_path,size:Number(item.file_size)||0,type:item.content_type,createdAt:item.deleted_at});p.updatedAt=new Date().toISOString();try{await persistProject(p,list);const {error}=await client.from("project_attachment_trash").delete().eq("id",id).eq("user_id",user.id);if(error)throw error;await openTrash();await renderStorageSummary();}catch(error){$("attachmentTrashFeedback").textContent="تعذرت الاستعادة: "+error.message;}}
   async function permanentlyDeleteTrash(id){const rows=await listTrash(),item=rows.find(x=>x.id===id);if(!item)return;if(!confirm('حذف "'+item.file_name+'" نهائياً؟ لا يمكن التراجع عن ذلك.'))return;const {error:storageError}=await client.storage.from(BUCKET).remove([item.storage_path]);if(storageError){$("attachmentTrashFeedback").textContent="تعذر حذف الملف من التخزين: "+storageError.message;return;}const {error}=await client.from("project_attachment_trash").delete().eq("id",id).eq("user_id",user.id);if(error){$("attachmentTrashFeedback").textContent="حُذف الملف من التخزين لكن تعذر حذف سجل السلة: "+error.message;return;}await openTrash();await renderStorageSummary();}
+  function versionGroups(){
+    const groups=new Map();
+    existing.forEach((item,index)=>{
+      const key=item.versionGroupId||("legacy:"+item.path);
+      if(!groups.has(key))groups.set(key,[]);
+      groups.get(key).push({...item,versionGroupId:key,versionNumber:Number(item.versionNumber)||1,_index:index});
+    });
+    return [...groups.entries()].map(([id,versions])=>({id,versions:versions.sort((a,b)=>a.versionNumber-b.versionNumber)}));
+  }
   function draw(){
-    const rows=existing.map((a,i)=>'<div class="attachment-item"><span class="attachment-name">📎 '+escape(a.name)+'<small>'+(Number(a.size||0)/1048576).toFixed(2)+' MB · '+escape((a.type||"ملف").replace(/^application\//,""))+'</small></span><button type="button" class="attachment-file-action" data-preview-existing="'+i+'">معاينة</button><button type="button" class="attachment-file-action" data-download-existing="'+i+'">تنزيل</button><button type="button" class="attachment-remove" data-remove-existing="'+i+'">إزالة</button></div>');
-    const fresh=pending.map((a,i)=>'<div class="attachment-item attachment-pending"><span class="attachment-name">＋ '+escape(a.name)+'<small>'+(a.size/1048576).toFixed(2)+' MB · '+(a.uploaded?"مرفوع — بانتظار حفظ المرفق":a.file?"جاهز للرفع أو الاستئناف":"أعد اختيار الملف نفسه لاستئناف الرفع")+'</small></span><progress max="100" value="'+(a.uploaded?100:Number(a.offset||0)/Math.max(1,a.size)*100)+'"></progress><button type="button" class="attachment-remove" data-remove-pending="'+i+'">إزالة</button></div>');
+    const rows=versionGroups().map(group=>{
+      const activeVersion=Number(group.versions[0]?.activeVersion)||Math.max(...group.versions.map(v=>v.versionNumber));
+      const active=group.versions.find(v=>v.versionNumber===activeVersion)||group.versions[group.versions.length-1];
+      const history=group.versions.map(v=>'<div class="attachment-version-row"><span>الإصدار '+v.versionNumber+' · '+escape(new Date(v.createdAt||Date.now()).toLocaleDateString("ar"))+'</span><button type="button" class="attachment-file-action" data-preview-existing="'+v._index+'">معاينة</button><button type="button" class="attachment-file-action" data-download-existing="'+v._index+'">تنزيل</button>'+(v.versionNumber!==activeVersion?'<button type="button" class="attachment-file-action" data-activate-version="'+v._index+'">تعيين كالحالي</button>':'<small>الحالي</small>')+'</div>').join("");
+      return '<section class="attachment-version-group"><div class="attachment-item"><span class="attachment-name">📎 '+escape(active.name)+'<small>الإصدار الحالي '+active.versionNumber+' · '+(Number(active.size||0)/1048576).toFixed(2)+' MB · '+group.versions.length+' إصدار</small></span><button type="button" class="attachment-file-action" data-toggle-versions="'+escape(group.id)+'">سجل الإصدارات</button><button type="button" class="attachment-file-action" data-new-version="'+active._index+'">رفع إصدار جديد</button><button type="button" class="attachment-remove" data-remove-existing="'+active._index+'">إزالة</button></div><div class="attachment-version-history" data-version-history="'+escape(group.id)+'" hidden>'+history+'</div></section>';
+    });
+    const fresh=pending.map((a,i)=>'<div class="attachment-item attachment-pending"><span class="attachment-name">＋ '+escape(a.name)+'<small>'+(a.size/1048576).toFixed(2)+' MB · '+(a.versionGroupId?"إصدار جديد رقم "+a.versionNumber+" — ":"")+(a.uploaded?"مرفوع — بانتظار حفظ المرفق":a.file?"جاهز للرفع أو الاستئناف":"أعد اختيار الملف نفسه لاستئناف الرفع")+'</small></span><progress max="100" value="'+(a.uploaded?100:Number(a.offset||0)/Math.max(1,a.size)*100)+'"></progress><button type="button" class="attachment-remove" data-remove-pending="'+i+'">إزالة</button></div>');
     $("attachmentItems").innerHTML=rows.concat(fresh).join("")||'<p class="task-empty">لا توجد مرفقات.</p>';
   }
   async function openDialog(id){
@@ -103,16 +117,35 @@
     }catch{alert("تعذر التحقق من جلسة الحساب. أعد تحميل الصفحة.");return;}
     if(!user){alert("تسجيل الدخول إلى Supabase مطلوب لاستخدام المرفقات السحابية.");return;}
     projectId=id;const p=getProjects().find(x=>x.id===id);if(!p)return;
-    existing=Array.isArray(p.attachments)?p.attachments.filter(x=>x&&typeof x.path==="string"&&x.path.startsWith(user.id+"/"+projectId+"/")&&typeof x.name==="string").map(x=>({...x})):[];pending=readUploadQueue().map(job=>({...job,file:null}));removed=[];$("attachmentSyncStatus").textContent="تُحدّث قائمة الملفات تلقائياً عند وصول تغييرات من أجهزتك الأخرى.";
+    existing=Array.isArray(p.attachments)?p.attachments.filter(x=>x&&typeof x.path==="string"&&x.path.startsWith(user.id+"/"+projectId+"/")&&typeof x.name==="string").map(x=>({...x,versionGroupId:x.versionGroupId||("legacy:"+x.path),versionNumber:Number(x.versionNumber)||1,activeVersion:Number(x.activeVersion)||Number(x.versionNumber)||1})):[];pending=readUploadQueue().map(job=>({...job,file:null}));removed=[];$("attachmentSyncStatus").textContent="تُحدّث قائمة الملفات تلقائياً عند وصول تغييرات من أجهزتك الأخرى.";
     $("attachmentsTitle").textContent="مرفقات: "+p.name;$("attachmentPicker").value="";feedback("");draw();$("attachmentsDialog").showModal();
   }
   document.addEventListener("click",async e=>{
     const open=e.target.closest("[data-attachments]");
     if(open){await openDialog(open.dataset.attachments);return;}
     const old=e.target.closest("[data-remove-existing]");
-    if(old){const a=existing.splice(Number(old.dataset.removeExisting),1)[0];if(a)removed.push(a);draw();return;}
+    if(old){const item=existing[Number(old.dataset.removeExisting)];if(item){const key=item.versionGroupId||("legacy:"+item.path);const group=existing.filter(v=>(v.versionGroupId||("legacy:"+v.path))===key);existing=existing.filter(v=>(v.versionGroupId||("legacy:"+v.path))!==key);removed.push(...group);}draw();return;}
+    const toggle=e.target.closest("[data-toggle-versions]");
+    if(toggle){const panel=$("attachmentItems").querySelector('[data-version-history="'+CSS.escape(toggle.dataset.toggleVersions)+'"]');if(panel)panel.hidden=!panel.hidden;return;}
+    const activate=e.target.closest("[data-activate-version]");
+    if(activate){const selected=existing[Number(activate.dataset.activateVersion)];if(selected){const key=selected.versionGroupId;existing=existing.map(item=>(item.versionGroupId||("legacy:"+item.path))===key?{...item,versionGroupId:key,activeVersion:selected.versionNumber}:item);draw();feedback("تم اختيار الإصدار "+selected.versionNumber+" كإصدار حالي. اضغط «حفظ المرفقات» لتثبيت التغيير.");}return;}
+    const addVersion=e.target.closest("[data-new-version]");
+    if(addVersion){const selected=existing[Number(addVersion.dataset.newVersion)];if(selected){const group=versionGroups().find(g=>g.id===(selected.versionGroupId||("legacy:"+selected.path)));window.attachmentVersionTarget={groupId:group.id,name:selected.name,nextVersion:Math.max(...group.versions.map(v=>v.versionNumber))+1};$("attachmentVersionPicker").value="";$("attachmentVersionPicker").click();}return;}
     const fresh=e.target.closest("[data-remove-pending]");
     if(fresh){const job=pending.splice(Number(fresh.dataset.removePending),1)[0];if(job){removeUploadJob(job.path);if(job.uploaded)client.storage.from(BUCKET).remove([job.path]).catch(()=>{});}draw();}
+  });
+  $("attachmentVersionPicker").addEventListener("change",async()=>{
+    const file=$("attachmentVersionPicker").files?.[0],target=window.attachmentVersionTarget;
+    window.attachmentVersionTarget=null;
+    if(!file||!target)return;
+    const ext=file.name.split(".").pop().toLowerCase();
+    if(!mimeByExt[ext]){feedback("نوع الملف غير مسموح: "+file.name,true);return;}
+    if(!file.size||file.size>LIMIT){feedback("يجب أن يكون حجم الإصدار بين 1 بايت و10 MB.",true);return;}
+    let trashBytes=0;try{trashBytes=(await listTrash()).reduce((n,a)=>n+Math.max(0,Number(a.file_size)||0),0);}catch(error){feedback("تعذر التحقق من مساحة التخزين: "+error.message,true);return;}
+    if(storageUsage()+trashBytes+pending.reduce((n,a)=>n+a.size,0)+file.size>ACCOUNT_LIMIT){feedback("لا توجد مساحة كافية لإضافة هذا الإصدار ضمن حد 100 MB.",true);return;}
+    const job={name:file.name,versionName:target.name,versionGroupId:target.groupId,versionNumber:target.nextVersion,size:file.size,lastModified:Number(file.lastModified||0),type:mimeByExt[ext],path:user.id+"/"+projectId+"/"+crypto.randomUUID()+"-"+safeName(file.name),createdAt:new Date().toISOString(),offset:0,uploaded:false,file};
+    pending.push(job);saveUploadJob({...job,file:undefined});draw();feedback("أُضيف الإصدار "+target.nextVersion+"؛ سيبقى الإصدار السابق محفوظاً.");
+    $("attachmentVersionPicker").value="";
   });
   $("attachmentPicker").addEventListener("change",async()=>{
     let trashedBytes=0;
@@ -123,7 +156,7 @@
       if(!file.size){feedback("لا يمكن رفع ملف فارغ: "+file.name,true);continue;}
       if(file.size>LIMIT){feedback("الملف يتجاوز الحد الأقصى 10 MB: "+file.name,true);continue;}
       if(storageUsage(removed.map(a=>a.path))+trashedBytes+pending.reduce((n,f)=>n+f.size,0)+file.size>ACCOUNT_LIMIT){feedback("لن تتم إضافة الملف: ستتجاوز مساحة الحساب المخصصة البالغة 100 MB.",true);continue;}
-      if(existing.length+pending.length>=10){feedback("الحد الأقصى 10 ملفات لكل مشروع.",true);break;}
+      if(versionGroups().length+pending.filter(job=>!job.versionGroupId).length>=10){feedback("الحد الأقصى 10 ملفات مستقلة لكل مشروع.",true);break;}
       const previous=pending.find(job=>!job.file&&!job.uploaded&&job.name===file.name&&Number(job.size)===file.size&&Number(job.lastModified||0)===Number(file.lastModified||0));
       if(previous){previous.file=file;feedback("تمت مطابقة الملف مع جلسة رفع محفوظة؛ سيُستأنف من آخر جزء مكتمل.");}
       else{
@@ -214,7 +247,7 @@
     const uploaded=[];const removedAfterSave=removed.slice();
     try{
       for(const job of pending){
-        const attachment=job.uploaded?{name:job.name,path:job.path,size:job.size,type:job.type,createdAt:job.createdAt||new Date().toISOString()}:await uploadResumable(job,percent=>{feedback("جارٍ رفع "+job.name+" — "+Math.round(percent)+"%.");draw();});
+        const attachment=job.uploaded?{name:job.versionName||job.name,path:job.path,size:job.size,type:job.type,createdAt:job.createdAt||new Date().toISOString(),...(job.versionGroupId?{versionGroupId:job.versionGroupId,versionNumber:Number(job.versionNumber)||1,activeVersion:Number(job.versionNumber)||1}:{})}:await uploadResumable(job,percent=>{feedback("جارٍ رفع "+job.name+" — "+Math.round(percent)+"%.");draw();});
         uploaded.push(attachment);
       }
       const nextAttachments=existing.concat(uploaded);
