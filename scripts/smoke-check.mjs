@@ -643,5 +643,17 @@ await check("New sync failures and conflicts create account-scoped notifications
   assert.match(app, /syncMonitorKnownOwnerId=null/);
 });
 
+
+
+await check("New device sessions and explicit session termination create deduplicated account notifications", () => {
+  assert.match(app, /async function createDeviceSessionNotification\(ownerId,sessionId,eventType,deviceLabel\)/);
+  assert.match(app, /device-session:\"?\+eventType\+\":\"?\+String\(sessionId\)/);
+  assert.match(app, /event_type:eventType,session_id:String\(sessionId\)/);
+  assert.match(app, /await createDeviceSessionNotification\(ownerId,sessionId,\"session_started\",getSyncDeviceLabel\(\)\)/);
+  assert.match(app, /await createDeviceSessionNotification\(ownerId,targetSessionId,\"session_ended\",target\.device_label\)/);
+  assert.match(app, /if\(error&&error\.code!==\"23505\"\)/);
+  assert.match(app, /if\(existingSession\)\{/);
+});
+
 console.log("\\n" + passed + " checks passed; " + failures.length + " failed.");
 if (failures.length) process.exitCode = 1;
