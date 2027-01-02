@@ -96,8 +96,11 @@ await check("Self-healing sync retries transient failures safely without overwri
   assert.match(app, /function resumeSyncRetry\(\)/);
   assert.match(app, /!navigator\.onLine\|\|document\.visibilityState!=="visible"/);
   assert.match(app, /scheduleSyncRetry\(owner,error\)/);
-  assert.match(app, /if\(document\.visibilityState==="visible"\)resumeSyncRetry\(\)/);
+  assert.match(app, /document\.visibilityState!=="visible"\)return;[\s\S]*?resumeSyncRetry\(\)/);
   assert.match(app, /if\(syncRetryOwnerId===authUser\.id\)resumeSyncRetry\(\)/);
+  assert.match(app, /if\(syncInProgress\)syncPending=true;[\s\S]*?else if\(syncRetryOwnerId!==authUser\.id&&readSyncQueue\(\)\.length\)scheduleQueuedSync\(\)/, "Foreground recovery must resume a pending queue or request a follow-up sync");
+  assert.match(app, /window\.addEventListener\("online",\(\)=>\{[\s\S]*?if\(syncInProgress\)syncPending=true;[\s\S]*?else if\(syncRetryOwnerId===authUser\.id\)resumeSyncRetry\(\)/, "Network recovery must mark an active sync for a follow-up pass");
+
   assert.match(app, /syncHealthState="success";\s*clearSyncQueue\(owner\.id,queueRevision\);\s*clearSyncRetryState\(\)/);
   assert.match(app, /\.eq\("version",expected\)/, "Cloud writes must remain guarded by optimistic version checks");
   assert.match(app, /recordSyncConflict\(project,row/);
@@ -653,7 +656,7 @@ await check("Project Realtime diagnostics and network recovery are wired", () =>
   assert.match(app, /function stopProjectReconciliation\(\)/);
   assert.match(app, /stopProjectReconciliation\(\);\s*if\(projectRealtimeTimer\)/);
   assert.match(app, /startProjectReconciliation\(ownerId\)/);
-  assert.match(app, /document\.visibilityState==="visible"&&authUser&&cloudReady&&!mfaAuthPending\)runProjectReconciliation\(authUser\.id\)/);
+  assert.match(app, /document\.visibilityState!=="visible"\)return;[\s\S]*?runProjectReconciliation\(authUser\.id\)/);
   assert.match(app, /آخر فحص اتساق/);
   assert.match(app, /let projectReconcileLastAttemptAt = null/);
   assert.match(app, /let projectReconcileFailureCount = 0/);
