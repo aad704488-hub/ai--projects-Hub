@@ -46,6 +46,7 @@
   let notificationFilter = "all";
   let securityTimelineFilter = "all";
   let mySecuritySessionRows = [];
+  let myAuthAuditRows = [];
   let notificationChannel = null;
   let notificationChannelUserId = null;
   let projectRealtimeChannel = null;
@@ -1897,6 +1898,23 @@
     const el=$("adminMfaFeedback");if(!el)return;
     el.textContent=message;el.classList.toggle("auth-error",Boolean(isError));
   }
+  function renderMyAuthAuditEvents(){
+    const host=$("myAuthAuditEvents");if(!host)return;
+    const labels={login:"حدث تسجيل دخول",logout:"تسجيل خروج",token_refreshed:"تجديد جلسة",mfa_code_login:"تحقق برمز المصادقة الثنائية",verification_attempted:"محاولة تحقق ثنائي",user_recovery_requested:"طلب استعادة الحساب"};
+    host.innerHTML=myAuthAuditRows.length?myAuthAuditRows.map(event=>{
+      const date=event.event_at?new Date(event.event_at).toLocaleString("ar-DZ",{dateStyle:"medium",timeStyle:"short"}):"—";
+      return '<article class="security-auth-event"><div><b>'+escapeHTML(labels[event.event_action]||"حدث مصادقة")+'</b><time>'+escapeHTML(date)+'</time></div><small>'+(event.source_ip?"عنوان الشبكة: "+escapeHTML(event.source_ip):"عنوان الشبكة غير متاح في سجل هذا الحدث")+'</small></article>';
+    }).join(""):'<p class="activity-empty">لا توجد أحداث مصادقة محفوظة لهذا الحساب حالياً. تأكد من تفعيل تخزين سجلات Auth في قاعدة البيانات في إعدادات Supabase.</p>';
+    const summary=$("myAuthAuditSummary");if(summary)summary.textContent="آخر "+myAuthAuditRows.length+" حدثاً متاحاً (الحد الأقصى 50). لا يمكن استنتاج نجاح أو فشل الدخول من اسم الحدث وحده.";
+  }
+  async function loadMyAuthAuditEvents(){
+    const host=$("myAuthAuditEvents");if(!authUser||!supabaseClient||!host)return;
+    host.innerHTML='<p class="activity-empty">جارٍ تحميل سجل المصادقة...</p>';
+    const {data,error}=await supabaseClient.rpc("list_my_auth_audit_events");
+    if(error){host.innerHTML='<p class="activity-empty">تعذر تحميل سجل المصادقة: '+escapeHTML(error.message)+'</p>';return;}
+    myAuthAuditRows=Array.isArray(data)?data:[];
+    renderMyAuthAuditEvents();
+  }
   async function loadMySecuritySessions(){
     if(!authUser||!supabaseClient)return;
     const {data,error}=await supabaseClient.rpc("list_my_security_sessions");
@@ -1904,6 +1922,7 @@
     const rows=Array.isArray(data)?data:[];
     mySecuritySessionRows=rows;
     renderMySecurityRiskAssessment();
+    await loadMyAuthAuditEvents();
     $("mySecuritySessionsList").innerHTML=rows.length?rows.map(s=>'<article class="security-session-card"><div class="security-session-top"><b>'+escapeHTML(securityDeviceLabel(s.user_agent))+'</b><span class="security-session-badge '+(s.is_current?"current":"")+'">'+(s.is_current?"الجلسة الحالية":"جلسة أخرى")+'</span></div><p>آخر تحديث: '+escapeHTML(securityDate(s.refreshed_at||s.updated_at))+'</p><p>عنوان الشبكة: '+escapeHTML(s.ip_address||"غير متاح")+'</p><small>معرّف الجلسة: …'+escapeHTML(String(s.session_id).slice(-8))+'</small></article>').join(""):'<p class="activity-empty">لا توجد جلسات مسجلة حالياً.</p>';
     $("mySecuritySessionsFeedback").textContent="عدد الجلسات المسجلة: "+rows.length;
   }
@@ -2468,6 +2487,7 @@
   $("refreshNotificationsBtn").addEventListener("click",()=>loadNotifications().catch(e=>setNotificationFeedback("تعذر تحديث الإشعارات: "+e.message,true)));
   $("revokeOtherSessionsBtn").addEventListener("click",()=>revokeOtherSecuritySessions().catch(e=>{$("mySecuritySessionsFeedback").textContent="تعذر إنهاء الجلسات الأخرى: "+e.message;}));
   $("refreshMySecuritySessionsBtn").addEventListener("click",()=>loadMySecuritySessions().catch(e=>{$("mySecuritySessionsFeedback").textContent=e.message;}));
+  $("refreshMyAuthAuditBtn").addEventListener("click",()=>loadMyAuthAuditEvents());
   $("mySecurityTimelineFilters").addEventListener("click",event=>{const button=event.target.closest("[data-security-timeline-filter]");if(!button||!["all","session_started","session_ended"].includes(button.dataset.securityTimelineFilter))return;securityTimelineFilter=button.dataset.securityTimelineFilter;renderMySecurityTimeline();});
   $("mfaEnrollBtn").addEventListener("click",()=>startMfaEnrollment().catch(e=>setMfaFeedback(e.message,true)));
   $("mfaLoginVerifyBtn").addEventListener("click",()=>verifyLoginMfa());
