@@ -1011,6 +1011,10 @@ await check("Sync root-cause assessment uses local evidence, gives safe guidance
   ]) assert.ok(app.includes(expected), "Missing root-cause assessment behavior: " + expected);
   assert.ok(app.includes("لا تمسح التخزين المحلي"), "Recommendations must protect local user data");
   assert.ok(app.includes("لا تعتبر البطء وحده دليلاً على خلل قاعدة البيانات"), "Latency must not be misrepresented as database root cause");
+  assert.ok(app.includes("priorityScore:metadata.priorityScore")&&app.includes("confidence:metadata.confidence"), "Root cause findings must expose evidence strength and ranking metadata");
+  assert.ok(app.includes("findings.sort((a,b)=>rank[a.level]-rank[b.level]||b.priorityScore-a.priorityScore)"), "Root cause findings must be ordered by severity then inspection priority");
+  assert.ok(app.includes("أولوية الفحص الأولى")&&app.includes("قوة الرصد:"), "Diagnostics UI must identify the first inspection priority and confidence");
+  assert.ok(app.includes("مرتفعة لرصد انقطاع هذا الجهاز فقط"), "Offline diagnosis must not imply server outage");
   assert.ok(readme.includes("تقييم السبب المحتمل وإجراءات المعالجة الآمنة"));
   assert.ok(readme.includes("لا ينفذ إصلاحاً تلقائياً"));
 });
