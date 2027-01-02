@@ -44,6 +44,8 @@
   let adminSyncAlertSummary = null;
   let adminActivityRows = [];
   let accountActivityRows = [];
+  let accountActivityLoadToken = 0;
+  let notificationLoadToken = 0;
   let accountActivityChannel = null;
   let accountActivityChannelUserId = null;
   let accountActivityRealtimeTimer = null;
@@ -558,6 +560,7 @@
     $("exportActivityBtn").disabled=rows.length===0;
   }
   function stopAccountActivityRealtime(){
+    accountActivityLoadToken++;
     if(accountActivityRealtimeTimer){clearTimeout(accountActivityRealtimeTimer);accountActivityRealtimeTimer=null;}
     if(accountActivityChannel&&supabaseClient)supabaseClient.removeChannel(accountActivityChannel).catch(()=>{});
     accountActivityChannel=null;accountActivityChannelUserId=null;
@@ -566,29 +569,30 @@
     if(!authUser||!supabaseClient)return;
     if(accountActivityChannel&&accountActivityChannelUserId===authUser.id)return;
     stopAccountActivityRealtime();
-    const ownerId=authUser.id;
+    const owner=authUser,ownerId=owner.id,ownerEpoch=syncOwnerEpoch;
     accountActivityChannelUserId=ownerId;
     accountActivityChannel=supabaseClient.channel("account-activity-"+ownerId)
       .on("postgres_changes",{event:"*",schema:"public",table:"activity_logs",filter:"user_id=eq."+ownerId},()=>{
+        if(!isCurrentSyncOwner(owner,ownerEpoch))return;
         if(accountActivityRealtimeTimer)clearTimeout(accountActivityRealtimeTimer);
         accountActivityRealtimeTimer=setTimeout(()=>{
           accountActivityRealtimeTimer=null;
-          if(authUser?.id===ownerId)loadAccountActivity().catch(error=>setActivityFeedback("تعذر تحديث سجل النشاط الفوري: "+error.message,true));
+          if(isCurrentSyncOwner(owner,ownerEpoch))loadAccountActivity().catch(error=>{if(isCurrentSyncOwner(owner,ownerEpoch))setActivityFeedback("تعذر تحديث سجل النشاط الفوري: "+error.message,true);});
         },300);
       })
       .subscribe(status=>{
-        if((status==="CHANNEL_ERROR"||status==="TIMED_OUT")&&authUser?.id===ownerId){
+        if((status==="CHANNEL_ERROR"||status==="TIMED_OUT"||status==="CLOSED")&&isCurrentSyncOwner(owner,ownerEpoch)){
           setActivityFeedback("التحديث الفوري لسجل النشاط غير متاح حالياً. استخدم زر تحديث السجل.",true);
         }
       });
   }
   async function loadAccountActivity(){
     if(!authUser||!supabaseClient)return;
-    const ownerId=authUser.id;
+    const owner=authUser,ownerId=owner.id,ownerEpoch=syncOwnerEpoch,loadToken=++accountActivityLoadToken;
     setActivityFeedback("جارٍ تحميل سجل النشاط...");
     const {data,error}=await supabaseClient.from("activity_logs").select("id,action,entity_name,created_at").eq("user_id",ownerId).order("created_at",{ascending:false}).limit(500);
+    if(!isCurrentSyncOwner(owner,ownerEpoch)||loadToken!==accountActivityLoadToken)return;
     if(error)throw error;
-    if(!authUser||authUser.id!==ownerId)return;
     accountActivityRows=Array.isArray(data)?data:[];
     renderAccountActivity();
     startAccountActivityRealtime();
@@ -659,7 +663,9 @@
   }
   async function loadNotifications(){
     if(!authUser||!supabaseClient)return;
-    const {data,error}=await supabaseClient.from("user_notifications").select("id,title,body,category,metadata,created_at,read_at").eq("user_id",authUser.id).order("created_at",{ascending:false}).limit(50);
+    const owner=authUser,ownerId=owner.id,ownerEpoch=syncOwnerEpoch,loadToken=++notificationLoadToken;
+    const {data,error}=await supabaseClient.from("user_notifications").select("id,title,body,category,metadata,created_at,read_at").eq("user_id",ownerId).order("created_at",{ascending:false}).limit(50);
+    if(!isCurrentSyncOwner(owner,ownerEpoch)||loadToken!==notificationLoadToken)return;
     if(error)throw error;
     notificationRows=Array.isArray(data)?data:[];
     renderNotifications();
@@ -667,13 +673,17 @@
   }
   async function setNotificationReadState(id,read){
     if(!authUser||!supabaseClient||!id)return;
-    const {error}=await supabaseClient.from("user_notifications").update({read_at:read?new Date().toISOString():null}).eq("id",id).eq("user_id",authUser.id);
+    const owner=authUser,ownerEpoch=syncOwnerEpoch;
+    const {error}=await supabaseClient.from("user_notifications").update({read_at:read?new Date().toISOString():null}).eq("id",id).eq("user_id",owner.id);
+    if(!isCurrentSyncOwner(owner,ownerEpoch))return;
     if(error)throw error;
     await loadNotifications();
   }
   async function markAllNotificationsRead(){
-    if(!authUser)return;
-    const {error}=await supabaseClient.from("user_notifications").update({read_at:new Date().toISOString()}).eq("user_id",authUser.id).is("read_at",null);
+    if(!authUser||!supabaseClient)return;
+    const owner=authUser,ownerEpoch=syncOwnerEpoch;
+    const {error}=await supabaseClient.from("user_notifications").update({read_at:new Date().toISOString()}).eq("user_id",owner.id).is("read_at",null);
+    if(!isCurrentSyncOwner(owner,ownerEpoch))return;
     if(error)throw error;
     await loadNotifications();
   }
@@ -681,14 +691,19 @@
     if(!authUser||!supabaseClient)return;
     if(notificationChannelUserId===authUser.id&&notificationChannel)return;
     if(notificationChannel)supabaseClient.removeChannel(notificationChannel).catch(()=>{});
-    notificationChannelUserId=authUser.id;
-    notificationChannel=supabaseClient.channel("user-notifications-"+authUser.id)
-      .on("postgres_changes",{event:"*",schema:"public",table:"user_notifications",filter:"user_id=eq."+authUser.id},()=>loadNotifications().catch(e=>setNotificationFeedback("تعذر تحديث الإشعارات: "+e.message,true)))
+    const owner=authUser,ownerId=owner.id,ownerEpoch=syncOwnerEpoch;
+    notificationChannelUserId=ownerId;
+    notificationChannel=supabaseClient.channel("user-notifications-"+ownerId)
+      .on("postgres_changes",{event:"*",schema:"public",table:"user_notifications",filter:"user_id=eq."+ownerId},()=>{
+        if(!isCurrentSyncOwner(owner,ownerEpoch))return;
+        loadNotifications().catch(e=>{if(isCurrentSyncOwner(owner,ownerEpoch))setNotificationFeedback("تعذر تحديث الإشعارات: "+e.message,true);});
+      })
       .subscribe(status=>{
-        if(status==="CHANNEL_ERROR"||status==="TIMED_OUT")setNotificationFeedback("التحديث الفوري غير متاح حالياً. استخدم زر تحديث الإشعارات.",true);
+        if((status==="CHANNEL_ERROR"||status==="TIMED_OUT"||status==="CLOSED")&&isCurrentSyncOwner(owner,ownerEpoch))setNotificationFeedback("التحديث الفوري غير متاح حالياً. استخدم زر تحديث الإشعارات.",true);
       });
   }
   function stopNotificationRealtime(){
+    notificationLoadToken++;
     if(notificationChannel&&supabaseClient)supabaseClient.removeChannel(notificationChannel).catch(()=>{});
     notificationChannel=null;notificationChannelUserId=null;notificationRows=[];
   }
