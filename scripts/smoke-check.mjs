@@ -24,12 +24,13 @@ async function check(name, fn) {
   }
 }
 
-const [html, app, attachments, config, readme] = await Promise.all([
+const [html, app, attachments, config, readme, css] = await Promise.all([
   read("index.html"),
   read("app.js"),
   read("attachments.js"),
   read("supabase-config.js"),
-  read("README.md")
+  read("README.md"),
+  read("styles.css")
 ]);
 
 await check("JavaScript files parse without syntax errors", () => {
@@ -380,7 +381,7 @@ await check("Conflict resolution rejects local edits made after the comparison w
   assert.match(app, /backupProjectFingerprint\(currentLocal\)!==backupProjectFingerprint\(conflict\.local\|\|\{\}\)/);
   assert.match(app, /تغيّرت النسخة المحلية بعد فتح مقارنة التعارض/);
   assert.match(app, /لم نحفظ الدمج/);
-  assert.match(app, /if\(!currentLocal\)\{/);
+  assert.ok(app.includes("if(!currentLocal||backupProjectFingerprint(currentLocal)!==backupProjectFingerprint(conflict.local||{})){"), "Conflict resolution must reject missing or changed local state");
 });
 
 await check("Device sessions show only coarse platform and browser labels", () => {
@@ -588,7 +589,7 @@ await check("Sync monitor event filters update the visible timeline and retain a
   assert.match(app, /let syncMonitorFilter="all"/);
   assert.match(app, /const syncMonitorFilterTypes=/);
   assert.match(app, /const visibleRows=allowed\?syncMonitorRows\.filter/);
-  assert.match(app, /syncMonitorFilter===button\.dataset\.syncMonitorFilter/);
+  assert.ok(app.includes("button.dataset.syncMonitorFilter===syncMonitorFilter"), "Filter buttons must expose the active selection state");
   assert.match(app, /syncMonitorFilters/);
   assert.match(app, /event\.target\.closest\("\[data-sync-monitor-filter\]"\)/);
   assert.match(app, /syncMonitorFilter=button\.dataset\.syncMonitorFilter/);
@@ -666,8 +667,7 @@ await check("New device sessions and explicit session termination create dedupli
   assert.match(app, /if\(existingSession\)\{/);
 });
 
-console.log("\\n" + passed + " checks passed; " + failures.length + " failed.");
-if (failures.length) process.exitCode = 1;
+
 
 
 await check("Personal security timeline combines account-scoped session notifications with safe event labels and filters", () => {
@@ -681,3 +681,6 @@ await check("Personal security timeline combines account-scoped session notifica
   assert.match(css, /\.security-timeline-list/);
   assert.match(app, /escapeHTML\(item\.body\|\|item\.title/);
 });
+
+console.log("\\n" + passed + " checks passed; " + failures.length + " failed.");
+if (failures.length) process.exitCode = 1;
