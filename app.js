@@ -3060,29 +3060,36 @@
   }
   async function restoreProjectBackup(){
     const backupId=$("backupPreviewDialog").dataset.backupId;
-    if(!backupId||!backupProjectId||!authUser||!supabaseClient)return;
-    const ownerId=authUser.id;
+    if(!backupId||!backupProjectId||!authUser||!supabaseClient||syncArchiveRestoreInProgress)return;
+    const owner=authUser,ownerId=owner.id,ownerEpoch=syncOwnerEpoch;
     if(syncInProgress||syncPending||syncQueueTimer||readSyncQueue(ownerId).length||syncConflicts.some(item=>item.id===backupProjectId)){
       $("projectBackupsFeedback").textContent="توجد مزامنة أو تغييرات معلّقة لهذا المشروع. أكمل المزامنة وحل التعارضات قبل الاستعادة.";
       return;
     }
     const localFingerprintAtStart=backupProjectFingerprint(currentLocalBackupProject(backupProjectId));
     if(!confirm("هل تريد استعادة هذه النسخة؟ ستُستبدل بيانات المشروع الحالية، مع حفظ الحالة الحالية تلقائياً كنسخة احتياطية."))return;
-    const button=$("restoreProjectBackupBtn");button.disabled=true;
+    const button=$("restoreProjectBackupBtn");button.disabled=true;syncArchiveRestoreInProgress=true;
     try{
       const {data:backup,error:backupError}=await supabaseClient.from("project_backups").select("project_data").eq("id",backupId).eq("user_id",ownerId).eq("project_key",backupProjectId).maybeSingle();
+      if(!isCurrentSyncOwner(owner,ownerEpoch))return;
       if(backupError)throw backupError;
       if(!backup?.project_data)throw new Error("النسخة الاحتياطية غير موجودة أو لم تعد متاحة.");
       const {data:rows,error:findError}=await supabaseClient.from("projects").select("id,data,version,deleted_at").eq("user_id",ownerId).filter("data->>id","eq",backupProjectId).limit(1);
+      if(!isCurrentSyncOwner(owner,ownerEpoch))return;
       if(findError)throw findError;
       if(!rows?.length)throw new Error("لم يتم العثور على سجل المشروع في السحابة. لا يمكن الاستعادة الآمنة.");
       const row=rows[0];
+      const localBeforeWrite=currentLocalBackupProject(backupProjectId);
+      if(syncInProgress||syncPending||syncQueueTimer||readSyncQueue(ownerId).length||syncConflicts.some(item=>item.id===backupProjectId)||backupProjectFingerprint(localBeforeWrite)!==localFingerprintAtStart){
+        $("projectBackupsFeedback").textContent="تغيرت البيانات المحلية أو ظهرت مزامنة معلّقة أثناء تجهيز الاستعادة. لم تتغير السحابة؛ أعد المعاينة والمحاولة.";
+        return;
+      }
       const restoredData={...backup.project_data,id:backupProjectId,updatedAt:new Date().toISOString()};
       delete restoredData._cloudVersion;
       const {data:updated,error:updateError}=await supabaseClient.from("projects").update({data:restoredData,deleted_at:null}).eq("id",row.id).eq("user_id",ownerId).eq("version",Number(row.version)).select("version");
+      if(!isCurrentSyncOwner(owner,ownerEpoch))return;
       if(updateError)throw updateError;
       if(!updated||updated.length!==1)throw new Error("تغير المشروع أثناء الاستعادة من جلسة أخرى. لم يتم استبدال البيانات؛ حدّث الصفحة ثم حاول مجدداً.");
-      if(!authUser||authUser.id!==ownerId)throw new Error("تغير الحساب أثناء الاستعادة.");
       const localNow=currentLocalBackupProject(backupProjectId);
       if(syncInProgress||readSyncQueue(ownerId).includes(backupProjectId)||backupProjectFingerprint(localNow)!==localFingerprintAtStart){
         if(localNow?.data)recordSyncConflict({...localNow.data,id:backupProjectId},{id:row.id,data:restoredData,version:updated[0].version},"تغيّرت البيانات المحلية أثناء استعادة نسخة المشروع؛ احتُفظ بالتعديل المحلي ولم يُستبدل محلياً.");
@@ -3093,12 +3100,13 @@
       const restored={...restoredData,_cloudVersion:Number(updated[0].version)};
       projects=projects.filter(item=>item.id!==backupProjectId);projects.unshift(restored);
       deletedProjects=deletedProjects.filter(item=>item.id!==backupProjectId);saveDeletedProjects();
-      localStorage.setItem(storageKey,JSON.stringify(projects));
+      localStorage.setItem(KEY+":user:"+ownerId,JSON.stringify(projects));
       $("backupPreviewDialog").close();$("projectBackupsDialog").close();
       render();renderTrash();
       setAuthStatus("تمت استعادة النسخة السابقة. وحُفظت الحالة التي سبقت الاستعادة تلقائياً كنسخة جديدة.");
-    }catch(error){$("projectBackupsFeedback").textContent="تعذرت الاستعادة: "+(error.message||"خطأ غير معروف");}
-    finally{button.disabled=false;}
+    }catch(error){
+      if(isCurrentSyncOwner(owner,ownerEpoch))$("projectBackupsFeedback").textContent="تعذرت الاستعادة: "+(error.message||"خطأ غير معروف");
+    }finally{syncArchiveRestoreInProgress=false;button.disabled=false;}
   }
   function isRetryableSyncError(error){
     if(!error)return false;
