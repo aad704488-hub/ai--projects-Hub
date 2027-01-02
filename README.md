@@ -174,6 +174,14 @@ HTML5 · CSS3 · Vanilla JavaScript · Local Storage · Supabase JS v2
 - Account backups support selective one-project recovery. The owner lists projects in a selected snapshot, previews one project, then restores only that row after integrity, optimistic cloud-state, ownership, and active-project quota checks. Other project rows are left untouched.
 
 
+## التعافي الذاتي للمزامنة
+
+- يعمل مراقب محلي كل 15 ثانية أثناء اتصال الحساب وظهور الصفحة، ويتوقف عند تسجيل الخروج أو تبديل الحساب.
+- يعيد إنشاء مؤقت فحص الاتساق إذا فُقد، مع الاحتفاظ بعدادات الإخفاقات وسجل الحالة السابق.
+- يجدول إعادة اتصال Realtime عند غياب القناة وعدم وجود محاولة اتصال مجدولة.
+- لا يبدأ فحصاً متزامناً إذا كان فحص سابق جارياً، ولا يعمل أثناء استعادة الأرشيف أو عند عدم الاتصال أو إخفاء الصفحة.
+- يسجل إجراء التعافي عند تغير الحالة فقط لتقليل تكرار أحداث السجل.
+
 ## تنبيه فشل فحص الاتساق المستمر
 
 - يعرض مركز حالة المزامنة تنبيهاً واضحاً بعد 3 إخفاقات متتالية في فحص الاتساق السحابي.
