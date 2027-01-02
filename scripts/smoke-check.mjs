@@ -1077,7 +1077,7 @@ await check("Admin sync risk forecast is sample-gated, timestamp-validated, expl
   assert.match(builder,/spanMs<600000/);
   assert.match(builder,/ageMs>86400000/);
   assert.match(builder,/scoreMeaning:"مؤشر إرشادي وليس احتمالاً إحصائياً"/);
-  assert.match(builder,/confidence=spanMs>=1800000&&ageMs<=7200000\?"متوسطة":"محدودة"/);
+  assert.match(builder,/confidence=spanMs>=1800000&&ageMs<=7200000\?"متوسطة":\s*"محدودة"/);
   assert.match(builder,/result\.factors=components\.filter/);
   assert.match(builder,/result\.state=score>=65&&sustained>=2\?"high":score>=30&&sustained>=1\?"elevated":"low"/);
   assert.match(builder,/ليست احتمالاً أو تنبؤاً معايراً إحصائياً/);
