@@ -1057,6 +1057,73 @@
     document.body.appendChild(link);link.click();link.remove();URL.revokeObjectURL(url);
   }
 
+  function buildAdminSyncDiagnosticsReport(){
+    if(!authUser||$("accountRole").textContent!=="مدير")return null;
+    const now=Date.now();
+    const latencyRows=readAdminSyncLatencyHistory();
+    const latencyAverage=latencyRows.length?Math.round(latencyRows.reduce((sum,row)=>sum+row.ms,0)/latencyRows.length):null;
+    const alertHistory=readAdminSyncLatencyAlertHistory().map(row=>({
+      at:new Date(row.at).toISOString(),
+      type:row.type,
+      baseline:Number.isFinite(row.baseline)?row.baseline:null,
+      recent:Number.isFinite(row.recent)?row.recent:null
+    }));
+    const outageDurationMs=projectRealtimeLastDisconnectAt!==null
+      ?Math.max(0,now-projectRealtimeLastDisconnectAt)
+      :projectRealtimeLastOutageDurationMs;
+    const diagnosis=[];
+    if(!navigator.onLine)diagnosis.push({category:"network",severity:"warning",message:"المتصفح غير متصل بالإنترنت؛ الحفظ المحلي يظل متاحاً."});
+    if(projectRealtimeStatus!=="connected")diagnosis.push({category:"realtime",severity:projectRealtimeStatus==="offline"?"warning":"info",message:"قناة Realtime ليست في حالة اتصال مؤكدة حالياً: "+projectRealtimeStatus+"."});
+    if(projectReconcileFailureCount>0||projectReconcileLastError||projectReconcileInProgress){
+      diagnosis.push({category:"reconciliation",severity:projectReconcileFailureCount>=3?"critical":"warning",message:projectReconcileInProgress?"فحص الاتساق جارٍ حالياً.":projectReconcileLastError||("إخفاقات متتالية في فحص الاتساق: "+projectReconcileFailureCount)});
+    }
+    if(syncConflicts.length)diagnosis.push({category:"conflict",severity:"warning",message:"توجد تعارضات محلية محفوظة تحتاج إلى مراجعة ("+syncConflicts.length+")."});
+    if(!diagnosis.length)diagnosis.push({category:"status",severity:"normal",message:"لم تُرصد مشكلة وفق المؤشرات المحلية المتاحة وقت إنشاء التقرير."});
+    return {
+      schemaVersion:1,
+      generatedAt:new Date(now).toISOString(),
+      scope:"local-browser-diagnostics",
+      privacy:{containsProjectPayloads:false,containsProjectNames:false,uploadedToServer:false},
+      network:{online:Boolean(navigator.onLine)},
+      realtime:{
+        status:projectRealtimeStatus,
+        reconnectCount:projectRealtimeReconnectCount,
+        stateChangedAt:projectRealtimeStateChangedAt?new Date(projectRealtimeStateChangedAt).toISOString():null,
+        stateAgeMs:Math.max(0,now-projectRealtimeStateChangedAt),
+        lastEventAt:projectRealtimeLastEventAt?new Date(projectRealtimeLastEventAt).toISOString():null,
+        outageDurationMs:outageDurationMs
+      },
+      reconciliation:{
+        inProgress:Boolean(projectReconcileInProgress),
+        lastSuccessfulAt:projectReconcileLastAt||null,
+        lastAttemptAt:projectReconcileLastAttemptAt||null,
+        lastDurationMs:projectReconcileLastDurationMs,
+        consecutiveFailureCount:projectReconcileFailureCount,
+        lastError:projectReconcileLastError||null
+      },
+      conflicts:{count:syncConflicts.length,detailsIncluded:false},
+      performance:{
+        sampleCount:latencyRows.length,
+        averageMs:latencyAverage,
+        latestMs:latencyRows.length?latencyRows[latencyRows.length-1].ms:null,
+        samples:latencyRows.slice(-10).map(row=>({at:new Date(row.at).toISOString(),ms:row.ms})),
+        slowAlert:getAdminSyncLatencyAlert(latencyRows)
+      },
+      alertHistory,
+      diagnosis
+    };
+  }
+  function exportAdminSyncDiagnosticsReport(){
+    const report=buildAdminSyncDiagnosticsReport();
+    if(!report)return;
+    const host=$("adminSyncDiagnosticsReportSummary");
+    const blob=new Blob([JSON.stringify(report,null,2)],{type:"application/json;charset=utf-8"});
+    const url=URL.createObjectURL(blob),link=document.createElement("a");
+    link.href=url;link.download="ai-projects-hub-sync-diagnostics.json";
+    document.body.appendChild(link);link.click();link.remove();URL.revokeObjectURL(url);
+    if(host)host.textContent="تم إنشاء التقرير محلياً: "+report.diagnosis.length+" مؤشرات تشخيصية، "+report.performance.sampleCount+" قياسات أداء، و"+report.conflicts.count+" تعارضات مسجلة. لم تُضمّن بيانات المشاريع ولم يُرفع الملف إلى الخادم.";
+  }
+
   function readAdminSyncLatencyHistory(){
     try{
       const raw=localStorage.getItem(ADMIN_SYNC_LATENCY_HISTORY_KEY);
@@ -2950,6 +3017,7 @@
   $("refreshAdminSyncHealthBtn").addEventListener("click",()=>loadAdminSyncHealth().catch(e=>{$("adminSyncHealthFeedback").textContent="تعذر تحديث المؤشرات: "+e.message;$("adminSyncHealthFeedback").classList.add("auth-error");}));
   $("exportAdminSyncLatencyHistoryBtn").addEventListener("click",exportAdminSyncLatencyHistory);
   $("exportAdminSyncLatencyAlertHistoryBtn").addEventListener("click",exportAdminSyncLatencyAlertHistory);
+  $("exportAdminSyncDiagnosticsReportBtn").addEventListener("click",exportAdminSyncDiagnosticsReport);
   $("refreshAdminSyncAlertsBtn").addEventListener("click",()=>loadAdminSyncAlerts().catch(e=>setAdminSyncAlertsFeedback("تعذر تحديث التنبيهات: "+e.message,true)));
   $("runAdminSyncDiagnosticsBtn").addEventListener("click",()=>runAdminSyncDiagnostics());
   $("refreshAdminActivityBtn").addEventListener("click",()=>loadAdminActivityHistory().catch(e=>setAdminActivityFeedback(e.message,true)));
