@@ -1455,6 +1455,7 @@
     if(!authUser||authUser.id!==actorId||$("accountRole").textContent!=="مدير")return;
     adminSyncRepairDecisionRows=Array.isArray(data)?data:[];
     renderAdminSyncRepairDecisionHistory();
+    renderAdminSyncDecisionPeriodReport();
   }
   function getFilteredAdminSyncRepairDecisions(){
     const decision=$("adminSyncDecisionFilter")?.value||"all";
@@ -1493,6 +1494,31 @@
       const date= item.created_at?new Date(item.created_at).toLocaleString("ar-DZ"):"تاريخ غير محدد";
       return '<article class="admin-sync-decision-item"><header><b>'+escapeHTML(item.plan_title)+'</b><span data-decision="'+escapeHTML(item.decision)+'">'+(item.decision==="approved"?"موافقة إرشادية":"رفض")+'</span></header><p>'+escapeHTML(item.reason)+'</p><small>'+escapeHTML(date)+' · '+escapeHTML(actorLabel)+' · المخاطر: '+escapeHTML(item.risk)+' · لم يبدأ أي تنفيذ</small></article>';
     }).join(""):'<p class="admin-sync-diagnostic-empty">لا توجد قرارات تطابق عوامل التصفية.</p>';
+  }
+  function buildAdminSyncDecisionPeriodReport(days=30,now=Date.now()){
+    const periodDays=[7,30,90].includes(Number(days))?Number(days):30;
+    const end=now,start=end-periodDays*86400000,previousStart=start-periodDays*86400000;
+    const valid=adminSyncRepairDecisionRows.map(row=>({...row,_at:Date.parse(row.created_at||"")})).filter(row=>Number.isFinite(row._at));
+    const summarize=rows=>({total:rows.length,approved:rows.filter(row=>row.decision==="approved").length,rejected:rows.filter(row=>row.decision==="rejected").length,highRisk:rows.filter(row=>row.risk==="مرتفع").length,approvalRate:rows.length?Math.round(rows.filter(row=>row.decision==="approved").length/rows.length*100):0});
+    const current=summarize(valid.filter(row=>row._at>=start&&row._at<=end));
+    const previous=summarize(valid.filter(row=>row._at>=previousStart&&row._at<start));
+    const delta=key=>current[key]-previous[key];
+    return {generatedAt:new Date(now).toISOString(),periodDays,coverage:"آخر 50 قراراً محمّلاً فقط",current:{from:new Date(start).toISOString(),to:new Date(end).toISOString(),...current},previous:{from:new Date(previousStart).toISOString(),to:new Date(start).toISOString(),...previous},delta:{total:delta("total"),approved:delta("approved"),rejected:delta("rejected"),highRisk:delta("highRisk"),approvalRate:delta("approvalRate")},completeHistory:false};
+  }
+  function renderAdminSyncDecisionPeriodReport(){
+    const target=$("adminSyncDecisionPeriodReport");if(!target)return;
+    if(!authUser||$("accountRole").textContent!=="مدير"){target.textContent="التقرير متاح للمدير النشط فقط.";return;}
+    const report=buildAdminSyncDecisionPeriodReport(Number($("adminSyncDecisionPeriod")?.value||30));
+    const metric=(label,current,previous,change)=>'<article class="admin-sync-period-metric"><span>'+label+'</span><strong>'+current+'</strong><small>الفترة السابقة: '+previous+' · التغير: '+(change>0?"+":"")+change+'</small></article>';
+    target.innerHTML='<div class="admin-sync-period-grid">'+metric("إجمالي القرارات",report.current.total,report.previous.total,report.delta.total)+metric("الموافقات",report.current.approved,report.previous.approved,report.delta.approved)+metric("الرفض",report.current.rejected,report.previous.rejected,report.delta.rejected)+metric("قرارات عالية المخاطر",report.current.highRisk,report.previous.highRisk,report.delta.highRisk)+'</div><p class="admin-sync-diagnostic-note">نسبة الموافقة: '+report.current.approvalRate+'% مقابل '+report.previous.approvalRate+'% في الفترة السابقة (التغير '+(report.delta.approvalRate>0?"+":"")+report.delta.approvalRate+' نقطة مئوية).</p><p class="admin-sync-diagnostic-note">التقرير مبني على '+report.coverage+'؛ قد لا يشمل كل قرارات الفترة إذا تجاوز السجل هذا الحد.</p>';
+  }
+  function exportAdminSyncDecisionPeriodReport(){
+    if(!authUser||$("accountRole").textContent!=="مدير")return;
+    const report=buildAdminSyncDecisionPeriodReport(Number($("adminSyncDecisionPeriod")?.value||30));
+    const blob=new Blob([JSON.stringify(report,null,2)],{type:"application/json;charset=utf-8"});
+    const url=URL.createObjectURL(blob),link=document.createElement("a");
+    link.href=url;link.download="ai-projects-hub-sync-decision-period-report.json";
+    document.body.appendChild(link);link.click();link.remove();URL.revokeObjectURL(url);
   }
   function exportFilteredAdminSyncRepairDecisionsCsv(){
     if(!authUser||$("accountRole").textContent!=="مدير")return;
@@ -3335,6 +3361,8 @@
   $("exportAdminSyncRepairDecisionHistoryBtn").addEventListener("click",()=>exportAdminSyncRepairDecisionHistory().catch(error=>alert("تعذر تصدير السجل المركزي: "+(error.message||"خطأ اتصال"))));
   ["adminSyncDecisionFilter","adminSyncRiskFilter","adminSyncDecisionSearch","adminSyncDecisionActorFilter","adminSyncDecisionDateFrom","adminSyncDecisionDateTo"].forEach(id=>$(id)?.addEventListener("input",renderAdminSyncRepairDecisionHistory));
   $("exportFilteredAdminSyncRepairDecisionsCsvBtn")?.addEventListener("click",exportFilteredAdminSyncRepairDecisionsCsv);
+  $("adminSyncDecisionPeriod")?.addEventListener("change",renderAdminSyncDecisionPeriodReport);
+  $("exportAdminSyncDecisionPeriodReportBtn")?.addEventListener("click",exportAdminSyncDecisionPeriodReport);
   $("resetAdminSyncDecisionFiltersBtn")?.addEventListener("click",()=>{
     ["adminSyncDecisionFilter","adminSyncRiskFilter"].forEach(id=>$(id).value="all");
     ["adminSyncDecisionSearch","adminSyncDecisionActorFilter","adminSyncDecisionDateFrom","adminSyncDecisionDateTo"].forEach(id=>$(id).value="");
