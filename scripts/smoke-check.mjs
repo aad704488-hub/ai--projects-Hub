@@ -1202,6 +1202,20 @@ await check("Sync review early warnings are derived from owner-scoped local snap
   assert.ok(css.includes(".sync-review-alert-item.is-high"));
 });
 
+await check("Sync review decision center is owner-scoped, advisory-only and read-only", () => {
+  const start=app.indexOf("function renderSyncQueueReviewAnalytics()");
+  const end=app.indexOf("function renderSyncQueueReviewHistory()",start);
+  const analytics=app.slice(start,end);
+  for(const expected of ["readSyncQueueReviewHistory(authUser.id)","sync-review-decision-center","sync-review-decision-item","التحقق من المراجع المفقودة","إيقاف أي معالجة آلية مؤقتاً","مراجعة سجل الانتقالات","لا يلزم إجراء حالياً","يتطلب أي إصلاح لاحق موافقة بشرية صريحة","لا توجد أزرار تنفيذ"]) assert.ok(analytics.includes(expected),"Missing safe recommendation: "+expected);
+  assert.ok(!analytics.includes("supabaseClient")&&!analytics.includes(".from("));
+  assert.ok(!analytics.includes("localStorage.setItem")&&!analytics.includes("localStorage.removeItem"));
+  assert.ok(!analytics.includes(".insert(")&&!analytics.includes(".update(")&&!analytics.includes(".delete("));
+  assert.ok(!analytics.includes("executeSyncRepair")&&!analytics.includes("restoreSync"));
+  assert.ok(html.includes("syncQueueReviewAnalytics"));
+  assert.ok(css.includes(".sync-review-decision-center")&&css.includes(".sync-review-decision-item.is-high"));
+  assert.ok(readme.includes("مركز قرارات المزامنة"));
+});
+
 await check("Sync repair decisions use a central append-only admin audit table with RLS", () => {
   for (const expected of [
     'from("admin_sync_repair_decisions")',
