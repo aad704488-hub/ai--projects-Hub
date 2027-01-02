@@ -1449,7 +1449,7 @@
     const actorId=authUser.id;
     summary.textContent="جارٍ تحميل سجل القرارات المركزي...";
     const {data,error}=await supabaseClient.from("admin_sync_repair_decisions")
-      .select("id,decision,plan_item_id,plan_title,risk,reason,created_at")
+      .select("id,actor_user_id,decision,plan_item_id,plan_title,risk,reason,created_at")
       .order("created_at",{ascending:false}).limit(50);
     if(error)throw error;
     if(!authUser||authUser.id!==actorId||$("accountRole").textContent!=="مدير")return;
