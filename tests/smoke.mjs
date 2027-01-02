@@ -21,7 +21,16 @@ assert.ok(htmlIds.has("adminSyncRepairDecisionHistory"), "Missing repair decisio
 assert.ok(htmlIds.has("adminSyncRepairDecisionSummary"), "Missing repair decision summary");
 assert.ok(htmlIds.has("exportAdminSyncRepairDecisionHistoryBtn"), "Missing repair decision export button");
 const lookups = [...app.matchAll(/\$\(["']([^"']+)["']\)/g), ...attachments.matchAll(/\$\(["']([^"']+)["']\)/g)].map((m) => m[1]);
-const missing = [...new Set(lookups)].filter((id) => !htmlIds.has(id));
+const dynamicallyRenderedIds = new Set([
+  "syncOperationAuditFilter",
+  "refreshSyncOperationAudit",
+  "syncOperationAuditList",
+  "syncOperationAuditSummary",
+]);
+for (const id of dynamicallyRenderedIds) {
+  assert.ok(app.includes('id="' + id + '"'), "Missing dynamically rendered sync audit element: " + id);
+}
+const missing = [...new Set(lookups)].filter((id) => !htmlIds.has(id) && !dynamicallyRenderedIds.has(id));
 assert.deepEqual(missing, [], "JavaScript references missing HTML elements");
 
 for (const [, src] of html.matchAll(/<script\b[^>]*src=["']([^"']+)["']/gi)) {
