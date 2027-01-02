@@ -49,6 +49,11 @@ assert.ok(app.includes("queueRevisionAtStart=syncQueueRevision,localFingerprintA
 assert.ok(app.includes("syncQueueRevision!==queueRevisionAtStart||readSyncQueue(ownerId).length||backupProjectFingerprint(localNow)!==localFingerprintAtStart"), "single-project restore must recheck concurrent local changes");
 assert.ok(app.includes("تغيّرت البيانات المحلية أو قائمة المزامنة أثناء استعادة النسخة السحابية"), "single-project restore must preserve local changes and report conflict");
 assert.ok(app.includes("recordSyncConflict({...localNow.data,id:selectedBackupProjectId}"), "restore race conflict must store the actual project shape and id");
+assert.ok(app.includes("async function restoreProjectBackup()"), "project-level backup restore handler must exist");
+assert.ok(app.includes("syncQueueTimer||readSyncQueue(ownerId).length||syncConflicts.some(item=>item.id===backupProjectId)"), "project-level restore must reject pending sync work and project conflicts");
+assert.ok(app.includes("backupProjectFingerprint(localNow)!==localFingerprintAtStart"), "project-level restore must recheck the local project fingerprint after cloud restore");
+assert.ok(app.includes("تغيّرت البيانات المحلية أثناء استعادة نسخة المشروع"), "project-level restore must preserve local changes and report a conflict");
+
 
 assert.match(app, /function startProjectRealtime[\s\S]*?table:"projects",filter:"user_id=eq\."\+ownerId/);
 assert.match(app, /async function refreshProjectsFromRealtime[\s\S]*?const queuedIds=new Set\(readSyncQueue\(ownerId\)\)/);
