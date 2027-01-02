@@ -1203,9 +1203,13 @@
       if(!row.data||typeof row.data.id!=="string")continue;
       const id=row.data.id,cloudVersion=Number(row.version);
       const seenVersion=projectRealtimeSeenVersions.get(id)||0;
-      if(Number.isFinite(cloudVersion)&&cloudVersion>seenVersion)projectRealtimeSeenVersions.set(id,cloudVersion);
       const local=projects.find(p=>p.id===id);
       const tomb=deletedProjects.find(item=>item.id===id);
+      const localVersion=Number(local?._cloudVersion),tombVersion=Number(tomb?._cloudVersion);
+      const knownVersion=Math.max(seenVersion,Number.isFinite(localVersion)?localVersion:0,Number.isFinite(tombVersion)?tombVersion:0);
+      // A delayed snapshot must never roll a project back, including deleted/restored state.
+      if(Number.isFinite(cloudVersion)&&cloudVersion<knownVersion)continue;
+      if(Number.isFinite(cloudVersion)&&cloudVersion>seenVersion)projectRealtimeSeenVersions.set(id,cloudVersion);
       const hasPendingLocal=queuedIds.has(id);
       if(row.deleted_at){
         if(hasPendingLocal&&local){
