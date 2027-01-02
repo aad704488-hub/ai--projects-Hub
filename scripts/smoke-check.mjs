@@ -1057,3 +1057,10 @@ await check("Admin sync repair audit review filters and CSV export remain admin-
 
 console.log("\n" + passed + " checks passed; " + failures.length + " failed.");
 if (failures.length) process.exitCode = 1;
+await check("Admin sync decision period report compares bounded periods and exports a local JSON snapshot", () => {
+  for (const id of ["adminSyncDecisionPeriod","adminSyncDecisionPeriodReport","exportAdminSyncDecisionPeriodReportBtn"]) assert.ok(html.includes('id="'+id+'"'), "Missing period report control: "+id);
+  for (const expected of ["function buildAdminSyncDecisionPeriodReport(","function renderAdminSyncDecisionPeriodReport()","function exportAdminSyncDecisionPeriodReport()","completeHistory:false","آخر 50 قراراً محمّلاً فقط","ai-projects-hub-sync-decision-period-report.json"]) assert.ok(app.includes(expected), "Missing period report behavior: "+expected);
+  assert.ok(app.includes('addEventListener("change",renderAdminSyncDecisionPeriodReport)'));
+  assert.ok(css.includes(".admin-sync-period-grid"));
+  assert.ok(readme.includes("التقرير الدوري ومقارنة الفترات"));
+});
