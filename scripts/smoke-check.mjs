@@ -302,3 +302,16 @@ await check("README documents local-only operation and avoids automatic deployme
 
 console.log("\n" + passed + " checks passed; " + failures.length + " failed.");
 if (failures.length) process.exitCode = 1;
+
+await check("Field-level conflict merge filters sensitive fields and requires explicit confirmation", () => {
+  assert.match(app, /function conflictMergeableKeys\(local,cloud\)/);
+  assert.match(app, /CONFLICT_SENSITIVE_KEY/);
+  assert.match(app, /data-merge-choice/);
+  assert.match(app, /data-merge-conflict/);
+  assert.match(app, /choice==="merge"&&!window\.confirm/);
+  assert.match(app, /Number\(row\.version\)!==Number\(conflict\.cloudVersion\)/);
+  assert.match(app, /\.eq\("version",Number\(row\.version\)\)/);
+  assert.match(app, /if\(row\?\.deleted_at\)/);
+  assert.match(app, /النسخ الاحتياطية السابقة محفوظة/);
+  assert.match(app, /تغيّر الإصدار السحابي/);
+});
