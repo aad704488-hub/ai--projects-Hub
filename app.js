@@ -1456,6 +1456,24 @@
     adminSyncRepairDecisionRows=Array.isArray(data)?data:[];
     renderAdminSyncRepairDecisionHistory();
   }
+  function getFilteredAdminSyncRepairDecisions(){
+    const decision=$("adminSyncDecisionFilter")?.value||"all";
+    const risk=$("adminSyncRiskFilter")?.value||"all";
+    const search=String($("adminSyncDecisionSearch")?.value||"").trim().toLocaleLowerCase("ar");
+    const actor=String($("adminSyncDecisionActorFilter")?.value||"").trim().toLowerCase();
+    const from=$("adminSyncDecisionDateFrom")?.value||"";
+    const to=$("adminSyncDecisionDateTo")?.value||"";
+    return adminSyncRepairDecisionRows.filter(item=>{
+      if(decision!=="all"&&item.decision!==decision)return false;
+      if(risk!=="all"&&item.risk!==risk)return false;
+      if(actor&&!String(item.actor_user_id||"").toLowerCase().includes(actor))return false;
+      const stamp=Date.parse(item.created_at||"");
+      if(from&&(!Number.isFinite(stamp)||stamp<Date.parse(from+"T00:00:00")))return false;
+      if(to&&(!Number.isFinite(stamp)||stamp>Date.parse(to+"T23:59:59.999")))return false;
+      if(search&&!((String(item.plan_title||"")+" "+String(item.reason||"")).toLocaleLowerCase("ar").includes(search)))return false;
+      return true;
+    });
+  }
   function renderAdminSyncRepairDecisionHistory(){
     const list=$("adminSyncRepairDecisionHistory"),summary=$("adminSyncRepairDecisionSummary");
     if(!list||!summary)return;
@@ -1464,9 +1482,27 @@
       summary.textContent="غير متاح.";
       return;
     }
-    const history=adminSyncRepairDecisionRows;
-    summary.textContent=history.length+" قراراً في السجل المركزي؛ المعروض آخر 50 قراراً.";
-    list.innerHTML=history.length?history.map(item=>'<article class="admin-sync-decision-item"><header><b>'+escapeHTML(item.plan_title)+'</b><span data-decision="'+escapeHTML(item.decision)+'">'+(item.decision==="approved"?"موافقة إرشادية":"رفض")+'</span></header><p>'+escapeHTML(item.reason)+'</p><small>'+escapeHTML(new Date(item.created_at).toLocaleString("ar-DZ"))+' · المخاطر: '+escapeHTML(item.risk)+' · لم يبدأ أي تنفيذ</small></article>').join(""):'<p class="admin-sync-diagnostic-empty">لا توجد قرارات مسجلة بعد.</p>';
+    const history=getFilteredAdminSyncRepairDecisions();
+    const approvals=history.filter(item=>item.decision==="approved").length;
+    const rejections=history.filter(item=>item.decision==="rejected").length;
+    const highRisk=history.filter(item=>item.risk==="مرتفع").length;
+    summary.textContent="ضمن آخر "+adminSyncRepairDecisionRows.length+" قراراً محمّلاً: "+history.length+" مطابق · موافقات "+approvals+" · رفض "+rejections+" · مخاطر مرتفعة "+highRisk+".";
+    list.innerHTML=history.length?history.map(item=>{
+      const actor=String(item.actor_user_id||"");
+      const actorLabel=actor?"مدير • "+actor.slice(-6):"مدير غير محدد";
+      const date= item.created_at?new Date(item.created_at).toLocaleString("ar-DZ"):"تاريخ غير محدد";
+      return '<article class="admin-sync-decision-item"><header><b>'+escapeHTML(item.plan_title)+'</b><span data-decision="'+escapeHTML(item.decision)+'">'+(item.decision==="approved"?"موافقة إرشادية":"رفض")+'</span></header><p>'+escapeHTML(item.reason)+'</p><small>'+escapeHTML(date)+' · '+escapeHTML(actorLabel)+' · المخاطر: '+escapeHTML(item.risk)+' · لم يبدأ أي تنفيذ</small></article>';
+    }).join(""):'<p class="admin-sync-diagnostic-empty">لا توجد قرارات تطابق عوامل التصفية.</p>';
+  }
+  function exportFilteredAdminSyncRepairDecisionsCsv(){
+    if(!authUser||$("accountRole").textContent!=="مدير")return;
+    const rows=getFilteredAdminSyncRepairDecisions();
+    const columns=["created_at","decision","plan_title","risk","reason","actor_user_id"];
+    const csv=[columns.join(","),...rows.map(row=>columns.map(key=>'"'+String(row[key]??"").replace(/"/g,'""')+'"').join(","))].join("\\r\\n");
+    const blob=new Blob(["\\uFEFF",csv],{type:"text/csv;charset=utf-8"});
+    const url=URL.createObjectURL(blob),link=document.createElement("a");
+    link.href=url;link.download="ai-projects-hub-sync-repair-decisions-filtered.csv";
+    document.body.appendChild(link);link.click();link.remove();URL.revokeObjectURL(url);
   }
   async function recordAdminSyncRepairDecision(planItem,decision,reason){
     if(!authUser||!supabaseClient||$("accountRole").textContent!=="مدير")throw new Error("يجب تسجيل الدخول بحساب مدير نشط.");
@@ -3297,6 +3333,13 @@
   $("runAdminSyncDiagnosticsBtn").addEventListener("click",()=>runAdminSyncDiagnostics());
   $("exportAdminSyncRepairPlanBtn").addEventListener("click",exportAdminSyncRepairPlan);
   $("exportAdminSyncRepairDecisionHistoryBtn").addEventListener("click",()=>exportAdminSyncRepairDecisionHistory().catch(error=>alert("تعذر تصدير السجل المركزي: "+(error.message||"خطأ اتصال"))));
+  ["adminSyncDecisionFilter","adminSyncRiskFilter","adminSyncDecisionSearch","adminSyncDecisionActorFilter","adminSyncDecisionDateFrom","adminSyncDecisionDateTo"].forEach(id=>$(id)?.addEventListener("input",renderAdminSyncRepairDecisionHistory));
+  $("exportFilteredAdminSyncRepairDecisionsCsvBtn")?.addEventListener("click",exportFilteredAdminSyncRepairDecisionsCsv);
+  $("resetAdminSyncDecisionFiltersBtn")?.addEventListener("click",()=>{
+    ["adminSyncDecisionFilter","adminSyncRiskFilter"].forEach(id=>$(id).value="all");
+    ["adminSyncDecisionSearch","adminSyncDecisionActorFilter","adminSyncDecisionDateFrom","adminSyncDecisionDateTo"].forEach(id=>$(id).value="");
+    renderAdminSyncRepairDecisionHistory();
+  });
   $("refreshAdminActivityBtn").addEventListener("click",()=>loadAdminActivityHistory().catch(e=>setAdminActivityFeedback(e.message,true)));
   $("refreshAdminAccountEventsBtn").addEventListener("click",()=>loadAdminAccountEvents().catch(e=>setAdminFeedback("تعذر تحديث سجل القرارات: "+e.message,true)));
   $("refreshNotificationsBtn").addEventListener("click",()=>loadNotifications().catch(e=>setNotificationFeedback("تعذر تحديث الإشعارات: "+e.message,true)));
