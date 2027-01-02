@@ -408,7 +408,7 @@ await check("Interrupted attachment uploads persist per-user project resume stat
 await check("Attachment resume preserves completed uploads and avoids restarting from zero", () => {
   assert.match(attachments, /if\(offset>job\.size\)/);
   assert.match(attachments, /if\(response\.status===404\|\|response\.status===410\)/);
-  assert.match(attachments, /const latestOffset=Number\(latest\.headers\.get\("Upload-Offset"\)\|\|0\)/);
+  assert.match(attachments, /const latestOffset=Number\(latest\.headers\.get\("Upload-Offset"\)\)/);
   assert.match(attachments, /if\(job\.uploaded\?/);
   assert.match(attachments, /pending\.forEach\(job=>removeUploadJob\(job\.path\)\)/);
   assert.match(attachments, /navigator\.onLine/);
