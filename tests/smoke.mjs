@@ -65,6 +65,9 @@ assert.match(app, /async function syncOneProject[\s\S]*?if\(row\.deleted_at\)\{c
 assert.match(app, /function resolveSyncConflict[\s\S]*?if\(Number\(row\.version\)!==Number\(conflict\.cloudVersion\)\)/);
 assert.match(app, /async function sendSyncDeviceHeartbeat[\s\S]*?eq\("session_id",sessionId\)[\s\S]*?is\("ended_at",null\)/);
 assert.match(app, /if\(existingSession\.ended_at\)[\s\S]*?auth\.signOut\(\{scope:"local"\}\)/);
+assert.match(app, /document\.addEventListener\("visibilitychange",\(\)=>\{[\s\S]*?if\(syncInProgress\)syncPending=true;[\s\S]*?else if\(syncRetryOwnerId!==authUser\.id&&readSyncQueue\(\)\.length\)scheduleQueuedSync\(\)/);
+assert.match(app, /window\.addEventListener\("online",\(\)=>\{[\s\S]*?if\(syncInProgress\)syncPending=true;[\s\S]*?else if\(syncRetryOwnerId===authUser\.id\)resumeSyncRetry\(\)[\s\S]*?else if\(readSyncQueue\(\)\.length\)scheduleQueuedSync\(\)/);
+
 
 assert.match(authAuditMigration, /alter function public\.list_my_auth_audit_events\(\) set schema private/i);
 assert.match(authAuditMigration, /security invoker/i);
