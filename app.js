@@ -1498,8 +1498,8 @@
     if(!authUser||$("accountRole").textContent!=="مدير")return;
     const rows=getFilteredAdminSyncRepairDecisions();
     const columns=["created_at","decision","plan_title","risk","reason","actor_user_id"];
-    const csv=[columns.join(","),...rows.map(row=>columns.map(key=>'"'+String(row[key]??"").replace(/"/g,'""')+'"').join(","))].join("\\r\\n");
-    const blob=new Blob(["\\uFEFF",csv],{type:"text/csv;charset=utf-8"});
+    const csv=[columns.join(","),...rows.map(row=>columns.map(key=>'"'+String(row[key]??"").replace(/"/g,'""')+'"').join(","))].join("\r\n");
+    const blob=new Blob(["\uFEFF",csv],{type:"text/csv;charset=utf-8"});
     const url=URL.createObjectURL(blob),link=document.createElement("a");
     link.href=url;link.download="ai-projects-hub-sync-repair-decisions-filtered.csv";
     document.body.appendChild(link);link.click();link.remove();URL.revokeObjectURL(url);
