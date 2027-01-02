@@ -155,6 +155,14 @@
           <p class="admin-feedback" id="adminSyncHealthFeedback" role="status" aria-live="polite">لم يتم تحميل مؤشرات المزامنة بعد.</p>
           <p class="admin-sync-last-update">آخر تحديث سحابي مسجل: <strong id="adminSyncLastUpdate">—</strong></p>
         </section>
+        <section class="admin-requests-panel admin-sync-alerts" aria-label="التنبيهات الذكية لأعطال المزامنة">
+          <div class="admin-requests-heading">
+            <div><h3>الإنذارات الذكية للمزامنة</h3><p>كشف مجمّع لفشل المزامنة المتكرر وتعارضات البيانات وانقطاع الاتصال، دون إظهار هوية الحسابات أو محتوى المشاريع.</p></div>
+            <button class="btn btn-ghost" id="refreshAdminSyncAlertsBtn" type="button">تحليل الآن</button>
+          </div>
+          <div id="adminSyncAlertsList" class="admin-sync-alert-list" aria-live="polite"><p class="admin-sync-alert-empty">جارٍ انتظار أول تحليل...</p></div>
+          <p class="admin-feedback" id="adminSyncAlertsFeedback" role="status" aria-live="polite">لم يتم تحليل التنبيهات بعد.</p>
+        </section>
         <section class="admin-requests-panel admin-activity-history" aria-label="سجل أنشطة المستخدمين">
           <div class="admin-requests-heading">
             <div><h3>سجل أنشطة المستخدمين</h3><p>استعراض أحدث عمليات إنشاء المشاريع وتعديلها وحذفها عبر جميع الحسابات.</p></div>
