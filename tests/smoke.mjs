@@ -40,6 +40,7 @@ assert.match(schema, /'project-attachments',[\s\S]*?false,[\s\S]*?10485760/i);
 const authAuditMigration = read("../supabase/migrations/20270102150749_move_auth_audit_reader_private.sql");
 const backupRlsMigration = read("../supabase/migrations/20270102150823_optimize_account_backup_rls_initplans.sql");
 const deviceSessionMigration = read("../supabase/migrations/20270102151034_protect_sync_device_session_lifecycle.sql");
+const backupEventsIndexMigration = read("../supabase/migrations/20270102220000_index_account_backup_events_owner_history.sql");
 
 assert.match(app, /async function syncOneProject[\s\S]*?\.eq\("version",expected\)[\s\S]*?SYNC_CONFLICT/);
 assert.match(app, /function startProjectRealtime[\s\S]*?table:"projects",filter:"user_id=eq\."\+ownerId/);
