@@ -24,7 +24,7 @@ async function check(name, fn) {
   }
 }
 
-const [html, app, attachments, config, readme, css, repairAuditMigration, repairOperationAuditMigration] = await Promise.all([
+const [html, app, attachments, config, readme, css, repairAuditMigration, repairOperationAuditMigration, adminOperationAuditMigration] = await Promise.all([
   read("index.html"),
   read("app.js"),
   read("attachments.js"),
@@ -32,7 +32,8 @@ const [html, app, attachments, config, readme, css, repairAuditMigration, repair
   read("README.md"),
   read("styles.css"),
   read("supabase/migrations/20270102140214_admin_sync_repair_decision_audit.sql"),
-  read("supabase/migrations/20270102162000_sync_operation_audit.sql")
+  read("supabase/migrations/20270102162000_sync_operation_audit.sql"),
+  read("supabase/migrations/20270102213000_admin_sync_operation_audit_overview.sql")
 ]);
 
 await check("JavaScript files parse without syntax errors", () => {
@@ -932,6 +933,18 @@ await check("Per-user Auth audit feed calls a no-argument RPC and presents event
   assert.match(html, /في باقة Free لا تتوفر Password Verification Hook/);
   assert.match(html, /id="refreshMyAuthAuditBtn"/);
   assert.match(css, /\.security-auth-audit-list/);
+});
+
+await check("Admin sync operation audit summary is role-gated and aggregate-only", () => {
+  assert.match(app,/async function loadAdminSyncOperationAuditSummary\(\)/);
+  assert.match(app,/rpc\("admin_sync_operation_audit_overview"\)/);
+  assert.match(app,/renderAdminSyncOperationAuditSummary\(\)/);
+  assert.match(app,/loadAdminSyncOperationAuditSummary\(\)/);
+  for(const id of ["adminSyncAuditOperations24h","adminSyncAuditAccounts24h","adminSyncAuditOperations7d","adminSyncAuditTotalOperations","adminSyncAuditCloud24h","adminSyncAuditLocal24h","adminSyncAuditMerges24h","adminSyncAuditRestores24h","adminSyncAuditTrend","adminSyncAuditFeedback"]) assert.ok(html.includes('id="'+id+'"'),"Missing audit metric UI: "+id);
+  const migration=adminOperationAuditMigration.toLowerCase();
+  for(const clause of ["security definer","set search_path = ''","auth.uid()","p.role = 'admin'","p.account_status = 'active'","revoke all on function private.admin_sync_operation_audit_overview_impl() from public, anon, authenticated","grant execute on function private.admin_sync_operation_audit_overview_impl() to authenticated","security invoker","revoke all on function public.admin_sync_operation_audit_overview() from public, anon"]) assert.ok(migration.includes(clause.toLowerCase()),"Missing admin audit RPC protection: "+clause);
+  assert.doesNotMatch(migration,/jsonb_build_object\([^)]*'user_id'|'project_key'|'event_key'/i,"Admin RPC must not expose account or project identifiers");
+  assert.match(migration,/'daily_trend'/);
 });
 
 await check("Sync operation audit history is owner-scoped, filtered, read-only and excludes project payloads", () => {
