@@ -976,10 +976,6 @@ await check("Self-healing watchdog restarts missing reconciliation timers and sc
   assert.match(app, /syncArchiveRestoreInProgress\)return/);
 });
 
-console.log("\n" + passed + " checks passed; " + failures.length + " failed.");
-if (failures.length) process.exitCode = 1;
-
-
 await check("Safe sync repair plan is dry-run only, admin guarded and non-destructive", () => {
   for (const expected of [
     "function buildAdminSyncRepairPlan(",
@@ -1036,3 +1032,8 @@ await check("Sync repair decisions are admin-only, reasoned, local and never exe
   assert.ok(css.includes(".admin-sync-repair-decision-history"));
   assert.ok(readme.includes("سجل قرارات المدير"));
 });
+
+console.log("\n" + passed + " checks passed; " + failures.length + " failed.");
+if (failures.length) process.exitCode = 1;
+
+
