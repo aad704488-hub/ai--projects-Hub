@@ -1128,6 +1128,7 @@ await check("Orphaned sync review history is owner-scoped, capped, and compares 
     "item.ownerId===ownerId",
     ".slice(0,20)",
     "function saveSyncQueueReviewHistory(report)",
+    'target.dataset.reviewed="false";delete target.dataset.report;',
     "changes.statusChanged++",
     "changes.appeared++",
     "changes.disappeared++",
