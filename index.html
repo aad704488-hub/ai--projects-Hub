@@ -74,6 +74,17 @@
           <div id="syncDeviceSessionsList" class="sync-device-list"><p class="activity-empty">جارٍ تحميل الجلسات...</p></div>
         </div>
       </section>
+      <dialog id="syncEventDetailDialog" class="project-dialog sync-event-detail-dialog" aria-labelledby="syncEventDetailType">
+        <div class="dialog-head"><div><span class="eyebrow">تفاصيل سجل المزامنة</span><h2 id="syncEventDetailType">حدث مزامنة</h2></div><button type="button" class="close-btn" id="syncEventDetailClose" aria-label="إغلاق">×</button></div>
+        <dl class="sync-event-detail-list">
+          <div><dt>معرّف الحدث</dt><dd id="syncEventDetailId">—</dd></div>
+          <div><dt>وقت التسجيل</dt><dd id="syncEventDetailTime">—</dd></div>
+          <div><dt>رسالة الحدث</dt><dd id="syncEventDetailMessage">—</dd></div>
+          <div><dt>إرشادات المعالجة</dt><dd id="syncEventDetailGuidance">—</dd></div>
+        </dl>
+        <p class="sync-event-privacy-note">تعرض هذه النافذة بيانات الحدث المسجلة فقط، ولا تعرض محتوى المشاريع أو مفاتيح الحساب.</p>
+        <div class="dialog-actions"><button type="button" class="btn btn-ghost" id="syncEventDetailCloseBottom">إغلاق</button></div>
+      </dialog>
       <section class="notification-center" id="notificationCenter" hidden aria-label="مركز الإشعارات">
         <div class="notification-center-head">
           <div><h2>مركز الإشعارات <span id="notificationUnreadCount" class="notification-count" hidden>0</span></h2><p>تحديثات حسابك واشتراكك وحصة مشاريعك وإعلانات الإدارة.</p></div>
