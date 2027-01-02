@@ -14,6 +14,9 @@ assert.equal(ids.length, new Set(ids).size, "Duplicate HTML id attributes found"
 
 const htmlIds = new Set(ids);
 assert.ok(htmlIds.has("adminSyncDegradationAlert"), "Missing sync degradation alert UI");
+assert.ok(htmlIds.has("adminSyncRepairPlanSummary"), "Missing safe sync repair plan summary");
+assert.ok(htmlIds.has("adminSyncRepairPlanList"), "Missing safe sync repair plan list");
+assert.ok(htmlIds.has("exportAdminSyncRepairPlanBtn"), "Missing safe sync repair plan export button");
 const lookups = [...app.matchAll(/\$\(["']([^"']+)["']\)/g), ...attachments.matchAll(/\$\(["']([^"']+)["']\)/g)].map((m) => m[1]);
 const missing = [...new Set(lookups)].filter((id) => !htmlIds.has(id));
 assert.deepEqual(missing, [], "JavaScript references missing HTML elements");
