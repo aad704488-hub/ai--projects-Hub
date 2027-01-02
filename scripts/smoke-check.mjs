@@ -905,6 +905,27 @@ await check("Aggregate sync trend history stores only bounded numeric snapshots 
   assert.ok(readme.includes("الاتجاه الزمني لأعطال المزامنة"));
 });
 
+await check("Sustained sync degradation detector requires repeated samples, records local transitions and is included in diagnostics", () => {
+  for (const expected of [
+    'const ADMIN_SYNC_DEGRADATION_HISTORY_KEY="aiProjectsHub.adminSyncDegradationAlertHistory.v1"',
+    "function getAdminSyncDegradationAlert(rows=readAdminSyncTrendHistory())",
+    "rows.length<5",
+    "const baselineRows=rows.slice(-5,-3),recentRows=rows.slice(-3)",
+    'state:"insufficient"',
+    'state:reasons.length?"degrading":"normal"',
+    "function recordAdminSyncDegradationTransition(alert)",
+    "ADMIN_SYNC_DEGRADATION_STATE_KEY",
+    "degradation:getAdminSyncDegradationAlert()",
+    "degradationAlertHistory:readAdminSyncDegradationAlertHistory()"
+  ]) assert.ok(app.includes(expected), "Missing degradation detector behavior: " + expected);
+  assert.ok(app.includes("recentRows.every(row=>row[key]>=baseline[key]+minimumIncrease)"), "Alert must require sustained elevated values across all recent samples");
+  assert.ok(app.includes("history.slice(-30)"), "Degradation transition history must be bounded");
+  assert.ok(html.includes('id="adminSyncDegradationAlert"'));
+  assert.ok(css.includes(".admin-sync-degradation-alert"));
+  assert.ok(readme.includes("كشف التدهور التدريجي للمزامنة"));
+  assert.ok(readme.includes("لا تُرسل"));
+});
+
 await check("Unified sync diagnostics export is admin-only, local and excludes project payloads", () => {
   const reportStart = app.indexOf("function buildAdminSyncDiagnosticsReport()");
   const reportEnd = app.indexOf("function exportAdminSyncDiagnosticsReport()", reportStart);
