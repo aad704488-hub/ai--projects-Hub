@@ -355,7 +355,10 @@ await check("Personal activity history Realtime rejects stale account generation
   assert.ok(app.includes("const owner=authUser,ownerId=owner.id,ownerEpoch=syncOwnerEpoch,loadToken=++accountActivityLoadToken"));
   assert.ok(app.includes("!isCurrentSyncOwner(owner,ownerEpoch)||loadToken!==accountActivityLoadToken"));
   assert.ok(app.includes("if(isCurrentSyncOwner(owner,ownerEpoch))loadAccountActivity()"));
-  assert.ok(app.includes("stopAccountActivityRealtime();accountActivityRows=[];"));
+  const stopActivity=app.slice(app.indexOf("function stopAccountActivityRealtime()"),app.indexOf("function startAccountActivityRealtime()"));
+  assert.ok(stopActivity.includes("accountActivityLoadToken++"));
+  assert.ok(stopActivity.includes("clearTimeout(accountActivityRealtimeTimer)"));
+  assert.ok(stopActivity.includes("removeChannel(accountActivityChannel)"));
   assert.match(readme, /20270102040000_enable_account_activity_realtime\.sql/);
 });
 await check("Notification Realtime and mutations reject stale account generations", () => {
@@ -684,7 +687,10 @@ await check("Project Realtime diagnostics and network recovery are wired", () =>
   assert.match(app, /function renderProjectRealtimeStatus\(\)/);
   assert.match(app, /setProjectRealtimeStatus\("connected"\)/);
   assert.match(app, /window\.addEventListener\("offline",\(\)=>\{\s*setProjectRealtimeStatus\("offline"\)/);
-  assert.match(app, /window\.addEventListener\("online",\(\)=>\{[\s\S]*?startProjectRealtime\(\)/);
+  assert.match(app, /window\.addEventListener\("online",\(\)=>\{[\s\S]*?scheduleRealtimeRecoveryAfterNetworkOnline\(\)/);
+  const recoveryStart=app.indexOf("function scheduleRealtimeRecoveryAfterNetworkOnline()");
+  const recoveryEnd=app.indexOf("function startProjectRealtime()",recoveryStart);
+  assert.ok(app.slice(recoveryStart,recoveryEnd).includes("startProjectRealtime()"), "Network recovery must restart the project channel through the guarded recovery routine");
   assert.match(app, /if\(!navigator\.onLine\)\{setProjectRealtimeStatus\("offline"\);return;\}/);
   assert.match(html, /id="projectRealtimeStatus"/);
   assert.match(css, /\.project-realtime-status\[data-state="connected"\]/);
@@ -1166,7 +1172,7 @@ await check("Sync review analytics use only the current owner's local history an
   for (const expected of [
     "function renderSyncQueueReviewAnalytics()",
     'readSyncQueueReviewHistory(authUser.id)',
-    'const recent=history.slice(0,5)',
+    'const latest=history[0],recent=history.slice(0,5)',
     "التغييرات في آخر 5 مراجعات",
     "sync-review-analytics-trend",
     'id="syncQueueReviewAnalytics"',
@@ -1220,7 +1226,7 @@ await check("Sync review priority scoring is bounded, explainable and read-only"
   const start=app.indexOf("function buildSyncReviewPriorityAssessment(history)");
   const end=app.indexOf("function renderSyncQueueReviewAnalytics()",start);
   const scorer=app.slice(start,end);
-  for(const expected of ["samples.slice(0,5)","Math.min(100,score)","score>=70?\"critical\":score>=50?\"high\":score>=25?\"medium\":\"low\"","factors.push","missingPersistence"]) assert.ok(scorer.includes(expected),"Missing scoring rule: "+expected);
+  for(const expected of ["history.slice(0,5)","Math.min(100,score)","score>=70?\"critical\":score>=50?\"high\":score>=25?\"medium\":\"low\"","factors.push","missingPersistence"]) assert.ok(scorer.includes(expected),"Missing scoring rule: "+expected);
   assert.ok(!scorer.includes("supabaseClient")&&!scorer.includes("localStorage")&&!scorer.includes(".from("));
   const rs=app.indexOf("function renderSyncQueueReviewAnalytics()"),re=app.indexOf("function renderSyncQueueReviewHistory()",rs),render=app.slice(rs,re);
   assert.ok(render.includes("buildSyncReviewPriorityAssessment(history)")&&render.includes("sync-review-priority-card"));
@@ -1231,7 +1237,7 @@ await check("Sync review priority trend compares bounded historical scores witho
   const start=app.indexOf("function buildSyncReviewPriorityTrend(history)");
   const end=app.indexOf("function renderSyncQueueReviewAnalytics()",start);
   const trend=app.slice(start,end);
-  for(const expected of ["samples.slice(0,5)","buildSyncReviewPriorityAssessment(samples.slice(index))","delta>=10","delta<=-10","sampleCount"]) assert.ok(trend.includes(expected),"Missing priority trend behavior: "+expected);
+  for(const expected of ["history.slice(0,5)","buildSyncReviewPriorityAssessment(samples.slice(index))","delta>=10","delta<=-10","sampleCount"]) assert.ok(trend.includes(expected),"Missing priority trend behavior: "+expected);
   assert.ok(!trend.includes("supabaseClient")&&!trend.includes("localStorage")&&!trend.includes(".from("));
   const rs=app.indexOf("function renderSyncQueueReviewAnalytics()"),re=app.indexOf("function renderSyncQueueReviewHistory()",rs),render=app.slice(rs,re);
   assert.ok(render.includes("buildSyncReviewPriorityTrend(history)")&&render.includes("sync-review-priority-trend"));
@@ -1242,7 +1248,7 @@ await check("Sync review pattern assessment separates isolated and recurring sig
   const start=app.indexOf("function buildSyncReviewPatternAssessment(history)");
   const end=app.indexOf("function renderSyncQueueReviewAnalytics()",start);
   const analyzer=app.slice(start,end);
-  for(const expected of ["samples.slice(0,5)","missingReviews>=2","surgeReviews>=2","transitionReviews>=3","persistent\":\"isolated"]) assert.ok(analyzer.includes(expected),"Missing recurrence rule: "+expected);
+  for(const expected of ["history.slice(0,5)","missingReviews>=2","surgeReviews>=2","transitionReviews>=3","persistent\":\"isolated"]) assert.ok(analyzer.includes(expected),"Missing recurrence rule: "+expected);
   assert.ok(!analyzer.includes("supabaseClient")&&!analyzer.includes("localStorage")&&!analyzer.includes(".from("));
   const rs=app.indexOf("function renderSyncQueueReviewAnalytics()"),re=app.indexOf("function renderSyncQueueReviewHistory()",rs),render=app.slice(rs,re);
   assert.ok(render.includes("buildSyncReviewPatternAssessment(history)")&&render.includes("sync-review-pattern-assessment"));
