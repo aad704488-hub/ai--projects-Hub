@@ -198,6 +198,13 @@ await check("Single-project backup restore is isolated, previewed, and quota gua
   assert.match(app, /rpc\("preview_account_backup_project"/);
   assert.match(app, /rpc\("restore_account_backup_project"/);
   assert.match(app, /data-account-backup-projects/);
+  assert.ok(html.includes('id="accountBackupProjectDiff"'), "Restore preview must show a comparison summary");
+  assert.match(app, /function stableBackupValue\(value\)/);
+  assert.match(app, /function backupProjectFingerprint\(value\)/);
+  assert.match(app, /الحقول المختلفة بين الحالة الحالية والنسخة/);
+  assert.match(app, /يلزم اتصال سحابي نشط لمقارنة النسخة الحالية قبل الاستعادة/);
+  assert.match(app, /selectedBackupProjectLocalFingerprint!==backupProjectFingerprint\(currentLocalBackupProject\(selectedBackupProjectId\)\)/, "Local edits made after preview must block restore");
+  assert.match(app, /تغيرت البيانات المحلية بعد المعاينة/);
   const migration = await read("supabase/migrations/20270102067000_account_backup_single_project_restore.sql");
   assert.match(migration, /PROJECT_QUOTA_EXCEEDED/);
   assert.match(migration, /ACCOUNT_BACKUP_CONFLICT/);
