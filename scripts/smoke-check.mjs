@@ -81,23 +81,23 @@ await check("Sync health panel reports state, recovery counts, and last successf
 });
 
 await check("Self-healing sync retries transient failures safely without overwriting newer cloud versions", () => {
-  assert.match(app, /function isRetryableSyncError\\(error\\)/);
-  assert.match(app, /status===401\\|\\|status===403/);
-  assert.match(app, /status===408\\|\\|status===429\\|\\|status>=500/);
+  assert.match(app, /function isRetryableSyncError\(error\)/);
+  assert.match(app, /status===401\|\|status===403/);
+  assert.match(app, /status===408\|\|status===429\|\|status>=500/);
   assert.match(app, /const SYNC_RETRY_MAX_ATTEMPTS = 5/);
-  assert.match(app, /Math\\.min\\(30000,1000\\*Math\\.pow\\(2,syncRetryAttempt\\)\\)/);
-  assert.match(app, /0\\.8\\+Math\\.random\\(\\)\\*0\\.4/);
-  assert.match(app, /function scheduleSyncRetry\\(owner,error\\)/);
-  assert.match(app, /function resumeSyncRetry\\(\\)/);
-  assert.match(app, /!navigator\\.onLine\\|\\|document\\.visibilityState!==\"visible\"/);
-  assert.match(app, /scheduleSyncRetry\\(owner,error\\)/);
-  assert.match(app, /if\\(document\\.visibilityState===\"visible\"\\)resumeSyncRetry\\(\\)/);
-  assert.match(app, /if\\(syncRetryOwnerId===authUser\\.id\\)resumeSyncRetry\\(\\)/);
-  assert.match(app, /syncHealthState=\"success\";\\s*\\n\\s*clearSyncRetryState\\(\\)/);
-  assert.match(app, /\\.eq\\(\"version\",expected\\)/, "Cloud writes must remain guarded by optimistic version checks");
-  assert.match(app, /recordSyncConflict\\(project,row/);
-  assert.match(app, /syncConflicts\\.some\\(item=>item\\.id===project\\.id\\)/, "Conflicted local edits must not be auto-retried over cloud data");
-  assert.match(app, /function switchStorageScope\\(user\\)\\{\\s*clearSyncRetryState\\(\\)/);
+  assert.match(app, /Math\.min\(30000,1000\*Math\.pow\(2,syncRetryAttempt\)\)/);
+  assert.match(app, /0\.8\+Math\.random\(\)\*0\.4/);
+  assert.match(app, /function scheduleSyncRetry\(owner,error\)/);
+  assert.match(app, /function resumeSyncRetry\(\)/);
+  assert.match(app, /!navigator\.onLine\|\|document\.visibilityState!=="visible"/);
+  assert.match(app, /scheduleSyncRetry\(owner,error\)/);
+  assert.match(app, /if\(document\.visibilityState==="visible"\)resumeSyncRetry\(\)/);
+  assert.match(app, /if\(syncRetryOwnerId===authUser\.id\)resumeSyncRetry\(\)/);
+  assert.match(app, /syncHealthState="success";\s*\n\s*clearSyncRetryState\(\)/);
+  assert.match(app, /\.eq\("version",expected\)/, "Cloud writes must remain guarded by optimistic version checks");
+  assert.match(app, /recordSyncConflict\(project,row/);
+  assert.match(app, /syncConflicts\.some\(item=>item\.id===project\.id\)/, "Conflicted local edits must not be auto-retried over cloud data");
+  assert.match(app, /function switchStorageScope\(user\)\{\s*clearSyncRetryState\(\)/);
 });
 
 await check("Admin cloud activity monitor is aggregate-only and role-protected", async () => {
