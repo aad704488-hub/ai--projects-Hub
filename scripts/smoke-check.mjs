@@ -991,6 +991,9 @@ await check("Safe sync repair plan is dry-run only, admin guarded and non-destru
     "automated:false",
     "manualOnly:true",
     "requiresApproval:",
+    "aggregate.sync_failures_24h",
+    "aggregate.sync_conflicts_24h",
+    "syncConflicts.length",
     "repairPlan:buildAdminSyncRepairPlan()",
     "ai-projects-hub-sync-repair-plan.json"
   ]) assert.ok(app.includes(expected), "Missing safe repair-plan behavior: " + expected);
