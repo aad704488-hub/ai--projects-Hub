@@ -1561,8 +1561,8 @@
         } else if(event==="SIGNED_OUT"){
           stopProjectRealtime();
           stopAccountActivityRealtime();
-          stopSyncDeviceHeartbeat();
           accountActivityRows=[];
+          stopSyncDeviceHeartbeat();
           mfaAuthPending=false;lastProcessedAccessToken=null;mfaGateFactors=[];
           $("mfaLoginGate").hidden=true;
           $("recoveryPanel").hidden=true;
