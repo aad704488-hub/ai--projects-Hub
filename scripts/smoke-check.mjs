@@ -1182,6 +1182,26 @@ await check("Sync review analytics use only the current owner's local history an
   assert.ok(readme.includes("لوحة تحليل سجل مراجعات المزامنة"));
 });
 
+await check("Sync review early warnings are derived from owner-scoped local snapshots without side effects", () => {
+  const start=app.indexOf("function renderSyncQueueReviewAnalytics()");
+  const end=app.indexOf("function renderSyncQueueReviewHistory()",start);
+  const analytics=app.slice(start,end);
+  for (const expected of [
+    "const previous=history[1]||null",
+    "missingDelta=missingNow-missingBefore",
+    "totalDelta=totalNow-totalBefore",
+    'level:rising&&missingDelta>=2?"high":"warning"',
+    'title:"ارتفاع ملحوظ في إجمالي المراجع اليتيمة"',
+    'className="sync-review-alerts"',
+    "ليست تشخيصاً نهائياً لخلل"
+  ]) assert.ok(analytics.includes(expected), "Missing early warning rule: "+expected);
+  assert.ok(!analytics.includes("supabaseClient")&&!analytics.includes(".from("));
+  assert.ok(!analytics.includes("localStorage.setItem")&&!analytics.includes("localStorage.removeItem"));
+  assert.ok(analytics.includes("readSyncQueueReviewHistory(authUser.id)"));
+  assert.ok(readme.includes("الإنذار المبكر لمراجعات المزامنة"));
+  assert.ok(css.includes(".sync-review-alert-item.is-high"));
+});
+
 await check("Sync repair decisions use a central append-only admin audit table with RLS", () => {
   for (const expected of [
     'from("admin_sync_repair_decisions")',
