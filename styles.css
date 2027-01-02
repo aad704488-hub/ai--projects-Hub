@@ -485,3 +485,22 @@ input,select,textarea{max-width:100%}
 .backup-project-preview h3{font-size:14px;margin:0 0 8px}
 .backup-project-preview[hidden]{display:none}
 @media(max-width:600px){.backup-row-actions{display:grid;grid-template-columns:1fr}.backup-row-actions button{width:100%}}
+
+
+/* Per-account cloud sync monitoring timeline */
+.sync-monitor-panel{margin:0 0 20px;padding:16px;border:1px solid var(--line);border-radius:12px;background:#fff;box-shadow:var(--shadow)}
+.sync-monitor-panel[hidden]{display:none!important}
+.sync-monitor-heading{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.sync-monitor-heading h2{margin:0;font-size:14px;color:#26334a}
+.sync-monitor-heading p,.sync-monitor-summary,.sync-monitor-realtime{margin:5px 0 0;color:var(--muted,#7b8494);font-size:11px;line-height:1.7}
+.sync-monitor-summary{font-weight:700;color:#5364a8}
+.sync-monitor-events{display:grid;gap:0;margin-top:10px}
+.sync-monitor-event{display:flex;gap:10px;padding:11px 4px;border-top:1px solid var(--line)}
+.sync-monitor-event>div{min-width:0;display:grid;gap:3px}
+.sync-monitor-event b{font-size:11px;color:#354158}
+.sync-monitor-event p{margin:0;font-size:11px;color:#657187;overflow-wrap:anywhere}
+.sync-monitor-event time{font-size:10px;color:#929bad}
+.sync-monitor-dot{width:9px;height:9px;flex:0 0 9px;margin-top:4px;border-radius:50%;background:#8b98aa}
+.sync-monitor-event[data-kind="sync_succeeded"] .sync-monitor-dot,.sync-monitor-event[data-kind="network_online"] .sync-monitor-dot{background:#2b9b70}
+.sync-monitor-event[data-kind="sync_failed"] .sync-monitor-dot,.sync-monitor-event[data-kind="conflict_detected"] .sync-monitor-dot,.sync-monitor-event[data-kind="network_offline"] .sync-monitor-dot{background:#d28a35}
+@media(max-width:620px){.sync-monitor-heading{align-items:stretch;flex-direction:column}.sync-monitor-heading button{width:100%}}
