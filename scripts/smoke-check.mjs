@@ -94,7 +94,9 @@ await check("Self-healing sync retries transient failures safely without overwri
   assert.match(app, /scheduleSyncRetry\(owner,error\)/);
   assert.match(app, /if\(document\.visibilityState==="visible"\)resumeSyncRetry\(\)/);
   assert.match(app, /if\(syncRetryOwnerId===authUser\.id\)resumeSyncRetry\(\)/);
-  assert.match(app, /syncHealthState="success";\s*\n\s*clearSyncQueue\(owner\.id,queueRevision\);\s*\n\s*clearSyncRetryState\(\)/);
+  assert.match(app, /syncHealthState="success";\s*
+\s*clearSyncQueue\(owner\.id,queueRevision\);\s*
+\s*clearSyncRetryState\(\)/);
   assert.match(app, /\.eq\("version",expected\)/, "Cloud writes must remain guarded by optimistic version checks");
   assert.match(app, /recordSyncConflict\(project,row/);
   assert.match(app, /syncConflicts\.some\(item=>item\.id===project\.id\)/, "Conflicted local edits must not be auto-retried over cloud data");
@@ -540,8 +542,10 @@ await check("Project Realtime diagnostics and network recovery are wired", () =>
   const syncEnd=app.indexOf("async function loadAccountProjects(",syncStart);
   const syncBody=app.slice(syncStart,syncEnd);
   assert.ok(syncBody.indexOf("for(const project of snapshot)") < syncBody.indexOf("syncLastSuccessAt=new Date().toISOString()"), "Last success must be recorded after every project sync completes");
-  assert.ok(!html.includes('\\n        <p id="projectRealtimeStatus"'), "HTML must contain real line breaks");
-  assert.ok(!css.includes("\\n.project-realtime-status"), "CSS must contain real line breaks");
+  assert.ok(!html.includes('\
+        <p id="projectRealtimeStatus"'), "HTML must contain real line breaks");
+  assert.ok(!css.includes("\
+.project-realtime-status"), "CSS must contain real line breaks");
   assert.match(app, /let projectReconcileTimer = null/);
   assert.match(app, /async function runProjectReconciliation\(ownerId=authUser\?\.id\)/);
   assert.match(app, /projectReconcileInProgress\)return/);
@@ -682,6 +686,15 @@ await check("Personal security timeline combines account-scoped session notifica
   assert.match(app, /escapeHTML\(item\.body\|\|item\.title/);
 });
 
+
+await check("Per-user Auth audit feed calls a no-argument RPC and presents events without guessing login outcomes", () => {
+  assert.match(app, /async function loadMyAuthAuditEvents\(\)/);
+  assert.match(app, /rpc\("list_my_auth_audit_events"\)/);
+  assert.match(app, /event_action/);
+  assert.match(app, /لا يمكن استنتاج نجاح أو فشل الدخول/);
+  assert.match(html, /id="myAuthAuditEvents"/);
+  assert.match(html, /id="refreshMyAuthAuditBtn"/);
+  assert.match(css, /\.security-auth-audit-list/);
+});
 console.log("\\n" + passed + " checks passed; " + failures.length + " failed.");
 if (failures.length) process.exitCode = 1;
-\n\nawait check("Conservative suspicious activity indicators use only observed session metadata and disclose missing auth audit data", () => {\n  assert.match(app, /function renderMySecurityRiskAssessment\\(\\)/);\n  assert.match(app, /recentSessions\\.length>=8/);\n  assert.match(app, /recentNewEvents\\.length>=4/);\n  assert.match(app, /تقييم استدلالي محدود/);\n  assert.match(app, /محاولات الدخول الفاشلة/);\n  assert.match(app, /mySecuritySessionRows=rows/);\n  assert.match(html, /id="mySecurityRiskAssessment"/);\n  assert.match(html, /id="mySecurityRiskNote"/);\n  assert.match(css, /\\.security-risk-assessment/);\n});\n
