@@ -1081,6 +1081,9 @@ await check("Unified admin alert center aggregates sync and decision alerts with
   for (const expected of ["function getFilteredAdminSyncUnifiedAlertHistory()","adminSyncUnifiedAlertStateFilter","adminSyncUnifiedAlertSourceFilter","adminSyncUnifiedAlertSearch","adminSyncUnifiedAlertDateFrom","adminSyncUnifiedAlertDateTo","ai-projects-hub-unified-alert-history-filtered.csv"]) assert.ok(app.includes(expected), "Missing filtered alert history behavior: "+expected);
   assert.ok(app.includes('addEventListener("input",renderAdminSyncUnifiedAlerts)'));
   assert.ok(css.includes(".admin-sync-unified-alert-filters"));
+  for (const expected of ["latestSignature","alreadyRecorded","signature,alerts:","admin-sync-alert-event-detail","الحالة السابقة:","عدد التنبيهات عند التسجيل"]) assert.ok(app.includes(expected)||css.includes(expected), "Missing transition detail or duplicate guard: "+expected);
+  assert.ok(app.includes("<details><summary>"));
+  assert.ok(css.includes(".admin-sync-unified-alert-history summary:focus-visible"));
 });
 
 console.log("\n" + passed + " checks passed; " + failures.length + " failed.");
