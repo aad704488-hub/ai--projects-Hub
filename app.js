@@ -138,10 +138,9 @@
     });
   }
   function getSyncDeviceLabel(){
-    const ua=navigator.userAgent||"",platform=navigator.userAgentData?.platform||navigator.platform||"جهاز غير محدد";
-    const device=/Android/i.test(ua)?"Android":/iPhone|iPad|iPod/i.test(ua)?"iOS":/Windows/i.test(platform)?"Windows":/Mac/i.test(platform)?"macOS":/Linux/i.test(platform)?"Linux":String(platform).slice(0,24);
-    const browser=/Edg\//i.test(ua)?"Edge":/Firefox\//i.test(ua)?"Firefox":/Chrome\//i.test(ua)&&!/Edg\//i.test(ua)?"Chrome":/Safari\//i.test(ua)&&!/Chrome\//i.test(ua)?"Safari":"متصفح ويب";
-    return device+" · "+browser;
+    const platform=navigator.userAgentData?.platform||navigator.platform||"جهاز غير محدد";
+    const normalized=/Android/i.test(platform)?"Android":/iOS/i.test(platform)?"iOS":/Windows/i.test(platform)?"Windows":/Mac/i.test(platform)?"macOS":/Linux/i.test(platform)?"Linux":String(platform).slice(0,24);
+    return normalized+" · متصفح ويب";
   }
   function getSyncDeviceSessionId(ownerId){
     if(syncDeviceSessionId)return syncDeviceSessionId;
