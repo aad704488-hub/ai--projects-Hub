@@ -15,7 +15,7 @@
   function uploadQueueKey(){return KEY+":resumable-uploads:"+(user?.id||"guest")+":"+String(projectId||"");}
   function readUploadQueue(){try{const rows=JSON.parse(localStorage.getItem(uploadQueueKey())||"[]");return Array.isArray(rows)?rows.filter(x=>x&&typeof x.path==="string"):[];}catch{return [];}}
   function writeUploadQueue(rows){try{if(rows.length)localStorage.setItem(uploadQueueKey(),JSON.stringify(rows));else localStorage.removeItem(uploadQueueKey());}catch{feedback("تعذر حفظ حالة الرفع على هذا الجهاز؛ لا تغلق الصفحة حتى يكتمل الرفع.",true);}}
-  function saveUploadJob(job){const rows=readUploadQueue(),index=rows.findIndex(x=>x.path===job.path);if(index>=0)rows[index]={...rows[index],...job};else rows.push(job);writeUploadQueue(rows);}
+  function saveUploadJob(job){const {file,...stored}=job,rows=readUploadQueue(),index=rows.findIndex(x=>x.path===job.path);if(index>=0)rows[index]={...rows[index],...stored};else rows.push(stored);writeUploadQueue(rows);}
   function removeUploadJob(path){writeUploadQueue(readUploadQueue().filter(x=>x.path!==path));}
   function encodeTusMetadata(value){const bytes=new TextEncoder().encode(String(value));let binary="";bytes.forEach(byte=>binary+=String.fromCharCode(byte));return btoa(binary);}
   function tusEndpoint(){
@@ -38,7 +38,7 @@
     const head=async url=>fetch(url,{method:"HEAD",headers});
     if(uploadUrl){
       const response=await head(uploadUrl);
-      if(response.ok)offset=Number(response.headers.get("Upload-Offset")||0);
+      if(response.ok){offset=Number(response.headers.get("Upload-Offset"));if(!Number.isSafeInteger(offset)||offset<0)throw new Error("لم يُرجع التخزين موضع رفع صالحاً.");}
       else if(response.status===404||response.status===410){uploadUrl="";job.uploadUrl="";job.offset=0;saveUploadJob(job);}
       else throw new Error("تعذر استعادة جلسة الرفع (HTTP "+response.status+"). أعد المحاولة.");
     }
@@ -64,12 +64,12 @@
       if(response.status===409){
         const latest=await head(uploadUrl);
         if(!latest.ok)throw new Error("انتهت جلسة الرفع؛ أعد المحاولة لبدء جلسة جديدة.");
-        const latestOffset=Number(latest.headers.get("Upload-Offset")||0);
+        const latestOffset=Number(latest.headers.get("Upload-Offset"));if(!Number.isSafeInteger(latestOffset)||latestOffset<0)throw new Error("تعذر قراءة موضع الرفع الحالي.");
         if(latestOffset<=offset)throw new Error("تعارض في موضع الرفع؛ أعد المحاولة.");
         offset=latestOffset;job.offset=offset;saveUploadJob(job);onProgress?.(Math.min(100,offset/job.size*100));continue;
       }
       if(!response.ok)throw new Error("توقف رفع جزء من الملف (HTTP "+response.status+"). ستُحفظ الجلسة للاستئناف.");
-      offset=Number(response.headers.get("Upload-Offset")||end);
+      const returnedOffset=response.headers.get("Upload-Offset");offset=returnedOffset===null?end:Number(returnedOffset);if(!Number.isSafeInteger(offset)||offset<=job.offset||offset>end)throw new Error("أعاد التخزين موضع رفع غير صالح؛ احتُفظ بالجلسة للمحاولة مجدداً.");
       job.offset=offset;saveUploadJob(job);onProgress?.(Math.min(100,offset/job.size*100));
     }
     job.uploaded=true;job.offset=job.size;job.uploadUrl="";saveUploadJob(job);onProgress?.(100);
@@ -120,6 +120,7 @@
     for(const file of [...$("attachmentPicker").files]){
       const ext=file.name.split(".").pop().toLowerCase();
       if(!mimeByExt[ext]){feedback("نوع الملف غير مسموح: "+file.name,true);continue;}
+      if(!file.size){feedback("لا يمكن رفع ملف فارغ: "+file.name,true);continue;}
       if(file.size>LIMIT){feedback("الملف يتجاوز الحد الأقصى 10 MB: "+file.name,true);continue;}
       if(storageUsage(removed.map(a=>a.path))+trashedBytes+pending.reduce((n,f)=>n+f.size,0)+file.size>ACCOUNT_LIMIT){feedback("لن تتم إضافة الملف: ستتجاوز مساحة الحساب المخصصة البالغة 100 MB.",true);continue;}
       if(existing.length+pending.length>=10){feedback("الحد الأقصى 10 ملفات لكل مشروع.",true);break;}
@@ -165,7 +166,7 @@
     const uploaded=[];const removedAfterSave=removed.slice();
     try{
       for(const job of pending){
-        const attachment=job.uploaded?{name:job.name,path:job.path,size:job.size,type:job.type,createdAt:job.createdAt||new Date().toISOString()}:await uploadResumable(job,percent=>{feedback("جارٍ رفع "+job.name+" — "+Math.round(percent)+"%.");});
+        const attachment=job.uploaded?{name:job.name,path:job.path,size:job.size,type:job.type,createdAt:job.createdAt||new Date().toISOString()}:await uploadResumable(job,percent=>{feedback("جارٍ رفع "+job.name+" — "+Math.round(percent)+"%.");draw();});
         uploaded.push(attachment);
       }
       const nextAttachments=existing.concat(uploaded);
