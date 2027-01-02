@@ -357,6 +357,14 @@ await check("Field-level conflict merge filters sensitive fields and requires ex
   assert.match(app, /تغيّر الإصدار السحابي/);
 });
 
+await check("Conflict resolution rejects local edits made after the comparison was opened", () => {
+  assert.match(app, /if\(choice!==\"cloud\"\)/);
+  assert.match(app, /backupProjectFingerprint\(currentLocal\)!==backupProjectFingerprint\(conflict\.local\|\|\{\}\)/);
+  assert.match(app, /تغيّرت النسخة المحلية بعد فتح مقارنة التعارض/);
+  assert.match(app, /لم نحفظ الدمج/);
+  assert.match(app, /if\(!currentLocal\)\{/);
+});
+
 await check("Device sessions show only coarse platform and browser labels", () => {
   assert.match(app, /function getSyncDeviceLabel\(\)/);
   assert.match(app, /navigator\.platform/);
