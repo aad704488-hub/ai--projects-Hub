@@ -634,7 +634,7 @@ await check("Notification center filters read state and synchronizes read/unread
   assert.match(app, /notificationFilter==="read"/);
   assert.match(app, /function setNotificationReadState\(id,read\)/);
   assert.match(app, /data-notification-toggle=/);
-  assert.match(app, /event:"\\*",schema:"public",table:"user_notifications"/);
+  assert.ok(app.includes('event:"*",schema:"public",table:"user_notifications"'), "Notification Realtime must subscribe to row changes");
   assert.match(html, /id="notificationFilters"/);
   assert.match(html, /data-notification-filter="unread"/);
   assert.match(html, /حالات القراءة محفوظة في حسابك/);
