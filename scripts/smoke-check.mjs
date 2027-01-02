@@ -338,8 +338,6 @@ await check("Realtime diagnostics never log project payloads or personal project
   assert.doesNotMatch(realtime, /JSON\.stringify\(payload/);
 });
 
-console.log("\n" + passed + " checks passed; " + failures.length + " failed.");
-if (failures.length) process.exitCode = 1;
 
 await check("Field-level conflict merge filters sensitive fields and requires explicit confirmation", () => {
   assert.match(app, /function conflictMergeableKeys\(local,cloud\)/);
@@ -380,3 +378,6 @@ await check("Offline-first sync queue is durable, coalesced, and account-scoped"
   assert.match(app, /renderSyncQueue\(\)/);
   assert.match(app, /stopQueuedSync\(\)/);
 });
+
+console.log("\n" + passed + " checks passed; " + failures.length + " failed.");
+if (failures.length) process.exitCode = 1;
