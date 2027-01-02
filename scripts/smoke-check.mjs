@@ -889,6 +889,20 @@ await check("Realtime diagnostics expose local reconnect, outage and reconciliat
   assert.match(css, /\.project-realtime-diagnostics/);
 });
 
+await check("Aggregate sync trend history stores only bounded numeric snapshots and is included in diagnostics export", () => {
+  assert.match(app, /const ADMIN_SYNC_TREND_HISTORY_KEY="aiProjectsHub\\.adminSyncTrendHistory\\.v1"/);
+  assert.match(app, /function readAdminSyncTrendHistory\\(\\)/);
+  assert.match(app, /slice\\(-30\\)/);
+  assert.match(app, /function recordAdminSyncTrendSnapshot\\(summary\\)/);
+  assert.match(app, /recordAdminSyncTrendSnapshot\\(summary\\)/);
+  assert.match(app, /function buildAdminSyncTrendSummary\\(\\)/);
+  assert.match(app, /trend:buildAdminSyncTrendSummary\\(\\)/);
+  assert.match(html, /id="adminSyncTrendSummary"/);
+  assert.match(html, /id="adminSyncTrendList"/);
+  assert.match(css, /\\.admin-sync-trend-grid/);
+  assert.match(readme, /الاتجاه الزمني لأعطال المزامنة/);
+});
+
 await check("Unified sync diagnostics export is admin-only, local and excludes project payloads", () => {
   const reportStart = app.indexOf("function buildAdminSyncDiagnosticsReport()");
   const reportEnd = app.indexOf("function exportAdminSyncDiagnosticsReport()", reportStart);
