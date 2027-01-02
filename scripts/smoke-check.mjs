@@ -829,5 +829,18 @@ await check("Archived restore failure paths and concurrency guards are covered b
   assert.match(app.slice(reconcileStart,reconcileStart+260),/if\(syncArchiveRestoreInProgress/,"Scheduled reconciliation must pause during restore");
 });
 
+await check("Self-healing watchdog restarts missing reconciliation timers and schedules realtime reconnects without resetting user failure history", () => {
+  assert.match(app, /function startProjectRecoveryWatchdog\(ownerId=authUser\?\.id\)/);
+  assert.match(app, /projectRecoveryWatchdogTimer=setInterval\(\(\)=>\{/);
+  assert.match(app, /startProjectReconciliation\(ownerId,\{preserveState:true\}\)/);
+  assert.match(app, /!projectRealtimeChannel&&!projectRealtimeReconnectTimer/);
+  assert.match(app, /scheduleProjectRealtimeReconnect\(ownerId\)/);
+  assert.match(app, /function stopProjectRecoveryWatchdog\(\)/);
+  assert.match(app, /stopProjectRecoveryWatchdog\(\);\s*stopProjectReconciliation\(\)/);
+  assert.match(app, /function startProjectReconciliation\(ownerId=authUser\?\.id,options=\{\}\)/);
+  assert.match(app, /if\(!options\.preserveState\)\{\s*projectReconcileFailureCount=0/);
+  assert.match(app, /syncArchiveRestoreInProgress\)return/);
+});
+
 console.log("\n" + passed + " checks passed; " + failures.length + " failed.");
 if (failures.length) process.exitCode = 1;
