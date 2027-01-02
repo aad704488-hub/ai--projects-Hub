@@ -345,6 +345,19 @@
     <div id="accountBackupsList" class="project-backups-list"><p class="activity-empty">افتح النافذة لتحميل النسخ.</p></div>
     <section class="account-backup-audit"><h3>سجل النسخ والاستعادة</h3><div id="accountBackupEventsList"><p class="activity-empty">جارٍ تحميل سجل العمليات...</p></div></section>
   </dialog>
+
+  <dialog id="accountBackupProjectRestoreDialog" class="project-dialog backup-dialog">
+    <div class="dialog-head"><div><span class="eyebrow">استعادة انتقائية</span><h2>استعادة مشروع من النسخة</h2></div><button type="button" class="close-btn" id="closeAccountBackupProjectRestoreBtn" aria-label="إغلاق">×</button></div>
+    <p class="attachment-help">اختر مشروعاً من النسخة لمعاينته. لن تتغير بقية مشاريع الحساب.</p>
+    <div id="accountBackupProjectList" class="backup-project-list"><p class="activity-empty">اختر نسخة احتياطية.</p></div>
+    <section id="accountBackupProjectPreview" class="backup-project-preview" hidden>
+      <h3 id="accountBackupProjectPreviewTitle">معاينة المشروع</h3>
+      <p id="accountBackupProjectPreviewMeta" class="attachment-help"></p>
+      <details class="backup-json-details"><summary>عرض بيانات المشروع</summary><pre id="accountBackupProjectPreviewBody"></pre></details>
+      <button type="button" class="btn btn-primary" id="restoreAccountBackupProjectBtn">استعادة هذا المشروع فقط</button>
+    </section>
+    <p id="accountBackupProjectFeedback" class="account-feedback" role="status" aria-live="polite"></p>
+  </dialog>
   <dialog id="projectBackupsDialog" class="project-dialog backup-dialog">
     <div class="dialog-head"><div><span class="eyebrow">استعادة الإصدارات</span><h2 id="backupsTitle">النسخ السابقة للمشروع</h2></div><button type="button" class="close-btn" id="closeProjectBackupsBtn" aria-label="إغلاق">×</button></div>
     <p class="attachment-help">تُحفظ النسخ تلقائياً قبل التعديلات السحابية. اختر نسخة لمعاينتها قبل الاستعادة.</p>
