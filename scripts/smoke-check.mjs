@@ -874,6 +874,21 @@ await check("Archived restore failure paths and concurrency guards are covered b
   assert.match(app.slice(reconcileStart,reconcileStart+260),/if\(syncArchiveRestoreInProgress/,"Scheduled reconciliation must pause during restore");
 });
 
+await check("Realtime diagnostics expose local reconnect, outage and reconciliation timing without remote telemetry", () => {
+  assert.match(app, /let projectRealtimeReconnectCount=0/);
+  assert.match(app, /let projectRealtimeLastDisconnectAt=null/);
+  assert.match(app, /let projectReconcileLastDurationMs=null/);
+  assert.match(app, /projectRealtimeReconnectCount\+\+/);
+  assert.match(app, /performance\.now\(\)-reconcileStartedAt/);
+  assert.match(app, /function setProjectRealtimeStatus\(state\)[\s\S]*?projectRealtimeLastOutageDurationMs=Math\.max/);
+  assert.match(app, /setMetric\("projectRealtimeReconnectCount"/);
+  assert.match(html, /id="projectRealtimeReconnectCount"/);
+  assert.match(html, /id="projectRealtimeOutageDuration"/);
+  assert.match(html, /id="projectReconcileDuration"/);
+  assert.match(html, /id="projectRealtimeStateAge"/);
+  assert.match(css, /\.project-realtime-diagnostics/);
+});
+
 await check("Self-healing watchdog restarts missing reconciliation timers and schedules realtime reconnects without resetting user failure history", () => {
   assert.match(app, /function startProjectRecoveryWatchdog\(ownerId=authUser\?\.id\)/);
   assert.match(app, /projectRecoveryWatchdogTimer=setInterval\(\(\)=>\{/);
