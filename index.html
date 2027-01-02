@@ -29,7 +29,7 @@
     <main class="main-content">
       <header class="topbar">
         <div><div class="eyebrow">مساحة عملك الرقمية</div><h1 id="pageTitle">كل المشاريع</h1></div>
-        <div class="top-actions"><button class="btn btn-ghost" id="importBtn">⇧ <span>استيراد نسخة</span></button><button class="btn btn-ghost" id="exportBtn">⇩ <span>تصدير البيانات</span></button><button class="btn btn-primary" id="addProjectBtn">＋ مشروع جديد</button></div>
+        <div class="top-actions"><button class="btn btn-ghost" id="importBtn">⇧ <span>استيراد نسخة</span></button><button class="btn btn-ghost" id="exportBtn">⇩ <span>تصدير البيانات</span></button><button class="btn btn-ghost" id="accountBackupBtn" type="button">☁ <span>نسخة سحابية كاملة</span></button><button class="btn btn-primary" id="addProjectBtn">＋ مشروع جديد</button></div>
       </header>
 
       <section class="auth-panel" aria-label="الحساب والمزامنة">
@@ -328,6 +328,13 @@
     <p class="attachment-help">تبقى الملفات هنا في التخزين الخاص حتى تستعيدها أو تحذفها نهائياً. الملفات في السلة ما زالت تُحتسب ضمن مساحة حسابك.</p>
     <div id="attachmentTrashList" class="attachment-trash-list"><p class="trash-empty">جارٍ تحميل الملفات...</p></div>
     <p id="attachmentTrashFeedback" class="account-feedback" role="status" aria-live="polite"></p>
+  </dialog>
+  <dialog id="accountBackupsDialog" class="project-dialog backup-dialog">
+    <div class="dialog-head"><div><span class="eyebrow">حماية الحساب</span><h2>النسخ السحابية الكاملة</h2></div><button type="button" class="close-btn" id="closeAccountBackupsBtn" aria-label="إغلاق">×</button></div>
+    <p class="attachment-help">كل نسخة تحفظ جميع سجلات مشاريعك السحابية، بما فيها سلة المحذوفات. يحتفظ النظام بآخر 10 نسخ. ملفات المرفقات تبقى في التخزين الخاص وتُحفظ مراجعها ضمن بيانات المشروع.</p>
+    <div class="dialog-actions"><button class="btn btn-primary" id="createAccountBackupBtn" type="button">إنشاء نسخة الآن</button><button class="btn btn-ghost" id="refreshAccountBackupsBtn" type="button">تحديث القائمة</button></div>
+    <p id="accountBackupsFeedback" class="account-feedback" role="status" aria-live="polite"></p>
+    <div id="accountBackupsList" class="project-backups-list"><p class="activity-empty">افتح النافذة لتحميل النسخ.</p></div>
   </dialog>
   <dialog id="projectBackupsDialog" class="project-dialog backup-dialog">
     <div class="dialog-head"><div><span class="eyebrow">استعادة الإصدارات</span><h2 id="backupsTitle">النسخ السابقة للمشروع</h2></div><button type="button" class="close-btn" id="closeProjectBackupsBtn" aria-label="إغلاق">×</button></div>
