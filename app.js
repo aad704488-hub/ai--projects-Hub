@@ -1864,6 +1864,11 @@
       projects=projects.map(x=>x.id===id?p:x);if(!projects.some(x=>x.id===id))projects.unshift(p);
       syncConflicts=syncConflicts.filter(x=>x.id!==id);localStorage.setItem(storageKey,JSON.stringify(projects));saveSyncConflicts();render();renderSyncConflicts();setAuthStatus("تم اعتماد النسخة السحابية.");return;
     }
+    if(choice==="merge"||choice==="local"){
+      const {count,error:backupCountError}=await supabaseClient.from("project_backups").select("id",{count:"exact",head:true}).eq("user_id",ownerId).eq("project_key",String(id));
+      if(backupCountError)throw backupCountError;
+      if(Number(count||0)>=20){setAuthStatus("توقف الحفظ الآمن: بلغ سجل المشروع الحد الحالي (20 نسخة). لم نغيّر السحابة حتى لا تُحذف أقدم نسخة تلقائياً؛ صدّر أو راجع النسخ أولاً.",true);return;}
+    }
     let resolved={...(row.data||{})};
     if(choice==="merge"){
       const local=conflict.local||{},allowed=new Set(conflictMergeableKeys(local,row.data||{}));
@@ -1887,7 +1892,7 @@
     const p={...resolved,_cloudVersion:Number(updated[0].version)};
     projects=projects.map(x=>x.id===id?p:x);if(!projects.some(x=>x.id===id))projects.unshift(p);
     syncConflicts=syncConflicts.filter(x=>x.id!==id);localStorage.setItem(storageKey,JSON.stringify(projects));saveSyncConflicts();render();renderSyncConflicts();
-    setAuthStatus(choice==="merge"?"تم حفظ الدمج كإصدار سحابي جديد؛ النسخ الاحتياطية السابقة محفوظة.":"تم اعتماد النسخة المحلية وتحديث السحابة بإصدارها الحالي.");
+    setAuthStatus(choice==="merge"?"تم حفظ الدمج كإصدار سحابي جديد؛ النسخة السابقة حُفظت ضمن سجل النسخ (حده الحالي 20 نسخة).":"تم اعتماد النسخة المحلية وتحديث السحابة بإصدارها الحالي.");
   }
   function renderTrash(){
     const panel=$("trashPanel");if(!panel)return;
