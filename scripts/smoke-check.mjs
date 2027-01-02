@@ -687,8 +687,13 @@ await check("Per-user Auth audit feed calls a no-argument RPC and presents event
   assert.match(app, /async function loadMyAuthAuditEvents\(\)/);
   assert.match(app, /rpc\("list_my_auth_audit_events"\)/);
   assert.match(app, /event_action/);
-  assert.match(app, /لا يمكن استنتاج نجاح أو فشل الدخول/);
+  assert.match(app, /event_user_agent/);
+  assert.match(app, /recentLoginEvents/);
+  assert.match(app, /أحداث login لا تثبت فشل كلمة المرور/);
+  assert.match(app, /Password Verification Hook غير متاحة في باقة Supabase Free/);
+  assert.match(app, /لا يحدد السجل نجاح المحاولة أو فشلها/);
   assert.match(html, /id="myAuthAuditEvents"/);
+  assert.match(html, /Password Verification Hook غير متاحة في باقة Free/);
   assert.match(html, /id="refreshMyAuthAuditBtn"/);
   assert.match(css, /\.security-auth-audit-list/);
 });
