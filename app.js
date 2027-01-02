@@ -46,6 +46,9 @@
   let accountActivityRows = [];
   let accountActivityLoadToken = 0;
   let notificationLoadToken = 0;
+  let syncMonitorLoadToken = 0;
+  let syncDeviceSessionsLoadToken = 0;
+  let syncMonitorRealtimeTimer = null;
   let accountActivityChannel = null;
   let accountActivityChannelUserId = null;
   let accountActivityRealtimeTimer = null;
@@ -337,10 +340,10 @@
   }
   async function loadSyncDeviceSessions(){
     if(!authUser||!supabaseClient)return;
-    const ownerId=authUser.id;
+    const owner=authUser,ownerId=owner.id,ownerEpoch=syncOwnerEpoch,loadToken=++syncDeviceSessionsLoadToken;
     const {data,error}=await supabaseClient.from("sync_device_sessions").select("session_id,device_label,first_seen_at,last_seen_at,ended_at").eq("user_id",ownerId).order("last_seen_at",{ascending:false}).limit(20);
+    if(!isCurrentSyncOwner(owner,ownerEpoch)||loadToken!==syncDeviceSessionsLoadToken)return;
     if(error)throw error;
-    if(!authUser||authUser.id!==ownerId)return;
     syncDeviceSessions=Array.isArray(data)?data:[];
     renderSyncDeviceSessions();
   }
@@ -418,9 +421,10 @@
   }
   async function loadSyncMonitorEvents(){
     if(!authUser||!supabaseClient)return;
-    const ownerId=authUser.id;
+    const owner=authUser,ownerId=owner.id,ownerEpoch=syncOwnerEpoch,loadToken=++syncMonitorLoadToken;
     const {data,error}=await supabaseClient.from("sync_monitor_events").select("id,event_type,message,created_at").eq("user_id",ownerId).order("created_at",{ascending:false}).limit(50);
-    if(error)throw error;if(!authUser||authUser.id!==ownerId)return;
+    if(!isCurrentSyncOwner(owner,ownerEpoch)||loadToken!==syncMonitorLoadToken)return;
+    if(error)throw error;
     const rows=Array.isArray(data)?data:[];
     const firstLoad=syncMonitorKnownOwnerId!==ownerId;
     const previousIds=firstLoad?new Set(rows.map(item=>String(item.id))):new Set(syncMonitorKnownEventIds);
@@ -428,7 +432,7 @@
     syncMonitorKnownEventIds=new Set(rows.map(item=>String(item.id)));
     syncMonitorRows=rows;
     renderSyncMonitorEvents();startSyncMonitorRealtime();
-    if(!firstLoad)await notifyNewSyncMonitorEvents(rows,ownerId,previousIds);
+    if(!firstLoad&&isCurrentSyncOwner(owner,ownerEpoch))await notifyNewSyncMonitorEvents(rows,ownerId,previousIds);
   }
   function syncMonitorQueueKey(ownerId){return KEY+":sync-monitor-queue:"+ownerId;}
   async function appendSyncMonitorEvent(eventType,message){
@@ -460,19 +464,33 @@
     if(!authUser||!supabaseClient)return;
     if(syncMonitorChannel&&syncMonitorChannelUserId===authUser.id)return;
     stopSyncMonitorRealtime();
-    const ownerId=authUser.id;syncMonitorChannelUserId=ownerId;
+    const owner=authUser,ownerId=owner.id,ownerEpoch=syncOwnerEpoch;
+    syncMonitorChannelUserId=ownerId;
     syncMonitorChannel=supabaseClient.channel("sync-monitor-"+ownerId)
-      .on("postgres_changes",{event:"INSERT",schema:"public",table:"sync_monitor_events",filter:"user_id=eq."+ownerId},()=>loadSyncMonitorEvents().catch(()=>{}))
-      .on("postgres_changes",{event:"*",schema:"public",table:"sync_device_sessions",filter:"user_id=eq."+ownerId},()=>loadSyncDeviceSessions().catch(()=>{}))
+      .on("postgres_changes",{event:"INSERT",schema:"public",table:"sync_monitor_events",filter:"user_id=eq."+ownerId},()=>{
+        if(!isCurrentSyncOwner(owner,ownerEpoch))return;
+        if(syncMonitorRealtimeTimer)clearTimeout(syncMonitorRealtimeTimer);
+        syncMonitorRealtimeTimer=setTimeout(()=>{
+          syncMonitorRealtimeTimer=null;
+          if(isCurrentSyncOwner(owner,ownerEpoch))loadSyncMonitorEvents().catch(()=>{});
+        },250);
+      })
+      .on("postgres_changes",{event:"*",schema:"public",table:"sync_device_sessions",filter:"user_id=eq."+ownerId},()=>{
+        if(isCurrentSyncOwner(owner,ownerEpoch))loadSyncDeviceSessions().catch(()=>{});
+      })
       .subscribe(status=>{
-        if((status==="CHANNEL_ERROR"||status==="TIMED_OUT")&&authUser?.id===ownerId){
+        if(!isCurrentSyncOwner(owner,ownerEpoch))return;
+        if(status==="CHANNEL_ERROR"||status==="TIMED_OUT"||status==="CLOSED"){
           $("syncMonitorRealtimeStatus").textContent="التحديث الفوري غير متاح؛ استخدم زر التحديث.";
-        }else if(status==="SUBSCRIBED"&&authUser?.id===ownerId){
+        }else if(status==="SUBSCRIBED"){
           $("syncMonitorRealtimeStatus").textContent="السجل يتحدث فورياً.";
         }
       });
   }
   function stopSyncMonitorRealtime(){
+    syncMonitorLoadToken++;
+    syncDeviceSessionsLoadToken++;
+    if(syncMonitorRealtimeTimer){clearTimeout(syncMonitorRealtimeTimer);syncMonitorRealtimeTimer=null;}
     if(syncMonitorChannel&&supabaseClient)supabaseClient.removeChannel(syncMonitorChannel).catch(()=>{});
     syncMonitorChannel=null;syncMonitorChannelUserId=null;syncMonitorRows=[];syncMonitorKnownEventIds=new Set();syncMonitorKnownOwnerId=null;syncDeviceSessions=[];renderSyncDeviceSessions();
   }
