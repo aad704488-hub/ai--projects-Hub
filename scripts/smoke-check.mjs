@@ -1242,7 +1242,7 @@ await check("Sync review pattern assessment separates isolated and recurring sig
   const start=app.indexOf("function buildSyncReviewPatternAssessment(history)");
   const end=app.indexOf("function renderSyncQueueReviewAnalytics()",start);
   const analyzer=app.slice(start,end);
-  for(const expected of ["samples.slice(0,5)","missingReviews>=2","surgeReviews>=2","transitionReviews>=3","kind:\"persistent\"","kind:\"isolated\""]) assert.ok(analyzer.includes(expected),"Missing recurrence rule: "+expected);
+  for(const expected of ["samples.slice(0,5)","missingReviews>=2","surgeReviews>=2","transitionReviews>=3","persistent\":\"isolated"]) assert.ok(analyzer.includes(expected),"Missing recurrence rule: "+expected);
   assert.ok(!analyzer.includes("supabaseClient")&&!analyzer.includes("localStorage")&&!analyzer.includes(".from("));
   const rs=app.indexOf("function renderSyncQueueReviewAnalytics()"),re=app.indexOf("function renderSyncQueueReviewHistory()",rs),render=app.slice(rs,re);
   assert.ok(render.includes("buildSyncReviewPatternAssessment(history)")&&render.includes("sync-review-pattern-assessment"));
