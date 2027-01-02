@@ -511,6 +511,7 @@
     projectRealtimeReconnectTimer=setTimeout(()=>{
       projectRealtimeReconnectTimer=null;
       if(!authUser||authUser.id!==ownerId||!supabaseClient||!cloudReady)return;
+      if(!navigator.onLine){setProjectRealtimeStatus("offline");return;}
       const stale=projectRealtimeChannel;
       projectRealtimeChannel=null;projectRealtimeUserId=null;
       if(stale)supabaseClient.removeChannel(stale).catch(()=>{});
@@ -2345,7 +2346,7 @@
       button.disabled=!authUser||!cloudReady||!navigator.onLine;
     }
   });
-  window.addEventListener("offline",()=>{renderSyncQueue();
+  window.addEventListener("offline",()=>{\n    setProjectRealtimeStatus("offline");\n    renderSyncQueue();
     if(authUser)setAuthStatus("لا يوجد اتصال بالإنترنت. تُحفظ التغييرات محلياً وستتمكن من المزامنة عند عودة الاتصال.",true);
     $("syncNowBtn").disabled=true;
     syncHealthState="offline";renderSyncHealth();
@@ -2355,11 +2356,8 @@
     if(document.visibilityState==="visible"&&authUser&&!mfaAuthPending)sendSyncDeviceHeartbeat().catch(()=>{});
     if(document.visibilityState==="visible")resumeSyncRetry();
   });
-  window.addEventListener("online",()=>{
-    if(authUser&&!mfaAuthPending)sendSyncDeviceHeartbeat().catch(()=>{});
-    if(!authUser)return;
-    renderSyncQueue();
-    setAuthStatus("عاد الاتصال بالإنترنت. جارٍ التحقق من المزامنة...");
+  window.addEventListener("online",()=>{\n    if(authUser&&!mfaAuthPending)sendSyncDeviceHeartbeat().catch(()=>{});
+    if(!authUser)return;\n    if(cloudReady){\n      if(projectRealtimeReconnectTimer){clearTimeout(projectRealtimeReconnectTimer);projectRealtimeReconnectTimer=null;}\n      const stale=projectRealtimeChannel;projectRealtimeChannel=null;projectRealtimeUserId=null;\n      if(stale&&supabaseClient)supabaseClient.removeChannel(stale).catch(()=>{});\n      startProjectRealtime();\n    }\n    renderSyncQueue();\n    setAuthStatus("عاد الاتصال بالإنترنت. جارٍ التحقق من المزامنة...");
     appendSyncMonitorEvent("network_online","عاد اتصال هذا المتصفح بالإنترنت.").catch(()=>{});
     $("syncNowBtn").disabled=!cloudReady;
     renderSyncHealth();
