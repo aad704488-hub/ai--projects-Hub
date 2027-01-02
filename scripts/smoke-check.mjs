@@ -509,14 +509,16 @@ await check("Attachment version history respects logical file and account storag
   assert.match(html, /الإصدارات السابقة تبقى محفوظة/);
 });
 
+await check("Project Realtime diagnostics and network recovery are wired", () => {
+  assert.match(app, /let projectRealtimeStatus = "idle"/);
+  assert.match(app, /function renderProjectRealtimeStatus\(\)/);
+  assert.match(app, /setProjectRealtimeStatus\("connected"\)/);
+  assert.match(app, /window\.addEventListener\("offline",\(\)=>\{\s*setProjectRealtimeStatus\("offline"\)/);
+  assert.match(app, /window\.addEventListener\("online",\(\)=>\{[\s\S]*?startProjectRealtime\(\)/);
+  assert.match(app, /if\(!navigator\.onLine\)\{setProjectRealtimeStatus\("offline"\);return;\}/);
+  assert.match(html, /id="projectRealtimeStatus"/);
+  assert.match(css, /\.project-realtime-status\[data-state="connected"\]/);
+});
+
 console.log("\n" + passed + " checks passed; " + failures.length + " failed.");
 if (failures.length) process.exitCode = 1;
-
-await check("Project Realtime connection diagnostics expose connection state and last event", () => {
-  assert.match(app, /let projectRealtimeStatus = "idle"/);
-  assert.match(app, /function renderProjectRealtimeStatus\\(\\)/);
-  assert.match(app, /setProjectRealtimeStatus\\("connected"\\)/);
-  assert.match(app, /setProjectRealtimeStatus\\(navigator\\.onLine\?"reconnecting":"offline"\\)/);
-  assert.match(html, /id="projectRealtimeStatus"/);
-  assert.match(css, /\\.project-realtime-status\\[data-state="connected"\\]/);
-});
