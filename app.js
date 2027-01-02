@@ -59,6 +59,7 @@
   let projectReconcileLastError = "";
   let projectReconcileLastAttemptAt = null;
   let projectReconcileFailureCount = 0;
+  let projectReconcileLastLoggedState = null;
   function renderProjectRealtimeStatus(){
     const el=$("projectRealtimeStatus");if(!el)return;
     const labels={idle:"بانتظار تهيئة القناة",connecting:"جارٍ الاتصال بقناة المشاريع",connected:"متصل — استقبال التحديثات الفورية",reconnecting:"انقطع الاتصال — إعادة المحاولة تلقائياً",offline:"غير متصل — ستُستأنف المزامنة عند عودة الشبكة"};
@@ -530,9 +531,20 @@
         projectReconcileLastAt=new Date().toISOString();
         projectReconcileLastError="";
         projectReconcileFailureCount=0;
+        if(projectReconcileLastLoggedState!=="success"){
+          projectReconcileLastLoggedState="success";
+          appendSyncMonitorEvent("sync_succeeded","نجح فحص الاتساق السحابي؛ تم التحقق من أحدث بيانات المشاريع دون استبدال التعديلات المحلية المعلقة.").catch(()=>{});
+        }
       }
     }catch(error){
-      if(authUser?.id===ownerId){projectReconcileFailureCount++;projectReconcileLastError="تعذر فحص الاتساق السحابي؛ ستتم إعادة المحاولة تلقائياً."+(projectReconcileFailureCount>=3?" تحقق من اتصال Supabase.":"");}
+      if(authUser?.id===ownerId){
+        projectReconcileFailureCount++;
+        projectReconcileLastError="تعذر فحص الاتساق السحابي؛ ستتم إعادة المحاولة تلقائياً."+(projectReconcileFailureCount>=3?" تحقق من اتصال Supabase.":"");
+        if(projectReconcileLastLoggedState!=="failure"){
+          projectReconcileLastLoggedState="failure";
+          appendSyncMonitorEvent("sync_failed","فشل فحص الاتساق السحابي. ستتم إعادة المحاولة تلقائياً؛ بيانات المشاريع المحلية لم تُحذف.").catch(()=>{});
+        }
+      }
     }finally{
       projectReconcileInProgress=false;
       renderProjectRealtimeStatus();
@@ -543,6 +555,7 @@
     if(projectReconcileTimer&&projectReconcileOwnerId===ownerId)return;
     stopProjectReconciliation();
     projectReconcileOwnerId=ownerId;
+    projectReconcileLastLoggedState=null;
     runProjectReconciliation(ownerId).catch(()=>{});
     projectReconcileTimer=setInterval(()=>{
       if(authUser?.id===ownerId)runProjectReconciliation(ownerId).catch(()=>{});
