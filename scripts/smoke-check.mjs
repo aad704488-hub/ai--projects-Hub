@@ -102,7 +102,7 @@ await check("Self-healing sync retries transient failures safely without overwri
 });
 
 await check("Admin cloud activity monitor is aggregate-only and role-protected", async () => {
-  for (const id of ["adminSyncActiveUsers", "adminSyncActiveProjects", "adminSyncDeletedProjects", "adminSyncProjects24h", "adminSyncAccounts15m", "adminSyncStaleAccounts", "adminSyncLastUpdate", "refreshAdminSyncHealthBtn"]) {
+  for (const id of ["adminSyncActiveUsers", "adminSyncActiveProjects", "adminSyncDeletedProjects", "adminSyncProjects24h", "adminSyncAccounts15m", "adminSyncStaleAccounts", "adminSyncActiveDevices", "adminSyncUsersWithDevices", "adminSyncUnreadNotifications", "adminSyncNotifications24h", "adminSyncEvents24h", "adminSyncFailures24h", "adminSyncConflicts24h", "adminSyncLastUpdate", "refreshAdminSyncHealthBtn"]) {
     assert.ok(html.includes('id="' + id + '"'), "Missing admin sync monitor element: " + id);
   }
   assert.match(app, /async function loadAdminSyncHealth\(\)/);
@@ -133,6 +133,21 @@ await check("Admin cloud activity monitor is aggregate-only and role-protected",
   assert.match(smartAlertsMigration, /interval '60 minutes'/);
   assert.match(smartAlertsMigration, /interval '15 minutes'/);
   assert.doesNotMatch(smartAlertsMigration, /project_data|email|device_label/i, "Smart alerts must expose aggregate counts only");
+  const unifiedMigration = await read("supabase/migrations/20270102104822_admin_sync_health_unified_metrics.sql");
+  assert.match(unifiedMigration, /active_device_sessions/);
+  assert.match(unifiedMigration, /users_with_active_devices/);
+  assert.match(unifiedMigration, /unread_notifications/);
+  assert.match(unifiedMigration, /notifications_created_24h/);
+  assert.match(unifiedMigration, /sync_events_24h/);
+  assert.match(unifiedMigration, /sync_failures_24h/);
+  assert.match(unifiedMigration, /sync_conflicts_24h/);
+  assert.match(unifiedMigration, /p\.role = 'admin'/);
+  assert.match(unifiedMigration, /p\.account_status = 'active'/);
+  assert.match(unifiedMigration, /interval '2 minutes'/);
+  assert.doesNotMatch(unifiedMigration, /device_label|email|project_data|entity_name/i, "Unified metrics must remain aggregate-only");
+  for (const [id, field] of [["adminSyncActiveDevices","active_device_sessions"],["adminSyncUsersWithDevices","users_with_active_devices"],["adminSyncUnreadNotifications","unread_notifications"],["adminSyncNotifications24h","notifications_created_24h"],["adminSyncEvents24h","sync_events_24h"],["adminSyncFailures24h","sync_failures_24h"],["adminSyncConflicts24h","sync_conflicts_24h"]]) {
+    assert.ok(app.includes(id + ":summary." + field), "Missing dashboard binding for " + field);
+  }
 });
 
 await check("Account-wide cloud backups use guarded RPCs and optimistic restore checks", async () => {
