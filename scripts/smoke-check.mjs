@@ -657,3 +657,16 @@ await check("New device sessions and explicit session termination create dedupli
 
 console.log("\\n" + passed + " checks passed; " + failures.length + " failed.");
 if (failures.length) process.exitCode = 1;
+
+
+await check("Personal security timeline combines account-scoped session notifications with safe event labels and filters", () => {
+  assert.match(app, /function renderMySecurityTimeline\(\)/);
+  assert.match(app, /item\.metadata\?\.event_type/);
+  assert.match(app, /\["session_started","session_ended"\]/);
+  assert.match(app, /select\("id,title,body,category,metadata,created_at,read_at"\)/);
+  assert.match(app, /data-security-timeline-filter/);
+  assert.match(html, /id="mySecurityTimeline"/);
+  assert.match(html, /id="mySecurityTimelineFilters"/);
+  assert.match(css, /\.security-timeline-list/);
+  assert.match(app, /escapeHTML\(item\.body\|\|item\.title/);
+});
