@@ -3091,7 +3091,7 @@
       if(updateError)throw updateError;
       if(!updated||updated.length!==1)throw new Error("تغير المشروع أثناء الاستعادة من جلسة أخرى. لم يتم استبدال البيانات؛ حدّث الصفحة ثم حاول مجدداً.");
       const localNow=currentLocalBackupProject(backupProjectId);
-      if(syncInProgress||readSyncQueue(ownerId).includes(backupProjectId)||backupProjectFingerprint(localNow)!==localFingerprintAtStart){
+      if(syncInProgress||syncPending||syncQueueTimer||readSyncQueue(ownerId).length||backupProjectFingerprint(localNow)!==localFingerprintAtStart){
         if(localNow?.data)recordSyncConflict({...localNow.data,id:backupProjectId},{id:row.id,data:restoredData,version:updated[0].version},"تغيّرت البيانات المحلية أثناء استعادة نسخة المشروع؛ احتُفظ بالتعديل المحلي ولم يُستبدل محلياً.");
         $("projectBackupsFeedback").textContent="اكتملت الاستعادة السحابية، لكن ظهرت تغييرات محلية متزامنة. احتُفظ بالتعديل المحلي وسُجل تعارض للمراجعة.";
         renderSyncConflicts();renderSyncHealth();
