@@ -52,11 +52,17 @@
   let projectRealtimeReconnectAttempt = 0;
   let projectRealtimeStatus = "idle";
   let projectRealtimeLastEventAt = null;
+  let projectReconcileTimer = null;
+  let projectReconcileOwnerId = null;
+  let projectReconcileInProgress = false;
+  let projectReconcileLastAt = null;
+  let projectReconcileLastError = "";
   function renderProjectRealtimeStatus(){
     const el=$("projectRealtimeStatus");if(!el)return;
     const labels={idle:"بانتظار تهيئة القناة",connecting:"جارٍ الاتصال بقناة المشاريع",connected:"متصل — استقبال التحديثات الفورية",reconnecting:"انقطع الاتصال — إعادة المحاولة تلقائياً",offline:"غير متصل — ستُستأنف المزامنة عند عودة الشبكة"};
     const last=projectRealtimeLastEventAt?new Date(projectRealtimeLastEventAt).toLocaleTimeString("ar-DZ",{hour:"2-digit",minute:"2-digit",second:"2-digit"}):"لم يصل تحديث بعد";
-    el.textContent=(labels[projectRealtimeStatus]||labels.idle)+" · آخر حدث: "+last;
+    const checked=projectReconcileLastAt?new Date(projectReconcileLastAt).toLocaleTimeString("ar-DZ",{hour:"2-digit",minute:"2-digit",second:"2-digit"}):"لم يُنفذ بعد";
+    el.textContent=(labels[projectRealtimeStatus]||labels.idle)+" · آخر حدث: "+last+" · آخر فحص اتساق: "+checked+(projectReconcileLastError?" · "+projectReconcileLastError:"");
     el.dataset.state=projectRealtimeStatus;
   }
   function setProjectRealtimeStatus(state){projectRealtimeStatus=state;renderProjectRealtimeStatus();}
@@ -500,12 +506,45 @@
   }
 
   function stopProjectRealtime(){
+    stopProjectReconciliation();
     if(projectRealtimeTimer){clearTimeout(projectRealtimeTimer);projectRealtimeTimer=null;}
     if(projectRealtimeReconnectTimer){clearTimeout(projectRealtimeReconnectTimer);projectRealtimeReconnectTimer=null;}
     if(projectRealtimeChannel&&supabaseClient)supabaseClient.removeChannel(projectRealtimeChannel).catch(()=>{});
     projectRealtimeChannel=null;projectRealtimeUserId=null;projectRealtimeReconnectAttempt=0;
     setProjectRealtimeStatus(navigator.onLine?"idle":"offline");
     projectRealtimeSeenVersions.clear();
+  }
+  async function runProjectReconciliation(ownerId=authUser?.id){
+    if(!ownerId||!authUser||authUser.id!==ownerId||!supabaseClient||!cloudReady||!navigator.onLine||document.visibilityState!=="visible"||projectReconcileInProgress)return;
+    projectReconcileInProgress=true;
+    try{
+      await refreshProjectsFromRealtime(ownerId);
+      if(authUser?.id===ownerId){
+        projectReconcileLastAt=new Date().toISOString();
+        projectReconcileLastError="";
+      }
+    }catch(error){
+      if(authUser?.id===ownerId)projectReconcileLastError="تعذر فحص الاتساق السحابي؛ ستتم إعادة المحاولة تلقائياً.";
+    }finally{
+      projectReconcileInProgress=false;
+      renderProjectRealtimeStatus();
+    }
+  }
+  function startProjectReconciliation(ownerId=authUser?.id){
+    if(!ownerId||!authUser||authUser.id!==ownerId||!cloudReady)return;
+    if(projectReconcileTimer&&projectReconcileOwnerId===ownerId)return;
+    stopProjectReconciliation();
+    projectReconcileOwnerId=ownerId;
+    runProjectReconciliation(ownerId).catch(()=>{});
+    projectReconcileTimer=setInterval(()=>{
+      if(authUser?.id===ownerId)runProjectReconciliation(ownerId).catch(()=>{});
+      else stopProjectReconciliation();
+    },60000);
+  }
+  function stopProjectReconciliation(){
+    if(projectReconcileTimer)clearInterval(projectReconcileTimer);
+    projectReconcileTimer=null;
+    projectReconcileOwnerId=null;
   }
   function scheduleProjectRealtimeReconnect(ownerId){
     if(projectRealtimeReconnectTimer||!ownerId)return;
@@ -622,6 +661,7 @@
           projectRealtimeReconnectAttempt=0;
           setProjectRealtimeStatus("connected");
           setAuthStatus("اتصال المزامنة الفورية نشط؛ ستظهر تحديثات أجهزتك الأخرى تلقائياً.");
+          startProjectReconciliation(ownerId);
         }else if(status==="CHANNEL_ERROR"||status==="TIMED_OUT"||status==="CLOSED"){
           setProjectRealtimeStatus(navigator.onLine?"reconnecting":"offline");
           setAuthStatus("انقطع اتصال التحديث الفوري؛ ستتم إعادة المحاولة تلقائياً مع استمرار الحفظ المحلي.",true);
@@ -2365,6 +2405,7 @@
   document.addEventListener("visibilitychange",()=>{
     if(document.visibilityState==="visible"&&authUser&&!mfaAuthPending)sendSyncDeviceHeartbeat().catch(()=>{});
     if(document.visibilityState==="visible")resumeSyncRetry();
+    if(document.visibilityState==="visible"&&authUser&&cloudReady&&!mfaAuthPending)runProjectReconciliation(authUser.id).catch(()=>{});
   });
   window.addEventListener("online",()=>{
     if(authUser&&!mfaAuthPending)sendSyncDeviceHeartbeat().catch(()=>{});
