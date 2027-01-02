@@ -67,6 +67,17 @@ await check("Application handlers cover the visible activity and recycle-bin con
   }
 });
 
+await check("Sync health panel reports state, recovery counts, and last successful sync", () => {
+  for (const id of ["syncHealthPanel", "syncHealthState", "syncLocalCount", "syncTrashCount", "syncConflictCount", "syncLastSuccess"]) {
+    assert.ok(html.includes('id="' + id + '"'), "Missing sync health element: " + id);
+  }
+  assert.match(app, /function renderSyncHealth\(\)/);
+  assert.match(app, /syncHealthState="syncing"/);
+  assert.match(app, /syncLastSuccessAt=new Date\(\)\.toISOString\(\)/);
+  assert.match(app, /syncHealthState="error"/);
+  assert.match(app, /renderSyncHealth\(\);\s*if\(syncPending\)/);
+});
+
 await check("Personal activity history uses user-scoped Realtime and cleans up on sign-out", () => {
   assert.match(app, /table:"activity_logs",filter:"user_id=eq\."\+ownerId/);
   assert.match(app, /function startAccountActivityRealtime\(\)/);
