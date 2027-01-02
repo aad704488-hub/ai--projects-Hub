@@ -445,3 +445,12 @@ input,select,textarea{max-width:100%}
 .sync-health-stats small{font-size:10px;color:#8993a3}
 .sync-health-stats strong{font-size:12px;color:#26334a;overflow-wrap:anywhere}
 @media(max-width:620px){.sync-health-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.sync-health-heading{align-items:flex-start;flex-direction:column}}
+
+
+/* Aggregate-only administrative cloud activity monitor */
+.admin-sync-health-grid{grid-template-columns:repeat(3,minmax(0,1fr));margin-top:14px}
+.admin-sync-health-grid .admin-stat{min-width:0}
+.admin-sync-health-grid .admin-stat strong{font-variant-numeric:tabular-nums}
+.admin-sync-last-update{margin:8px 0 0;color:var(--muted,#7b8494);font-size:12px}
+.admin-sync-last-update strong{color:var(--text,#26334a);font-weight:700}
+@media(max-width:720px){.admin-sync-health-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
