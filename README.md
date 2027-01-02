@@ -172,3 +172,12 @@ HTML5 · CSS3 · Vanilla JavaScript · Local Storage · Supabase JS v2
 - The account backup center offers an explicit integrity check and a private owner-scoped event history for creation, verification, and restore outcomes. The audit table is read-only to authenticated clients; writes are performed by guarded database functions.
 
 - Account backups support selective one-project recovery. The owner lists projects in a selected snapshot, previews one project, then restores only that row after integrity, optimistic cloud-state, ownership, and active-project quota checks. Other project rows are left untouched.
+
+
+## مركز مراقبة المزامنة الذكي
+
+- سجل سحابي خاص بكل حساب لأحداث نجاح المزامنة وفشلها وتعارض الإصدارات وانقطاع الاتصال وعودته.
+- تحديث تلقائي عبر Supabase Realtime مع زر تحديث يدوي عند تعذّر البث.
+- سياسات RLS تمنع قراءة أحداث حساب آخر أو إدخال أحداث باسم مستخدم آخر؛ ولا تُسجل أسماء المشاريع أو محتوياتها أو بيانات الجهاز.
+- يحتفظ التطبيق بآخر 50 حدثاً في العرض، ويحذف الأحداث الأقدم من 100 لكل حساب عند تسجيل حدث جديد.
+- حالة الاتصال تعكس اتصال المتصفح فقط، ولا تدّعي أن جهازاً آخر متصل أو نشط.
