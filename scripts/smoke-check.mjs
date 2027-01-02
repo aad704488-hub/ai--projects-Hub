@@ -264,13 +264,14 @@ await check("Personal activity history uses user-scoped Realtime and cleans up o
 });
 
 await check("Account quota UI matches the effective database-enforced per-user quota", () => {
-  assert.match(app, /async function loadAccountQuota\\(\\)[\\s\\S]*?from\\("user_project_quotas"\\)/);
-  assert.match(app, /await loadAccountQuota\\(\\);/);
-  assert.doesNotMatch(app, /accountProjectLimit=Number\\(isCurrent\\?plan\\?\\.max_projects/);
-  assert.match(app, /rpc\\("admin_set_project_quota"/);
-  assert.match(app, /value<1\\|\\|value>500/);
+  assert.ok(app.includes("async function loadAccountQuota()"));
+  assert.ok(app.includes('from("user_project_quotas")'));
+  assert.ok(app.includes("await loadAccountQuota();"), "Plan refresh must reload the effective account quota");
+  assert.ok(!app.includes("accountProjectLimit=Number(isCurrent?plan?.max_projects"), "Plan display must not override the enforced account quota");
+  assert.ok(app.includes('rpc("admin_set_project_quota"'));
+  assert.ok(app.includes("value<1||value>500"), "Admin quota input must enforce the 1–500 range");
   assert.ok(html.includes('id="adminUsersBody"'), "Admin user quota controls must remain available");
-  assert.match(app, /data-admin-quota-save/);
+  assert.ok(app.includes("data-admin-quota-save"));
 });
 
 await check("Supabase browser configuration contains no privileged key", () => {
