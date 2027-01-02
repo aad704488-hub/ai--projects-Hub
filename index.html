@@ -200,6 +200,15 @@
           <div id="adminSyncAlertsList" class="admin-sync-alert-list" aria-live="polite"><p class="admin-sync-alert-empty">جارٍ انتظار أول تحليل...</p></div>
           <p class="admin-feedback" id="adminSyncAlertsFeedback" role="status" aria-live="polite">لم يتم تحليل التنبيهات بعد.</p>
         </section>
+        <section class="admin-requests-panel admin-sync-diagnostics" aria-label="مركز تشخيص المزامنة">
+          <div class="admin-requests-heading">
+            <div><h3>مركز تشخيص المزامنة</h3><p>تحليل إرشادي لمؤشرات الصحة والتنبيهات مع خطوات مراجعة آمنة؛ لا ينفذ إصلاحات تلقائية ولا يعرض بيانات الحسابات الفردية.</p></div>
+            <button class="btn btn-primary" id="runAdminSyncDiagnosticsBtn" type="button">تشغيل التشخيص</button>
+          </div>
+          <div id="adminSyncDiagnosticsList" class="admin-sync-diagnostic-list" aria-live="polite"><p class="admin-sync-diagnostic-empty">شغّل التشخيص لتحميل مؤشرات الصحة والتنبيهات.</p></div>
+          <p class="admin-feedback" id="adminSyncDiagnosticsFeedback" role="status" aria-live="polite">لم يبدأ التشخيص بعد.</p>
+          <p class="admin-sync-diagnostic-note">ملاحظة: المؤشرات تعتمد على الأحداث المسجلة فقط. غياب الحدث لا يثبت سلامة جميع الأجهزة، وقد تعكس الحسابات ذات النشاط القديم عدم الاستخدام لا وجود عطل.</p>
+        </section>
         <section class="admin-requests-panel admin-activity-history" aria-label="سجل أنشطة المستخدمين">
           <div class="admin-requests-heading">
             <div><h3>سجل أنشطة المستخدمين</h3><p>استعراض أحدث عمليات إنشاء المشاريع وتعديلها وحذفها عبر جميع الحسابات.</p></div>
