@@ -511,4 +511,12 @@ await check("Attachment version history respects logical file and account storag
 
 console.log("\n" + passed + " checks passed; " + failures.length + " failed.");
 if (failures.length) process.exitCode = 1;
-\nawait check("Project Realtime connection diagnostics expose connection state and last event", () => {\n  assert.match(app, /let projectRealtimeStatus = "idle"/);\n  assert.match(app, /function renderProjectRealtimeStatus\\(\\)/);\n  assert.match(app, /setProjectRealtimeStatus\\("connected"\\)/);\n  assert.match(app, /setProjectRealtimeStatus\\(navigator\\.onLine\?"reconnecting":"offline"\\)/);\n  assert.match(html, /id="projectRealtimeStatus"/);\n  assert.match(css, /\\.project-realtime-status\\[data-state="connected"\\]/);\n});\n
+
+await check("Project Realtime connection diagnostics expose connection state and last event", () => {
+  assert.match(app, /let projectRealtimeStatus = "idle"/);
+  assert.match(app, /function renderProjectRealtimeStatus\\(\\)/);
+  assert.match(app, /setProjectRealtimeStatus\\("connected"\\)/);
+  assert.match(app, /setProjectRealtimeStatus\\(navigator\\.onLine\?"reconnecting":"offline"\\)/);
+  assert.match(html, /id="projectRealtimeStatus"/);
+  assert.match(css, /\\.project-realtime-status\\[data-state="connected"\\]/);
+});
