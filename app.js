@@ -2333,6 +2333,7 @@
     if(!health&&!alertSummary){
       list.innerHTML='<p class="admin-sync-diagnostic-empty">شغّل التشخيص لتحميل مؤشرات الصحة والتنبيهات.</p>';
       if(feedback)feedback.textContent="لم يبدأ التشخيص بعد.";
+      renderAdminSyncTimelineReport();
       return;
     }
     const items=[];
@@ -2374,6 +2375,7 @@
     if(feedback)feedback.textContent=critical?"التشخيص اكتشف "+critical.toLocaleString("ar-DZ")+" مؤشرات حرجة و"+warnings.toLocaleString("ar-DZ")+" تحذيرات. هذه توصيات إرشادية وليست إصلاحاً تلقائياً.":warnings?"التشخيص اكتشف "+warnings.toLocaleString("ar-DZ")+" تحذيرات تحتاج مراجعة.":"لم تظهر مؤشرات حرجة في البيانات المتاحة؛ راجع الملاحظات المعلوماتية أيضاً.";
     renderAdminSyncRepairPlan();
     renderAdminSyncUnifiedAlerts();
+    renderAdminSyncTimelineReport();
   }
   async function runAdminSyncDiagnostics(){
     const feedback=$("adminSyncDiagnosticsFeedback");
@@ -4107,6 +4109,7 @@
   $("exportAdminSyncLatencyHistoryBtn").addEventListener("click",exportAdminSyncLatencyHistory);
   $("exportAdminSyncLatencyAlertHistoryBtn").addEventListener("click",exportAdminSyncLatencyAlertHistory);
   $("exportAdminSyncDiagnosticsReportBtn").addEventListener("click",exportAdminSyncDiagnosticsReport);
+  $("exportAdminSyncTimelineReportBtn")?.addEventListener("click",exportAdminSyncTimelineReport);
   $("refreshAdminSyncAlertsBtn").addEventListener("click",()=>loadAdminSyncAlerts().catch(e=>setAdminSyncAlertsFeedback("تعذر تحديث التنبيهات: "+e.message,true)));
   $("runAdminSyncDiagnosticsBtn").addEventListener("click",()=>runAdminSyncDiagnostics());
   $("exportAdminSyncRepairPlanBtn").addEventListener("click",exportAdminSyncRepairPlan);
