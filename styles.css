@@ -817,3 +817,12 @@ input,select,textarea{max-width:100%}
 .sync-review-analytics-row.is-header{font-weight:700;color:var(--muted);background:var(--line)}
 .sync-review-analytics-row span:first-child{text-align:start}
 @media(max-width:520px){.sync-review-analytics-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.sync-review-trend-row{grid-template-columns:66px minmax(30px,1fr) 24px}}
+
+.sync-review-alerts{display:grid;gap:7px;padding:10px;border:1px solid var(--line);border-radius:9px;background:var(--surface,transparent)}
+.sync-review-alerts h4{margin:0;font-size:12px;color:var(--text)}
+.sync-review-alert-item{display:grid;gap:4px;padding:9px;border-inline-start:3px solid var(--muted);border-radius:6px;background:var(--line)}
+.sync-review-alert-item strong{font-size:11px;color:var(--text)}
+.sync-review-alert-item p{margin:0;font-size:11px;line-height:1.6;color:var(--muted)}
+.sync-review-alert-item.is-high{border-inline-start-color:#c45b54}
+.sync-review-alert-item.is-warning{border-inline-start-color:#c28a35}
+.sync-review-alert-item.is-ok{border-inline-start-color:#4b9870}
