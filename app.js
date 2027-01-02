@@ -3682,8 +3682,13 @@
   });
   document.addEventListener("visibilitychange",()=>{
     if(document.visibilityState==="visible"&&authUser&&!mfaAuthPending)sendSyncDeviceHeartbeat().catch(()=>{});
-    if(document.visibilityState==="visible")resumeSyncRetry();
-    if(document.visibilityState==="visible"&&authUser&&cloudReady&&!mfaAuthPending)runProjectReconciliation(authUser.id).catch(()=>{});
+    if(document.visibilityState!=="visible")return;
+    resumeSyncRetry();
+    if(authUser&&cloudReady&&!mfaAuthPending&&navigator.onLine){
+      if(syncInProgress)syncPending=true;
+      else if(syncRetryOwnerId!==authUser.id&&readSyncQueue().length)scheduleQueuedSync();
+      runProjectReconciliation(authUser.id).catch(()=>{});
+    }
   });
   window.addEventListener("online",()=>{
     if(authUser&&!mfaAuthPending)sendSyncDeviceHeartbeat().catch(()=>{});
@@ -3699,7 +3704,12 @@
     appendSyncMonitorEvent("network_online","عاد اتصال هذا المتصفح بالإنترنت.").catch(()=>{});
     $("syncNowBtn").disabled=!cloudReady;
     renderSyncHealth();
-    if(cloudReady&&!syncInProgress){if(syncRetryOwnerId===authUser.id)resumeSyncRetry();else if(readSyncQueue().length)scheduleQueuedSync();else syncAllProjects().catch(error=>setAuthStatus("تعذرت المزامنة التلقائية: "+(error.message||"خطأ اتصال"),true));}
+    if(cloudReady){
+      if(syncInProgress)syncPending=true;
+      else if(syncRetryOwnerId===authUser.id)resumeSyncRetry();
+      else if(readSyncQueue().length)scheduleQueuedSync();
+      else syncAllProjects().catch(error=>setAuthStatus("تعذرت المزامنة التلقائية: "+(error.message||"خطأ اتصال"),true));
+    }
   });
   $("signOutBtn").addEventListener("click",async()=>{await endSyncDeviceSession();const {error}=await supabaseClient.auth.signOut();if(error)setAuthStatus(error.message,true);});
   window.addEventListener("aihub:projects-updated",()=>{projects=loadProjects();render();renderSyncHealth();});
