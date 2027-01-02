@@ -761,3 +761,15 @@ input,select,textarea{max-width:100%}
 .admin-sync-decision-risk-alert[data-state="warning"]{border-color:#c58b32}
 .admin-sync-decision-risk-alert[data-state="critical"]{border-color:#c94b4b}
 .admin-sync-decision-risk-alert[data-state="normal"]{border-color:#4a9a70}
+
+
+/* Unified administrator alert center */
+.admin-sync-unified-alerts{margin-top:16px;padding:14px;border:1px solid var(--line);border-radius:12px}
+.admin-sync-unified-alerts>header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.admin-sync-unified-alerts h3{margin:0;font-size:15px}.admin-sync-unified-alerts header p{margin:5px 0;color:var(--muted,#7b8494);font-size:12px}
+#adminSyncUnifiedAlerts{margin-top:10px;padding:12px;border:1px solid var(--line);border-radius:8px}
+#adminSyncUnifiedAlerts[data-state="warning"]{border-color:#c58b32}#adminSyncUnifiedAlerts[data-state="critical"]{border-color:#c94b4b}#adminSyncUnifiedAlerts[data-state="normal"]{border-color:#4a9a70}
+#adminSyncUnifiedAlerts ul{margin:8px 0 0;padding-inline-start:20px}#adminSyncUnifiedAlerts li{margin:8px 0}#adminSyncUnifiedAlerts li p{margin:3px 0;font-size:12px}#adminSyncUnifiedAlerts li small{color:var(--muted,#7b8494)}
+.admin-sync-unified-alert-history{margin:8px 0 0;padding-inline-start:22px;max-height:260px;overflow:auto}
+.admin-sync-unified-alert-history li{padding:8px 4px;border-bottom:1px solid var(--line)}.admin-sync-unified-alert-history li span,.admin-sync-unified-alert-history li small{display:block;color:var(--muted,#7b8494);font-size:11px;margin-top:3px}
+@media(max-width:600px){.admin-sync-unified-alerts>header{align-items:stretch}.admin-sync-unified-alerts>header button{width:100%}}
