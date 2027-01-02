@@ -2229,10 +2229,10 @@
   async function restoreAccountBackupProject(){
     if(!authUser||!supabaseClient||!selectedAccountBackupId||!selectedBackupProjectId||!selectedBackupProjectStateToken)return;
     if(!navigator.onLine||!cloudReady){$("accountBackupProjectFeedback").textContent="يلزم اتصال سحابي نشط قبل الاستعادة.";return;}
-    if(syncInProgress||syncPending||syncConflicts.length){$("accountBackupProjectFeedback").textContent="توجد تغييرات محلية أو مزامنة معلقة. حدّث المزامنة وأعد معاينة المشروع قبل الاستعادة.";return;}
+    if(syncInProgress||syncPending||syncQueueTimer||readSyncQueue(authUser.id).length||syncConflicts.length){$("accountBackupProjectFeedback").textContent="توجد تغييرات محلية أو عناصر في قائمة المزامنة. نفّذ المزامنة وانتظر تفريغ القائمة ثم أعد معاينة المشروع قبل الاستعادة.";return;}
     if(selectedBackupProjectLocalFingerprint!==backupProjectFingerprint(currentLocalBackupProject(selectedBackupProjectId))){$("accountBackupProjectFeedback").textContent="تغيرت البيانات المحلية بعد المعاينة. أعد المزامنة ثم افتح المعاينة من جديد؛ لم تُستبدل أي بيانات.";selectedBackupProjectId=null;selectedBackupProjectStateToken=null;selectedBackupProjectLocalFingerprint=null;return;}
     if(!confirm("سيتم استبدال بيانات هذا المشروع وحده بالنسخة المحددة. لن تتغير بقية المشاريع. هل تريد المتابعة؟"))return;
-    const ownerId=authUser.id,button=$("restoreAccountBackupProjectBtn");button.disabled=true;
+    const ownerId=authUser.id,queueRevisionAtStart=syncQueueRevision,localFingerprintAtStart=selectedBackupProjectLocalFingerprint,button=$("restoreAccountBackupProjectBtn");button.disabled=true;
     try{
       const {data,error}=await supabaseClient.rpc("restore_account_backup_project",{p_backup_id:selectedAccountBackupId,p_project_id:selectedBackupProjectId,p_expected_state_token:selectedBackupProjectStateToken});
       if(error)throw error;
@@ -2240,6 +2240,14 @@
       const {data:row,error:rowError}=await supabaseClient.from("projects").select("data,version,deleted_at").eq("user_id",ownerId).eq("id",selectedBackupProjectId).single();
       if(rowError)throw rowError;
       if(!authUser||authUser.id!==ownerId)return;
+      const localNow=currentLocalBackupProject(selectedBackupProjectId);
+      if(syncQueueRevision!==queueRevisionAtStart||readSyncQueue(ownerId).length||backupProjectFingerprint(localNow)!==localFingerprintAtStart){
+        if(localNow)recordSyncConflict(localNow,{id:selectedBackupProjectId,data:row.data,version:row.version},"تغيّرت البيانات المحلية أو قائمة المزامنة أثناء استعادة النسخة السحابية؛ احتُفظ بالتعديل المحلي للمراجعة ولم يُستبدل محلياً.");
+        $("accountBackupProjectFeedback").textContent="اكتملت الاستعادة السحابية، لكن حدث تعديل محلي أثناءها. احتفظنا بالتعديل المحلي وسجلنا تعارضاً؛ راجعه قبل أي مزامنة.";
+        selectedBackupProjectId=null;selectedBackupProjectStateToken=null;selectedBackupProjectLocalFingerprint=null;
+        renderSyncConflicts();renderSyncHealth();
+        return;
+      }
       const restored={...row.data,_cloudVersion:Number(row.version)};
       projects=projects.filter(p=>p.id!==restored.id);
       deletedProjects=deletedProjects.filter(p=>p.id!==restored.id);
