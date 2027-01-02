@@ -889,6 +889,25 @@ await check("Realtime diagnostics expose local reconnect, outage and reconciliat
   assert.match(css, /\.project-realtime-diagnostics/);
 });
 
+await check("Unified sync diagnostics export is admin-only, local and excludes project payloads", () => {
+  const reportStart = app.indexOf("function buildAdminSyncDiagnosticsReport()");
+  const reportEnd = app.indexOf("function exportAdminSyncDiagnosticsReport()", reportStart);
+  assert.ok(reportStart >= 0 && reportEnd > reportStart);
+  const reportBuilder = app.slice(reportStart, reportEnd);
+  assert.match(reportBuilder, /if\(!authUser\|\|\$\("accountRole"\)\.textContent!=="مدير"\)return null/);
+  for (const source of ["navigator.onLine", "projectRealtimeStatus", "projectRealtimeReconnectCount", "projectReconcileFailureCount", "syncConflicts.length", "readAdminSyncLatencyHistory()", "readAdminSyncLatencyAlertHistory()"]) {
+    assert.ok(reportBuilder.includes(source), "Missing diagnostics source: " + source);
+  }
+  assert.doesNotMatch(reportBuilder, /JSON\.stringify\(projects|JSON\.stringify\(syncConflicts|\.map\(.*\.local|\.map\(.*\.cloud/);
+  assert.match(reportBuilder, /detailsIncluded:false/);
+  assert.match(app, /ai-projects-hub-sync-diagnostics\.json/);
+  assert.match(app, /exportAdminSyncDiagnosticsReportBtn.*exportAdminSyncDiagnosticsReport/);
+  assert.match(html, /id="exportAdminSyncDiagnosticsReportBtn"/);
+  assert.match(html, /id="adminSyncDiagnosticsReportSummary"/);
+  assert.match(css, /\.admin-sync-diagnostics-report/);
+  assert.match(readme, /تقرير تشخيص المزامنة الموحد/);
+});
+
 await check("Self-healing watchdog restarts missing reconciliation timers and schedules realtime reconnects without resetting user failure history", () => {
   assert.match(app, /function startProjectRecoveryWatchdog\(ownerId=authUser\?\.id\)/);
   assert.match(app, /projectRecoveryWatchdogTimer=setInterval\(\(\)=>\{/);
