@@ -641,7 +641,7 @@ await check("Local conflict archive centre is account-scoped, read-only, compara
   assert.match(app, /لا تُحذف النسخ تلقائياً/);
   assert.match(app, /الاستعادة تتطلب اتصالاً سحابياً/);
   assert.match(app, /localStorage\.getItem\(syncConflictArchiveKey\(\)\)/);
-  assert.doesNotMatch(app.slice(app.indexOf("function exportSyncConflictArchives"),app.indexOf("function collectConflictMergeChoices")), /localStorage\.removeItem|localStorage\.setItem/);
+  assert.doesNotMatch(app.slice(app.indexOf("function exportSyncConflictArchives"),app.indexOf("function renderSyncConflictArchives")), /localStorage\.removeItem|localStorage\.setItem/);
   assert.match(html, /id="syncConflictPanel"/);
   assert.match(css, /\.sync-conflict-archives/);
   assert.match(css, /\.conflict-archive-diff/);
