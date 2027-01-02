@@ -626,6 +626,27 @@ await check("Project Realtime diagnostics and network recovery are wired", () =>
   assert.ok(realtimeBody.indexOf("startProjectReconciliation(ownerId)") < realtimeBody.indexOf("supabaseClient.channel("), "Reconciliation must start even if Realtime subscription fails");
 });
 
+await check("Local conflict archive centre is account-scoped, read-only, comparable, and exportable", () => {
+  assert.match(app, /function syncConflictArchiveKey\(\)\{return storageKey\+":sync-conflict-archives";\}/);
+  assert.match(app, /function readSyncConflictArchives\(\)/);
+  assert.match(app, /function renderSyncConflictArchives\(\)/);
+  assert.match(app, /panel\.innerHTML=conflictsHtml\+renderSyncConflictArchives\(\)/);
+  assert.match(app, /data-export-conflict-archives/);
+  assert.match(app, /data-export-conflict-archive=/);
+  assert.match(app, /function exportSyncConflictArchives\(index=null\)/);
+  assert.match(app, /URL\.createObjectURL\(blob\)/);
+  assert.match(app, /sanitizeConflictData\(local\)/);
+  assert.match(app, /sanitizeConflictData\(cloud\)/);
+  assert.match(app, /conflict-archive-diff/);
+  assert.match(app, /لا تُحذف النسخ تلقائياً/);
+  assert.match(app, /الاستعادة المباشرة غير مفعّلة/);
+  assert.match(app, /localStorage\.getItem\(syncConflictArchiveKey\(\)\)/);
+  assert.doesNotMatch(app.slice(app.indexOf("function exportSyncConflictArchives"),app.indexOf("function collectConflictMergeChoices")), /localStorage\.removeItem|localStorage\.setItem/);
+  assert.match(html, /id="syncConflictPanel"/);
+  assert.match(css, /\.sync-conflict-archives/);
+  assert.match(css, /\.conflict-archive-diff/);
+});
+
 await check("Sync monitor event details are safely rendered and provide event-specific guidance", () => {
   assert.match(app, /data-open-sync-event=/);
   assert.match(app, /syncMonitorRows\.find\(item=>String\(item\.id\)===button\.dataset\.openSyncEvent\)/);
