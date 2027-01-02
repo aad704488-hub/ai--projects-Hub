@@ -106,6 +106,12 @@ await check("Self-healing sync retries transient failures safely without overwri
   assert.match(app, /recordSyncConflict\(project,row/);
   assert.match(app, /syncConflicts\.some\(item=>item\.id===project\.id\)/, "Conflicted local edits must not be auto-retried over cloud data");
   assert.match(app, /function switchStorageScope\(user\)\{\s*clearSyncRetryState\(\)/);
+  assert.match(app, /let syncOwnerEpoch = 0/);
+  assert.match(app, /syncOwnerEpoch\+\+/);
+  assert.match(app, /function isCurrentSyncOwner\(owner,epoch\)/);
+  assert.match(app, /syncOneProject\(project,owner,ownerEpoch\)/);
+  assert.match(app, /if\(!isCurrentSyncOwner\(owner,ownerEpoch\)\)return/);
+  assert.match(app, /localStorage\.setItem\(KEY\+":user:"\+owner\.id,JSON\.stringify\(projects\)\)/, "Stale sync responses must not write into the newly selected account scope");
 });
 
 await check("Admin cloud activity monitor is aggregate-only and role-protected", async () => {
