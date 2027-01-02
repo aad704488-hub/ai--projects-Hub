@@ -37,7 +37,7 @@ const [html, app, attachments, config, readme, css, repairAuditMigration, repair
   read("supabase/migrations/20270102220000_admin_sync_device_freshness_metrics.sql"),
   read("supabase/migrations/20270101234329_add_project_sync_versions.sql"),
   read("supabase/migrations/20270102010000_add_project_version_backups.sql"),
-  read("supabase/migrations/20270102231000_revoke_unneeded_client_table_privileges.sql")
+  read("supabase/migrations/20270102205858_revoke_unneeded_client_table_privileges.sql")
 ]);
 
 await check("JavaScript files parse without syntax errors", () => {
