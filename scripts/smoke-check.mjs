@@ -561,5 +561,22 @@ await check("Project Realtime diagnostics and network recovery are wired", () =>
   assert.ok(realtimeBody.indexOf("startProjectReconciliation(ownerId)") < realtimeBody.indexOf("supabaseClient.channel("), "Reconciliation must start even if Realtime subscription fails");
 });
 
-console.log("\n" + passed + " checks passed; " + failures.length + " failed.");
+await check("Sync monitor event filters update the visible timeline and retain accessible selection state", () => {
+  assert.match(app, /let syncMonitorFilter="all"/);
+  assert.match(app, /const syncMonitorFilterTypes=/);
+  assert.match(app, /const visibleRows=allowed\?syncMonitorRows\.filter/);
+  assert.match(app, /syncMonitorFilter===button\.dataset\.syncMonitorFilter/);
+  assert.match(app, /syncMonitorFilters/);
+  assert.match(app, /event\.target\.closest\("\[data-sync-monitor-filter\]"\)/);
+  assert.match(app, /syncMonitorFilter=button\.dataset\.syncMonitorFilter/);
+  assert.match(html, /data-sync-monitor-filter="failures"/);
+  assert.match(html, /data-sync-monitor-filter="conflicts"/);
+  assert.match(html, /data-sync-monitor-filter="network"/);
+  assert.match(html, /data-sync-monitor-filter="success"/);
+  assert.match(html, /aria-pressed="true"/);
+  assert.match(css, /\.sync-monitor-filter:focus-visible/);
+  assert.match(app, /لا توجد أحداث تطابق عامل التصفية المحدد/);
+});
+
+console.log("\\n" + passed + " checks passed; " + failures.length + " failed.");
 if (failures.length) process.exitCode = 1;
