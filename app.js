@@ -1556,6 +1556,25 @@
       }
     }catch{}
   }
+  function getFilteredAdminSyncUnifiedAlertHistory(){
+    const state=$("adminSyncUnifiedAlertStateFilter")?.value||"all";
+    const source=$("adminSyncUnifiedAlertSourceFilter")?.value||"all";
+    const query=String($("adminSyncUnifiedAlertSearch")?.value||"").trim().toLocaleLowerCase("ar");
+    const from=$("adminSyncUnifiedAlertDateFrom")?.value||"";
+    const to=$("adminSyncUnifiedAlertDateTo")?.value||"";
+    const fromTime=from?new Date(from+"T00:00:00").getTime():null;
+    const toTime=to?new Date(to+"T23:59:59.999").getTime():null;
+    return readAdminSyncUnifiedAlertHistory().filter(row=>{
+      if(state!=="all"&&row.state!==state)return false;
+      const alerts=Array.isArray(row.alerts)?row.alerts:[];
+      if(source!=="all"&&!alerts.some(item=>item.source===source))return false;
+      const at=Number(row.at);
+      if(fromTime!==null&&at<fromTime)return false;
+      if(toTime!==null&&at>toTime)return false;
+      if(query&&!alerts.some(item=>String(item.title||"").toLocaleLowerCase("ar").includes(query)))return false;
+      return true;
+    }).sort((a,b)=>Number(b.at)-Number(a.at));
+  }
   function renderAdminSyncUnifiedAlerts(){
     const target=$("adminSyncUnifiedAlerts"),historyTarget=$("adminSyncUnifiedAlertHistory"),summary=$("adminSyncUnifiedAlertSummary");
     if(!target||!historyTarget||!summary)return;
@@ -1570,25 +1589,27 @@
     target.dataset.state=snapshot.state;
     const stateLabel={normal:"لا توجد تنبيهات نشطة",warning:"توجد تنبيهات تحتاج مراجعة",critical:"توجد تنبيهات حرجة"}[snapshot.state];
     target.innerHTML="<strong>"+stateLabel+"</strong>"+(snapshot.active.length?'<ul>'+snapshot.active.map(item=>'<li data-severity="'+item.severity+'"><b>'+escapeHTML(item.title)+'</b><p>'+escapeHTML(item.detail)+'</p><small>'+ (item.source==="decisions"?"قرارات التدقيق":"المزامنة") +'</small></li>').join("")+"</ul>":'<p class="admin-sync-diagnostic-empty">لا توجد حالياً إشارات تحذير من المصادر المتاحة.</p>');
-    const rows=readAdminSyncUnifiedAlertHistory().slice().reverse();
-    summary.textContent=rows.length+" انتقالاً مسجلاً محلياً · آخر 40 حدثاً كحد أقصى.";
+    const allRows=readAdminSyncUnifiedAlertHistory();
+    const rows=getFilteredAdminSyncUnifiedAlertHistory();
+    summary.textContent="المعروض "+rows.length+" من "+allRows.length+" انتقالاً محلياً · الحد الأقصى 40 حدثاً على هذا المتصفح.";
     historyTarget.innerHTML=rows.length?rows.map(row=>{
       const time=new Date(Number(row.at)).toLocaleString("ar-DZ",{dateStyle:"medium",timeStyle:"short"});
-      const label=row.state==="critical"?"حالة حرجة":row.state==="warning"?"تحذير":"عودة إلى الحالة الطبيعية";
+      const label=row.state==="critical"?"حالة حرجة":row.state==="warning"?"تحذير":row.state==="normal"?"عودة إلى الحالة الطبيعية":"حالة أخرى";
       const names=(row.alerts||[]).map(item=>String(item.title||"تنبيه")).join("، ");
       return '<li data-state="'+escapeHTML(row.state)+'"><b>'+label+'</b><span>'+escapeHTML(time)+'</span><small>'+escapeHTML(names||"لا توجد تنبيهات نشطة")+'</small></li>';
-    }).join(""):'<li class="admin-sync-alert-history-empty">لا توجد انتقالات مسجلة بعد.</li>';
+    }).join(""):'<li class="admin-sync-alert-history-empty">لا توجد انتقالات تطابق عوامل التصفية الحالية.</li>';
   }
   function exportAdminSyncUnifiedAlertHistory(){
     if(!authUser||$("accountRole")?.textContent!=="مدير")return;
-    const rows=readAdminSyncUnifiedAlertHistory();
+    const rows=getFilteredAdminSyncUnifiedAlertHistory();
     const csv=[["التاريخ","الحالة","الحالة السابقة","عدد التنبيهات","المصادر والعناوين"],...rows.map(row=>[new Date(Number(row.at)).toISOString(),row.state,row.previous,row.activeCount,(row.alerts||[]).map(item=>item.source+":"+item.title).join(" | ")])]
       .map(row=>row.map(value=>'"'+String(value??"").replace(/"/g,'""')+'"').join(",")).join("\r\n");
-    const blob=new Blob(["\uFEFF",csv],{type:"text/csv;charset=utf-8"});
+    const blob=new Blob(["\\uFEFF",csv],{type:"text/csv;charset=utf-8"});
     const url=URL.createObjectURL(blob),link=document.createElement("a");
-    link.href=url;link.download="ai-projects-hub-unified-alert-history.csv";
+    link.href=url;link.download="ai-projects-hub-unified-alert-history-filtered.csv";
     document.body.appendChild(link);link.click();link.remove();URL.revokeObjectURL(url);
   }
+
   function renderAdminSyncDecisionPeriodReport(){
     const target=$("adminSyncDecisionPeriodReport");if(!target)return;
     if(!authUser||$("accountRole").textContent!=="مدير"){target.textContent="التقرير متاح للمدير النشط فقط.";return;}
