@@ -418,7 +418,7 @@ await check("Cross-device Realtime preserves pending local edits and protects cl
   assert.match(app, /حُذف المشروع سحابياً بينما توجد تعديلات محلية لم تُرسل/);
   assert.match(app, /recordSyncConflict\(local,row/);
   assert.match(app, /row\.deleted_at/);
-  assert.match(app, /tomb\.restoreRequested\)\{await syncAllProjects\(\);return;\}/);
+  assert.match(app, /tomb\.restoreRequested\)\{await syncAllProjects\(\);if\(!isCurrentSyncOwner\(owner,ownerEpoch\)\)return;return;\}/);
 });
 
 await check("Cross-device Realtime ignores stale versions and deduplicates repeated events", () => {
