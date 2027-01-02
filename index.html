@@ -206,6 +206,11 @@
           <section class="admin-sync-diagnostics-report" aria-label="تقرير تشخيص المزامنة">
             <div class="admin-sync-subheading"><div><h4>تقرير تشخيص المزامنة الموحد</h4><span>يجمع مؤشرات هذا المتصفح دون بيانات المشاريع</span></div><button class="btn btn-primary" id="exportAdminSyncDiagnosticsReportBtn" type="button" aria-describedby="adminSyncDiagnosticsReportSummary">إنشاء وتصدير JSON</button></div>
             <p id="adminSyncDiagnosticsReportSummary" class="admin-sync-latency-summary" role="status" aria-live="polite">ينشأ التقرير عند الطلب، ويُحفظ على جهازك فقط.</p>
+            <div class="admin-sync-timeline-export">
+              <div class="admin-sync-subheading"><div><h4>التسلسل الزمني للمزامنة</h4><span>أحداث مؤرخة ولقطات أداء واتجاهات مجمعة، مع فصل النتائج التي لا تملك وقت حدوث</span></div><button class="btn btn-ghost" id="exportAdminSyncTimelineReportBtn" type="button">تصدير التسلسل JSON</button></div>
+              <p id="adminSyncTimelineSummary" class="admin-sync-latency-summary" role="status" aria-live="polite">يُبنى التسلسل من السجلات المحلية المتاحة عند فتح لوحة المدير.</p>
+              <div id="adminSyncTimelineList" class="admin-sync-timeline-list" aria-live="polite"><p class="admin-sync-diagnostic-empty">لا توجد أحداث تاريخية معروضة بعد.</p></div>
+            </div>
           </section>
           <h4 class="admin-sync-subheading">الأجهزة والإشعارات وأحداث المزامنة</h4>
           <div class="admin-stat-grid admin-sync-health-grid admin-sync-extended-grid">
