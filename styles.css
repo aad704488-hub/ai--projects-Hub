@@ -473,6 +473,17 @@ input,select,textarea{max-width:100%}
 @media(max-width:720px){.admin-sync-health-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
 
+/* Local admin-only response-time history; no per-user data is stored. */
+.admin-sync-latency-history{margin:14px 0 8px;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--surface,#fff)}
+.admin-sync-latency-history .admin-sync-subheading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 10px}
+.admin-sync-latency-history h4{margin:0;font-size:13px}
+.admin-sync-latency-history .admin-sync-subheading span,.admin-sync-latency-summary{color:var(--muted,#7b8494);font-size:11px}
+.admin-sync-latency-chart{height:74px;display:flex;align-items:flex-end;gap:5px;padding:6px 2px 0;border-bottom:1px solid var(--line)}
+.admin-sync-latency-bar{flex:1;min-width:5px;max-width:24px;border-radius:4px 4px 0 0;background:var(--primary,#4568b2);opacity:.78}
+.admin-sync-latency-empty{align-self:center;color:var(--muted,#7b8494);font-size:11px}
+.admin-sync-latency-summary{margin:8px 0 0;line-height:1.6}
+@media(max-width:620px){.admin-sync-latency-history .admin-sync-subheading{align-items:flex-start;flex-direction:column}.admin-sync-latency-chart{height:62px}}
+ 
 /* Account-wide backup controls */
 #accountBackupBtn{white-space:nowrap}
 #accountBackupsDialog{width:min(680px,calc(100vw - 28px))}
