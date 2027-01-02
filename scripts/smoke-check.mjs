@@ -543,6 +543,18 @@ await check("Field-level conflict merge filters sensitive fields and requires ex
   assert.match(app, /تغيّر الإصدار السحابي/);
 });
 
+await check("Sync refuses to overwrite cloud data when the local cloud version is unknown", () => {
+  const start=app.indexOf("async function syncOneProject(");
+  const end=app.indexOf("async function syncAllProjects()",start);
+  const fn=app.slice(start,end);
+  assert.ok(fn.includes("hasKnownVersion=project._cloudVersion!==undefined&&project._cloudVersion!==null&&project._cloudVersion!==\"\""));
+  assert.ok(fn.includes("backupProjectFingerprint(cloudData)===backupProjectFingerprint(row.data||{})"));
+  assert.ok(fn.includes("لا يحمل المشروع المحلي إصداراً سحابياً موثوقاً"));
+  assert.ok(fn.includes("لا يمكن إثبات أساس الإصدار المحلي بأمان"));
+  assert.ok(fn.indexOf("if(!hasKnownVersion)")<fn.indexOf('.from("projects").update({data:cloudData})'));
+  assert.ok(fn.includes("if(!Number.isFinite(expected)||expected!==current)"));
+});
+
 await check("Conflict resolution rejects local edits made after the comparison was opened", () => {
   assert.match(app, /if\(choice!==\"cloud\"\)/);
   assert.match(app, /backupProjectFingerprint\(currentLocal\)!==backupProjectFingerprint\(conflict\.local\|\|\{\}\)/);
