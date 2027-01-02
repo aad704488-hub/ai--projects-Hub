@@ -3867,10 +3867,10 @@
     if(choice==="merge"&&!previewConfirmed){setAuthStatus("اعرض معاينة الدمج قبل الحفظ.",true);return;}
     const confirmationText=choice==="cloud"?"سيتم اعتماد النسخة السحابية على هذا الجهاز. ستُؤرشف النسخة المحلية والسحابية الحاليتان أولاً. هل تريد المتابعة؟":choice==="local"?"سيتم استبدال النسخة السحابية بالنسخة المحلية. ستُؤرشف النسختان أولاً. هل تريد المتابعة؟":"سيتم حفظ الدمج بعد المعاينة. ستُؤرشف النسختان أولاً، كما سيحفظ النظام النسخة السحابية السابقة تلقائياً. هل تريد المتابعة؟";
     if(!window.confirm(confirmationText))return;
-    const ownerId=authUser.id;
+    const owner=authUser,ownerId=owner.id,ownerEpoch=syncOwnerEpoch;
     const {data:row,error}=await supabaseClient.from("projects").select("id,data,version,deleted_at").eq("id",conflict.cloudRowId).eq("user_id",ownerId).maybeSingle();
+    if(!isCurrentSyncOwner(owner,ownerEpoch))return;
     if(error)throw error;
-    if(!authUser||authUser.id!==ownerId)return;
     if(choice!=="cloud"){
       const currentLocal=projects.find(project=>String(project.id)===String(id));
       if(!currentLocal||backupProjectFingerprint(currentLocal)!==backupProjectFingerprint(conflict.local||{})){
@@ -3893,13 +3893,15 @@
       setAuthStatus("تغيّر الإصدار السحابي. لم نحفظ الدمج؛ راجع القيم المحدثة ثم أعد التأكيد.",true);return;
     }
     if(choice==="cloud"){
-      try{archiveSyncConflict(conflict,choice);}catch(error){setAuthStatus(error.message||"تعذرت أرشفة النسخ؛ لم نعتمد التغيير.",true);return;}
+      if(!isCurrentSyncOwner(owner,ownerEpoch))return;
+    try{archiveSyncConflict(conflict,choice);}catch(error){setAuthStatus(error.message||"تعذرت أرشفة النسخ؛ لم نعتمد التغيير.",true);return;}
       const p={...(row.data||{}),_cloudVersion:Number(row.version)};
       projects=projects.map(x=>x.id===id?p:x);if(!projects.some(x=>x.id===id))projects.unshift(p);
       syncConflicts=syncConflicts.filter(x=>x.id!==id);localStorage.setItem(storageKey,JSON.stringify(projects));saveSyncConflicts();render();renderSyncConflicts();setAuthStatus("تم اعتماد النسخة السحابية.");return;
     }
     if(choice==="merge"||choice==="local"){
       const {count,error:backupCountError}=await supabaseClient.from("project_backups").select("id",{count:"exact",head:true}).eq("user_id",ownerId).eq("project_key",String(id));
+      if(!isCurrentSyncOwner(owner,ownerEpoch))return;
       if(backupCountError)throw backupCountError;
       if(Number(count||0)>=20){setAuthStatus("توقف الحفظ الآمن: بلغ سجل المشروع الحد الحالي (20 نسخة). لم نغيّر السحابة حتى لا تُحذف أقدم نسخة تلقائياً؛ صدّر أو راجع النسخ أولاً.",true);return;}
     }
@@ -3908,10 +3910,11 @@
     resolved.id=String(id);delete resolved._cloudVersion;
     try{archiveSyncConflict(conflict,choice);}catch(error){setAuthStatus(error.message||"تعذرت أرشفة النسخ؛ لم نعتمد التغيير.",true);return;}
     const {data:updated,error:updateError}=await supabaseClient.from("projects").update({data:resolved}).eq("id",row.id).eq("user_id",ownerId).eq("version",Number(row.version)).is("deleted_at",null).select("version");
+    if(!isCurrentSyncOwner(owner,ownerEpoch))return;
     if(updateError)throw updateError;
-    if(!authUser||authUser.id!==ownerId)return;
     if(!updated||updated.length!==1){
       const {data:latest}=await supabaseClient.from("projects").select("id,data,version,deleted_at").eq("id",row.id).eq("user_id",ownerId).maybeSingle();
+      if(!isCurrentSyncOwner(owner,ownerEpoch))return;
       if(latest&&!latest.deleted_at)recordSyncConflict(conflict.local,latest,"تغيّر الإصدار أثناء الحفظ؛ راجع النسختين مجدداً.");
       setAuthStatus("تغيّرت السحابة أثناء الحفظ. لم نعتمد الدمج؛ راجع التعارض المحدّث.",true);return;
     }
