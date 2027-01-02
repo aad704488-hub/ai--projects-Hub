@@ -127,7 +127,6 @@ await check("Daily and weekly account backup schedules are opt-in and database s
   const migration = await read("supabase/migrations/20270102064000_account_backup_schedules.sql");
   assert.match(migration, /create extension if not exists pg_cron/i);
   assert.match(migration, /cron\.schedule/);
-  assert.match(migration, /02:15/i) === undefined;
   assert.match(migration, /'15 2 \* \* \*'/);
   assert.match(migration, /when 'daily' then 14 when 'weekly' then 8 else 10/i);
   assert.match(migration, /account_backup_settings enable row level security/i);
