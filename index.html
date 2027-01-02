@@ -92,6 +92,8 @@
           <div class="notification-actions"><button class="btn btn-ghost" id="refreshNotificationsBtn" type="button">تحديث</button><button class="btn btn-ghost" id="markAllNotificationsReadBtn" type="button">تعليم الكل كمقروء</button></div>
         </div>
         <p id="notificationFeedback" class="notification-feedback" role="status" aria-live="polite"></p>
+        <div id="notificationFilters" class="notification-filters" role="group" aria-label="تصفية الإشعارات"><button type="button" data-notification-filter="all" aria-pressed="true">الكل</button><button type="button" data-notification-filter="unread" aria-pressed="false">غير مقروءة</button><button type="button" data-notification-filter="read" aria-pressed="false">مقروءة</button></div>
+        <p class="notification-sync-note">حالات القراءة محفوظة في حسابك وتنتقل إلى أجهزتك الأخرى عند توفر الاتصال.</p>
         <div id="notificationsList" class="notifications-list"><p class="activity-empty">جارٍ تحميل الإشعارات...</p></div>
       </section>
       <section class="account-panel recovery-panel" id="recoveryPanel" hidden aria-label="إعادة تعيين كلمة المرور">
