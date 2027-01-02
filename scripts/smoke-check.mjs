@@ -384,6 +384,23 @@ await check("Realtime diagnostics never log project payloads or personal project
 });
 
 
+await check("Conflict merge previews before saving and archives both sides before any resolution", () => {
+  assert.match(app, /function archiveSyncConflict\(conflict,choice\)/);
+  assert.match(app, /syncConflictArchiveKey\(\)/);
+  assert.match(app, /data-merge-preview-content/);
+  assert.match(app, /data-confirm-merge/);
+  assert.match(app, /previewSyncConflictMerge\(m\.dataset\.mergeConflict/);
+  assert.match(app, /resolveSyncConflict\(confirmMerge\.dataset\.confirmMerge,"merge",collectConflictMergeChoices\(confirmMerge\.dataset\.confirmMerge\),true\)/);
+  assert.match(app, /try\{archiveSyncConflict\(conflict,choice\);\}catch/);
+  assert.match(app, /ستُؤرشف النسخة المحلية والسحابية الحاليتان/);
+  assert.match(app, /ستُؤرشف النسختان أولاً/);
+  const resolveStart=app.indexOf("async function resolveSyncConflict");
+  const cloudChoice=app.slice(app.indexOf('if(choice==="cloud"){',resolveStart),app.indexOf('if(choice==="merge"||choice==="local")',resolveStart));
+  assert.ok(cloudChoice.indexOf("archiveSyncConflict(conflict,choice)")<cloudChoice.indexOf("projects=projects.map"),"Archive both conflict sides before replacing local data with cloud copy");
+  const write=app.indexOf('from("projects").update({data:resolved})',resolveStart);
+  assert.ok(app.lastIndexOf("archiveSyncConflict(conflict,choice)",write)>resolveStart,"Archive conflict before cloud update");
+});
+
 await check("Field-level conflict merge filters sensitive fields and requires explicit confirmation", () => {
   assert.match(app, /function conflictMergeableKeys\(local,cloud\)/);
   assert.match(app, /CONFLICT_SENSITIVE_KEY/);
