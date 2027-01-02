@@ -452,8 +452,8 @@ await check("Private attachments preview and download use authenticated Storage 
   assert.doesNotMatch(attachments, /getPublicUrl\(/);
   assert.match(html, /id="attachmentPreviewDialog"/);
   assert.match(html, /id="attachmentPreviewDownload"/);
-  assert.match(html, /data-preview-existing/);
-  assert.match(html, /data-download-existing/);
+  assert.match(attachments, /data-preview-existing/);
+  assert.match(attachments, /data-download-existing/);
 });
 
 await check("Attachment preview revokes temporary object URLs when closed", () => {
