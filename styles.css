@@ -696,3 +696,9 @@ input,select,textarea{max-width:100%}
 .admin-sync-trend-metric small,.admin-sync-trend-rate small{font-size:10px;color:var(--muted,#7b8494);line-height:1.5}
 .admin-sync-trend-rate{grid-column:1/-1}
 @media(max-width:620px){.admin-sync-trend-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+
+/* Sustained local sync degradation alert */
+.admin-sync-degradation-alert{margin:10px 0;padding:10px 12px;border:1px solid var(--line);border-radius:9px;background:var(--surface,#fff);font-size:12px;line-height:1.7;color:var(--muted,#7b8494)}
+.admin-sync-degradation-alert[data-state="degrading"]{border-color:#c58a4a;color:#9a541e;background:rgba(197,138,74,.08)}
+.admin-sync-degradation-alert[data-state="normal"]{color:#28764b}
