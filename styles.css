@@ -682,3 +682,17 @@ input,select,textarea{max-width:100%}
 .admin-sync-diagnostics-report h4{margin:0;font-size:13px}
 .admin-sync-diagnostics-report .admin-sync-subheading span{color:var(--muted,#7b8494);font-size:11px}
 @media(max-width:620px){.admin-sync-diagnostics-report .admin-sync-subheading{align-items:flex-start;flex-direction:column}.admin-sync-diagnostics-report button{width:100%}}
+
+
+/* Local aggregate sync trend comparison */
+.admin-sync-trend{margin-bottom:16px}
+.admin-sync-trend-summary{margin:10px 0;color:var(--muted,#7b8494);font-size:11px}
+.admin-sync-trend-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.admin-sync-trend-metric,.admin-sync-trend-rate{display:grid;gap:5px;min-width:0;padding:10px;border:1px solid var(--line);border-radius:9px;background:var(--surface,#fff)}
+.admin-sync-trend-metric span,.admin-sync-trend-rate span{font-size:11px;color:var(--muted,#7b8494)}
+.admin-sync-trend-metric strong,.admin-sync-trend-rate strong{font-size:18px;font-variant-numeric:tabular-nums}
+.admin-sync-trend-metric strong[data-direction="up"]{color:#a45b24}
+.admin-sync-trend-metric strong[data-direction="down"]{color:#28764b}
+.admin-sync-trend-metric small,.admin-sync-trend-rate small{font-size:10px;color:var(--muted,#7b8494);line-height:1.5}
+.admin-sync-trend-rate{grid-column:1/-1}
+@media(max-width:620px){.admin-sync-trend-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
