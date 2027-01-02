@@ -619,3 +619,22 @@ input,select,textarea{max-width:100%}
 
 /* Per-account Supabase Auth audit events */
 .security-auth-audit-list{display:grid;gap:8px;margin:10px 0}.security-auth-event{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}.security-auth-event>div{display:grid;gap:4px}.security-auth-event time,.security-auth-event small{font-size:.75rem;color:var(--muted)}@media(max-width:640px){.security-auth-event{display:grid}}
+
+
+/* Rule-based synchronization diagnostic center */
+.admin-sync-diagnostic-list{display:grid;gap:9px;margin-top:12px}
+.admin-sync-diagnostic{padding:12px;border:1px solid var(--line);border-inline-start:4px solid #7b8494;border-radius:10px;background:var(--surface,#fff)}
+.admin-sync-diagnostic.is-critical{border-inline-start-color:#c84c4c}
+.admin-sync-diagnostic.is-warning{border-inline-start-color:#d39a38}
+.admin-sync-diagnostic.is-ok{border-inline-start-color:#2b9b70}
+.admin-sync-diagnostic>div{display:grid;gap:5px}
+.admin-sync-diagnostic-status{font-size:10px;font-weight:700;color:var(--muted)}
+.admin-sync-diagnostic.is-critical .admin-sync-diagnostic-status{color:#c84c4c}
+.admin-sync-diagnostic.is-warning .admin-sync-diagnostic-status{color:#9a6700}
+.admin-sync-diagnostic.is-ok .admin-sync-diagnostic-status{color:#2b9b70}
+.admin-sync-diagnostic b{font-size:13px;color:var(--text,#26334a)}
+.admin-sync-diagnostic p{margin:0;color:var(--muted,#7b8494);font-size:11px;line-height:1.6}
+.admin-sync-diagnostic small{font-size:11px;line-height:1.7;color:var(--text,#26334a)}
+.admin-sync-diagnostic-empty,.admin-sync-diagnostic-note{font-size:11px;line-height:1.7;color:var(--muted,#7b8494)}
+.admin-sync-diagnostic-empty{padding:14px;margin:0;border:1px dashed var(--line);border-radius:9px;text-align:center}
+.admin-sync-diagnostic-note{margin:10px 0 0}
