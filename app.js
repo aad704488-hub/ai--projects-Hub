@@ -155,6 +155,7 @@
     const authenticatedReady=Boolean(authUser)&&!mfaAuthPending;
     $("adminPanel").hidden=!authenticatedReady || $("accountRole").textContent!=="مدير";
     $("notificationCenter").hidden=!authenticatedReady;
+    $("syncMonitorPanel").hidden=!authenticatedReady;
     if(!authenticatedReady&&notificationChannel)stopNotificationRealtime();
     if(!authenticatedReady&&syncMonitorChannel)stopSyncMonitorRealtime();
     $("authTitle").textContent=authUser ? (mfaAuthPending?"يلزم تحقق إضافي":"الحساب متصل") : "المزامنة السحابية";
