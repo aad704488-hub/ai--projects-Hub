@@ -138,7 +138,7 @@
     });
   }
   function getSyncDeviceLabel(){
-    const platform=navigator.userAgentData?.platform||navigator.platform||"جهاز غير محدد";
+    const platform=navigator.platform||"جهاز غير محدد";
     const normalized=/Android/i.test(platform)?"Android":/iOS/i.test(platform)?"iOS":/Windows/i.test(platform)?"Windows":/Mac/i.test(platform)?"macOS":/Linux/i.test(platform)?"Linux":String(platform).slice(0,24);
     return normalized+" · متصفح ويب";
   }
