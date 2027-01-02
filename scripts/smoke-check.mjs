@@ -107,13 +107,13 @@ await check("Account-wide cloud backups use guarded RPCs and optimistic restore 
   assert.match(migration, /p_expected_state_token/);
   assert.match(migration, /version=projects\.version\+1/);
   assert.match(migration, /offset 10/i);
-  assert.match(migration, /revoke all privileges on table public\\.account_backups from public,\\s*anon,\\s*authenticated/i);
+  assert.match(migration, /revoke all privileges on table public\.account_backups from public,\\s*anon,\\s*authenticated/i);
   assert.match(migration, /grant select on table public\.account_backups to authenticated/i);
   const grants = await read("supabase/migrations/20270102061000_grant_account_backup_rpc_execution.sql");
   assert.match(grants, /to authenticated/i);
   const locking = await read("supabase/migrations/20270102062000_lock_account_backup_restore_state.sql");
-  assert.match(locking, /lock table public\\.projects in share mode/i);
-  assert.match(locking, /lock table public\\.projects in share row exclusive mode/i);
+  assert.match(locking, /lock table public\.projects in share mode/i);
+  assert.match(locking, /lock table public\.projects in share row exclusive mode/i);
 });
 
 await check("Personal activity history uses user-scoped Realtime and cleans up on sign-out", () => {
