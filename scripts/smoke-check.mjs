@@ -518,6 +518,18 @@ await check("Project Realtime diagnostics and network recovery are wired", () =>
   assert.match(app, /if\(!navigator\.onLine\)\{setProjectRealtimeStatus\("offline"\);return;\}/);
   assert.match(html, /id="projectRealtimeStatus"/);
   assert.match(css, /\.project-realtime-status\[data-state="connected"\]/);
+  assert.match(app, /let syncLastFailureAt = null/);
+  assert.match(app, /storageKey\+":last-sync-failure"/);
+  assert.match(app, /syncLastFailureMessage=conflict\?/);
+  assert.match(app, /renderSyncHealth\(\);\s*appendSyncMonitorEvent\(conflict\?/);
+  assert.match(html, /id="syncLastFailure"/);
+  assert.match(css, /\.sync-last-failure/);
+  const syncStart=app.indexOf("async function syncAllProjects()");
+  const syncEnd=app.indexOf("async function loadAccountProjects(",syncStart);
+  const syncBody=app.slice(syncStart,syncEnd);
+  assert.ok(syncBody.indexOf("for(const project of snapshot)") < syncBody.indexOf("syncLastSuccessAt=new Date().toISOString()"), "Last success must be recorded after every project sync completes");
+  assert.ok(!html.includes("\\n        <p id=\\"projectRealtimeStatus\\""), "HTML must contain real line breaks");
+  assert.ok(!css.includes("\\n.project-realtime-status"), "CSS must contain real line breaks");
 });
 
 console.log("\n" + passed + " checks passed; " + failures.length + " failed.");
