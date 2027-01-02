@@ -1111,6 +1111,16 @@ await check("Orphaned sync queue review compares owner-scoped cloud rows without
   assert.ok(readme.includes("مراجعة المراجع اليتيمة"));
 });
 
+await check("Orphaned sync queue review exports an owner-bound read-only JSON report", () => {
+  for (const expected of ["function exportSyncQueueReviewReport()","report.ownerId!==authUser.id","report.readOnly!==true","ai-projects-hub-sync-queue-review.json","target.dataset.report=JSON.stringify(report)"]) assert.ok(app.includes(expected), "Missing safe review export behavior: "+expected);
+  assert.ok(html.includes('id="exportSyncQueueReviewBtn"'));
+  const start=app.indexOf("function exportSyncQueueReviewReport()");
+  const end=app.indexOf("function enqueueSyncQueue(",start);
+  const exporter=app.slice(start,end);
+  assert.ok(!exporter.includes("supabaseClient")&&!exporter.includes("localStorage.setItem")&&!exporter.includes("localStorage.removeItem"));
+  assert.ok(readme.includes("تصدير تقرير مراجعة المراجع اليتيمة"));
+});
+
 await check("Sync repair decisions use a central append-only admin audit table with RLS", () => {
   for (const expected of [
     'from("admin_sync_repair_decisions")',
