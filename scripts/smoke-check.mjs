@@ -616,5 +616,18 @@ await check("Smart sync alert review state is persisted per account and resets f
   assert.match(html, /حالة المراجعة تحفظ على هذا الجهاز/);
 });
 
+await check("Notification center filters read state and synchronizes read/unread changes", () => {
+  assert.match(app, /let notificationFilter = "all"/);
+  assert.match(app, /notificationFilter==="unread"/);
+  assert.match(app, /notificationFilter==="read"/);
+  assert.match(app, /function setNotificationReadState\(id,read\)/);
+  assert.match(app, /data-notification-toggle=/);
+  assert.match(app, /event:"\\*",schema:"public",table:"user_notifications"/);
+  assert.match(html, /id="notificationFilters"/);
+  assert.match(html, /data-notification-filter="unread"/);
+  assert.match(html, /حالات القراءة محفوظة في حسابك/);
+  assert.match(css, /\.notification-filters button\[aria-pressed="true"\]/);
+});
+
 console.log("\\n" + passed + " checks passed; " + failures.length + " failed.");
 if (failures.length) process.exitCode = 1;
