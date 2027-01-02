@@ -186,6 +186,11 @@
             <div id="adminSyncLatencyHistoryChart" class="admin-sync-latency-chart" role="img" aria-label="مخطط تاريخي لزمن الاستجابة"><span class="admin-sync-latency-empty">ستظهر القياسات بعد أول تحديث ناجح.</span></div>
             <p id="adminSyncLatencyHistorySummary" class="admin-sync-latency-summary" aria-live="polite">لا يوجد سجل محلي بعد.</p>
             <p id="adminSyncLatencyAlert" class="admin-sync-latency-alert" data-state="insufficient" role="status" aria-live="polite">يلزم توفر 9 قياسات ناجحة على الأقل لبدء كشف البطء المستمر.</p>
+            <div class="admin-sync-alert-history">
+              <div class="admin-sync-subheading"><div><h4>سجل التنبيهات</h4><span>محفوظ محلياً · آخر 30 حدثاً</span></div><button class="btn btn-ghost" id="exportAdminSyncLatencyAlertHistoryBtn" type="button">تصدير التنبيهات CSV</button></div>
+              <p id="adminSyncLatencyAlertHistorySummary" class="admin-sync-latency-summary" aria-live="polite">سجل التنبيهات محلي؛ لا تتم مشاركته مع الخادم.</p>
+              <ol id="adminSyncLatencyAlertHistory" class="admin-sync-alert-history-list"><li class="admin-sync-alert-history-empty">لا توجد تنبيهات مسجلة على هذا المتصفح.</li></ol>
+            </div>
           </section>
           <h4 class="admin-sync-subheading">الأجهزة والإشعارات وأحداث المزامنة</h4>
           <div class="admin-stat-grid admin-sync-health-grid admin-sync-extended-grid">
