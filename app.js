@@ -3480,6 +3480,12 @@
   $("adminSyncDecisionPeriod")?.addEventListener("change",renderAdminSyncDecisionPeriodReport);
   $("exportAdminSyncDecisionPeriodReportBtn")?.addEventListener("click",exportAdminSyncDecisionPeriodReport);
   $("exportAdminSyncUnifiedAlertHistoryBtn")?.addEventListener("click",exportAdminSyncUnifiedAlertHistory);
+  ["adminSyncUnifiedAlertStateFilter","adminSyncUnifiedAlertSourceFilter","adminSyncUnifiedAlertSearch","adminSyncUnifiedAlertDateFrom","adminSyncUnifiedAlertDateTo"].forEach(id=>$(id)?.addEventListener("input",renderAdminSyncUnifiedAlerts));
+  $("resetAdminSyncUnifiedAlertFiltersBtn")?.addEventListener("click",()=>{
+    ["adminSyncUnifiedAlertStateFilter","adminSyncUnifiedAlertSourceFilter"].forEach(id=>{if($(id))$(id).value="all";});
+    ["adminSyncUnifiedAlertSearch","adminSyncUnifiedAlertDateFrom","adminSyncUnifiedAlertDateTo"].forEach(id=>{if($(id))$(id).value="";});
+    renderAdminSyncUnifiedAlerts();
+  });
   $("resetAdminSyncDecisionFiltersBtn")?.addEventListener("click",()=>{
     ["adminSyncDecisionFilter","adminSyncRiskFilter"].forEach(id=>$(id).value="all");
     ["adminSyncDecisionSearch","adminSyncDecisionActorFilter","adminSyncDecisionDateFrom","adminSyncDecisionDateTo"].forEach(id=>$(id).value="");
