@@ -59,6 +59,12 @@
   let projectRealtimeReconnectTimer = null;
   let projectRealtimeReconnectAttempt = 0;
   let projectRealtimeStatus = "idle";
+  let projectRealtimeStateChangedAt=Date.now();
+  let projectRealtimeReconnectCount=0;
+  let projectRealtimeLastDisconnectAt=null;
+  let projectRealtimeLastOutageDurationMs=null;
+  let projectReconcileLastDurationMs=null;
+
   let projectRealtimeLastEventAt = null;
   let projectReconcileTimer = null;
   let projectReconcileOwnerId = null;
@@ -76,6 +82,12 @@
     const last=projectRealtimeLastEventAt?new Date(projectRealtimeLastEventAt).toLocaleTimeString("ar-DZ",{hour:"2-digit",minute:"2-digit",second:"2-digit"}):"لم يصل تحديث بعد";
     const checked=projectReconcileLastAt?new Date(projectReconcileLastAt).toLocaleTimeString("ar-DZ",{hour:"2-digit",minute:"2-digit",second:"2-digit"}):"لم يُنفذ بعد";
     const stalled=projectReconcileTimer&&navigator.onLine&&document.visibilityState==="visible"&&!projectReconcileInProgress&&projectReconcileLastAttemptAt&&(Date.now()-Date.parse(projectReconcileLastAttemptAt)>130000);
+    const outageDuration=projectRealtimeLastDisconnectAt?Math.max(0,Date.now()-projectRealtimeLastDisconnectAt):projectRealtimeLastOutageDurationMs;
+    const setMetric=(id,value)=>{const node=$(id);if(node)node.textContent=value;};
+    setMetric("projectRealtimeReconnectCount",String(projectRealtimeReconnectCount));
+    setMetric("projectRealtimeOutageDuration",outageDuration===null?"—":(outageDuration/1000).toFixed(1)+" ث");
+    setMetric("projectReconcileDuration",projectReconcileLastDurationMs===null?"—":projectReconcileLastDurationMs.toLocaleString("ar-DZ")+" ms");
+    setMetric("projectRealtimeStateAge",((Date.now()-projectRealtimeStateChangedAt)/1000).toFixed(0)+" ث");
     const failures=projectReconcileFailureCount?" · إخفاقات الفحص المتتالية: "+projectReconcileFailureCount:"";
     const health=stalled?" · تنبيه: فحص الاتساق متأخر عن موعده":"";
     const reconcileAlert=$("syncReconcileAlert");
@@ -87,7 +99,19 @@
     el.textContent=(labels[projectRealtimeStatus]||labels.idle)+" · آخر حدث: "+last+" · آخر فحص اتساق ناجح: "+checked+(projectReconcileLastError?" · "+projectReconcileLastError:"")+failures+health;
     el.dataset.state=projectRealtimeStatus;
   }
-  function setProjectRealtimeStatus(state){projectRealtimeStatus=state;renderProjectRealtimeStatus();}
+  function setProjectRealtimeStatus(state){
+    if(state!==projectRealtimeStatus){
+      const now=Date.now();
+      if(projectRealtimeStatus==="connected"&&state!=="connected")projectRealtimeLastDisconnectAt=now;
+      if(state==="connected"&&projectRealtimeLastDisconnectAt){
+        projectRealtimeLastOutageDurationMs=Math.max(0,now-projectRealtimeLastDisconnectAt);
+        projectRealtimeLastDisconnectAt=null;
+      }
+      projectRealtimeStatus=state;
+      projectRealtimeStateChangedAt=now;
+    }
+    renderProjectRealtimeStatus();
+  }
   const projectRealtimeSeenVersions = new Map();
   let accountProjectLimit = 10;
   let mfaFactors = [];
@@ -674,6 +698,7 @@
   async function runProjectReconciliation(ownerId=authUser?.id){
     if(syncArchiveRestoreInProgress||!ownerId||!authUser||authUser.id!==ownerId||!supabaseClient||!cloudReady||!navigator.onLine||document.visibilityState!=="visible"||projectReconcileInProgress)return;
     projectReconcileInProgress=true;
+    const reconcileStartedAt=performance.now();
     projectReconcileLastAttemptAt=new Date().toISOString();
     renderProjectRealtimeStatus();
     try{
@@ -697,6 +722,7 @@
         }
       }
     }finally{
+      projectReconcileLastDurationMs=Math.max(0,Math.round(performance.now()-reconcileStartedAt));
       projectReconcileInProgress=false;
       renderProjectRealtimeStatus();
     }
@@ -755,6 +781,7 @@
   }
   function scheduleProjectRealtimeReconnect(ownerId){
     if(projectRealtimeReconnectTimer||!ownerId)return;
+    projectRealtimeReconnectCount++;
     setProjectRealtimeStatus(navigator.onLine?"reconnecting":"offline");
     const delay=Math.min(30000,1000*Math.pow(2,projectRealtimeReconnectAttempt));
     projectRealtimeReconnectAttempt=Math.min(projectRealtimeReconnectAttempt+1,5);
