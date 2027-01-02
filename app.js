@@ -500,10 +500,12 @@
     if(projectRealtimeReconnectTimer){clearTimeout(projectRealtimeReconnectTimer);projectRealtimeReconnectTimer=null;}
     if(projectRealtimeChannel&&supabaseClient)supabaseClient.removeChannel(projectRealtimeChannel).catch(()=>{});
     projectRealtimeChannel=null;projectRealtimeUserId=null;projectRealtimeReconnectAttempt=0;
+    setProjectRealtimeStatus(navigator.onLine?"idle":"offline");
     projectRealtimeSeenVersions.clear();
   }
   function scheduleProjectRealtimeReconnect(ownerId){
     if(projectRealtimeReconnectTimer||!ownerId)return;
+    setProjectRealtimeStatus(navigator.onLine?"reconnecting":"offline");
     const delay=Math.min(30000,1000*Math.pow(2,projectRealtimeReconnectAttempt));
     projectRealtimeReconnectAttempt=Math.min(projectRealtimeReconnectAttempt+1,5);
     projectRealtimeReconnectTimer=setTimeout(()=>{
@@ -588,9 +590,11 @@
     if(projectRealtimeChannel&&projectRealtimeUserId!==authUser.id)stopProjectRealtime();
     const ownerId=authUser.id;
     projectRealtimeUserId=ownerId;
+    setProjectRealtimeStatus(navigator.onLine?"connecting":"offline");
     projectRealtimeChannel=supabaseClient.channel("user-projects-"+ownerId)
       .on("postgres_changes",{event:"*",schema:"public",table:"projects",filter:"user_id=eq."+ownerId},payload=>{
         if(authUser?.id!==ownerId)return;
+        projectRealtimeLastEventAt=new Date().toISOString();setProjectRealtimeStatus("connected");
         const record=payload?.new||payload?.old||{};
         const projectId=record.data?.id||record.id;
         const version=Number(record.version);
@@ -611,8 +615,10 @@
         if(authUser?.id!==ownerId)return;
         if(status==="SUBSCRIBED"){
           projectRealtimeReconnectAttempt=0;
+          setProjectRealtimeStatus("connected");
           setAuthStatus("اتصال المزامنة الفورية نشط؛ ستظهر تحديثات أجهزتك الأخرى تلقائياً.");
         }else if(status==="CHANNEL_ERROR"||status==="TIMED_OUT"||status==="CLOSED"){
+          setProjectRealtimeStatus(navigator.onLine?"reconnecting":"offline");
           setAuthStatus("انقطع اتصال التحديث الفوري؛ ستتم إعادة المحاولة تلقائياً مع استمرار الحفظ المحلي.",true);
           scheduleProjectRealtimeReconnect(ownerId);
         }
