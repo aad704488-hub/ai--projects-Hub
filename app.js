@@ -976,6 +976,19 @@
       return Array.isArray(rows)?rows.filter(row=>row&&Number.isFinite(row.ms)&&row.ms>=0&&Number.isFinite(row.at)).slice(-60):[];
     }catch{return [];}
   }
+  function getAdminSyncLatencyAlert(rows){
+    if(rows.length<9)return {state:"insufficient",message:"يلزم توفر 9 قياسات ناجحة على الأقل لبدء كشف البطء المستمر."};
+    const baselineRows=rows.slice(-9,-3);
+    const recentRows=rows.slice(-3);
+    const baseline=baselineRows.reduce((sum,row)=>sum+row.ms,0)/baselineRows.length;
+    const recentAverage=recentRows.reduce((sum,row)=>sum+row.ms,0)/recentRows.length;
+    const threshold=Math.max(800,baseline*1.75);
+    const consecutiveSlow=recentRows.every(row=>row.ms>=Math.max(600,baseline*1.4));
+    if(consecutiveSlow&&recentAverage>=threshold){
+      return {state:"slow",baseline:Math.round(baseline),recent:Math.round(recentAverage),threshold:Math.round(threshold),message:"بطء مستمر محتمل: آخر 3 قياسات أعلى من خط الأساس بوضوح ("+Math.round(recentAverage).toLocaleString("ar-DZ")+" ms مقابل "+Math.round(baseline).toLocaleString("ar-DZ")+" ms)."};
+    }
+    return {state:"normal",baseline:Math.round(baseline),recent:Math.round(recentAverage),message:"لا يوجد بطء مستمر وفق آخر 3 قياسات. خط الأساس: "+Math.round(baseline).toLocaleString("ar-DZ")+" ms."};
+  }
   function renderAdminSyncLatencyHistory(){
     const chart=$("adminSyncLatencyHistoryChart");
     const summary=$("adminSyncLatencyHistorySummary");
@@ -996,6 +1009,13 @@
       const newerAvg=newer.reduce((total,row)=>total+row.ms,0)/newer.length;
       if(newerAvg-olderAvg>Math.max(30,olderAvg*0.2))trend="تدهور ملحوظ";
       else if(olderAvg-newerAvg>Math.max(30,olderAvg*0.2))trend="تحسن ملحوظ";
+    }
+    const alert=getAdminSyncLatencyAlert(rows);
+    const alertEl=$("adminSyncLatencyAlert");
+    if(alertEl){
+      alertEl.textContent=alert.message;
+      alertEl.dataset.state=alert.state;
+      alertEl.hidden=false;
     }
     const max=Math.max(1,...recent.map(row=>row.ms));
     chart.innerHTML=recent.map(row=>{
