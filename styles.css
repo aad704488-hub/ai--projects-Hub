@@ -717,3 +717,18 @@ input,select,textarea{max-width:100%}
 .admin-sync-repair-item ol{margin:6px 0;padding-inline-start:22px}
 .admin-sync-repair-item small{font-size:10px;color:var(--muted,#7b8494)}
 @media(max-width:620px){.admin-sync-repair-plan .admin-sync-subheading{align-items:flex-start;flex-direction:column}.admin-sync-repair-plan button{width:100%}}
+
+/* Local admin approval/rejection audit for sync repair plans */
+.admin-sync-decision-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.admin-sync-decision-actions .btn{font-size:11px;padding:6px 10px}
+.admin-sync-repair-decisions{margin-top:14px;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--surface,#fff)}
+.admin-sync-repair-decisions .admin-sync-subheading{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.admin-sync-repair-decisions h4{margin:0;font-size:13px}
+.admin-sync-repair-decisions .admin-sync-subheading span{font-size:11px;color:var(--muted,#7b8494)}
+.admin-sync-repair-decision-history{display:grid;gap:8px;margin-top:10px}
+.admin-sync-decision-item{padding:10px;border:1px solid var(--line);border-radius:9px}
+.admin-sync-decision-item header{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.admin-sync-decision-item header span{font-size:11px;color:var(--muted,#7b8494)}
+.admin-sync-decision-item header span[data-decision="approved"]{color:#28764b}
+.admin-sync-decision-item p,.admin-sync-decision-item small{font-size:11px;line-height:1.7;color:var(--muted,#7b8494)}
+@media(max-width:620px){.admin-sync-repair-decisions .admin-sync-subheading{align-items:flex-start;flex-direction:column}.admin-sync-repair-decisions button{width:100%}}
