@@ -454,3 +454,11 @@ input,select,textarea{max-width:100%}
 .admin-sync-last-update{margin:8px 0 0;color:var(--muted,#7b8494);font-size:12px}
 .admin-sync-last-update strong{color:var(--text,#26334a);font-weight:700}
 @media(max-width:720px){.admin-sync-health-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+
+/* Account-wide backup controls */
+#accountBackupBtn{white-space:nowrap}
+#accountBackupsDialog{width:min(680px,calc(100vw - 28px))}
+#accountBackupsDialog .dialog-actions{justify-content:flex-start;flex-wrap:wrap;margin:12px 0}
+#accountBackupsList{max-height:min(52vh,520px);overflow:auto}
+@media(max-width:760px){#accountBackupBtn span{display:inline}#accountBackupBtn{font-size:11px;padding-inline:9px}}
