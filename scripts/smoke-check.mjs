@@ -320,3 +320,18 @@ await check("Field-level conflict merge filters sensitive fields and requires ex
   assert.match(app, /Number\(count\|\|0\)>=20/);
   assert.match(app, /تغيّر الإصدار السحابي/);
 });
+
+await check("Offline-first sync queue is durable, coalesced, and account-scoped", () => {
+  assert.ok(html.includes('id="syncQueueCount"'));
+  assert.ok(html.includes('id="syncQueueState"'));
+  assert.match(app, /function syncQueueStorageKey\(ownerId=authUser\?\.id\)/);
+  assert.match(app, /function enqueueSyncQueue\(ids\)/);
+  assert.match(app, /new Set\(\[\.\.\.current,\.\.\.ids\.map\(String\)\]\)/);
+  assert.match(app, /SYNC_QUEUE_DEBOUNCE_MS=800/);
+  assert.match(app, /function clearSyncQueue\(ownerId,revision\)/);
+  assert.match(app, /revision!==syncQueueRevision/);
+  assert.match(app, /enqueueSyncQueue\(projects\.map\(project=>project\.id\)\)/);
+  assert.match(app, /if\(authUser&&cloudReady&&navigator\.onLine\)syncAllProjects\(\)/);
+  assert.match(app, /renderSyncQueue\(\)/);
+  assert.match(app, /stopQueuedSync\(\)/);
+});
