@@ -1547,10 +1547,16 @@
       const previous=localStorage.getItem(ADMIN_SYNC_UNIFIED_ALERT_STATE_KEY)||"unknown";
       const signature=JSON.stringify(snapshot.active.map(item=>({source:item.source,severity:item.severity,title:item.title})));
       const previousSignature=localStorage.getItem(ADMIN_SYNC_UNIFIED_ALERT_STATE_KEY+".signature")||"";
-      if(previous!==snapshot.state||previousSignature!==signature){
-        const rows=readAdminSyncUnifiedAlertHistory();
-        rows.push({at,state:snapshot.state,previous,activeCount:snapshot.count,alerts:snapshot.active.map(item=>({source:item.source,severity:item.severity,title:item.title}))});
+      const rows=readAdminSyncUnifiedAlertHistory();
+      const latest=rows[rows.length-1];
+      const latestSignature=latest?.signature||JSON.stringify((latest?.alerts||[]).map(item=>({source:item.source,severity:item.severity,title:item.title})));
+      const changed=previous!==snapshot.state||previousSignature!==signature;
+      const alreadyRecorded=latest&&latest.state===snapshot.state&&latestSignature===signature;
+      if(changed&&!alreadyRecorded){
+        rows.push({at,state:snapshot.state,previous,activeCount:snapshot.count,signature,alerts:snapshot.active.map(item=>({source:item.source,severity:item.severity,title:item.title}))});
         localStorage.setItem(ADMIN_SYNC_UNIFIED_ALERT_HISTORY_KEY,JSON.stringify(rows.slice(-40)));
+      }
+      if(changed){
         localStorage.setItem(ADMIN_SYNC_UNIFIED_ALERT_STATE_KEY,snapshot.state);
         localStorage.setItem(ADMIN_SYNC_UNIFIED_ALERT_STATE_KEY+".signature",signature);
       }
@@ -1596,7 +1602,9 @@
       const time=new Date(Number(row.at)).toLocaleString("ar-DZ",{dateStyle:"medium",timeStyle:"short"});
       const label=row.state==="critical"?"حالة حرجة":row.state==="warning"?"تحذير":row.state==="normal"?"عودة إلى الحالة الطبيعية":"حالة أخرى";
       const names=(row.alerts||[]).map(item=>String(item.title||"تنبيه")).join("، ");
-      return '<li data-state="'+escapeHTML(row.state)+'"><b>'+label+'</b><span>'+escapeHTML(time)+'</span><small>'+escapeHTML(names||"لا توجد تنبيهات نشطة")+'</small></li>';
+      const previousLabel=row.previous==="critical"?"حرجة":row.previous==="warning"?"تحذير":row.previous==="normal"?"طبيعية":"غير معروفة";
+      const details=(row.alerts||[]).map(item=>'<li><b>'+escapeHTML(item.title||"تنبيه")+'</b><span>'+ (item.source==="decisions"?"قرارات التدقيق":"المزامنة") +' · '+(item.severity==="critical"?"حرج":item.severity==="warning"?"تحذير":"معلومة") +'</span></li>').join("");
+      return '<li data-state="'+escapeHTML(row.state)+'"><details><summary><b>'+label+'</b><span>'+escapeHTML(time)+'</span><small>'+escapeHTML(names||"لا توجد تنبيهات نشطة")+'</small></summary><div class="admin-sync-alert-event-detail"><p>الحالة السابقة: '+escapeHTML(previousLabel)+' · الحالة الحالية: '+escapeHTML(label)+'</p><p>عدد التنبيهات عند التسجيل: '+Number(row.activeCount||0)+'</p>'+(details?'<ul>'+details+'</ul>':'<p>لم تكن هناك تنبيهات نشطة عند هذا الانتقال.</p>')+'</div></details></li>';
     }).join(""):'<li class="admin-sync-alert-history-empty">لا توجد انتقالات تطابق عوامل التصفية الحالية.</li>';
   }
   function exportAdminSyncUnifiedAlertHistory(){
