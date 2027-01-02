@@ -79,6 +79,9 @@ await check("Sync health panel reports state, recovery counts, and last successf
   assert.match(app, /syncLastSuccessAt=new Date\(\)\.toISOString\(\)/);
   assert.match(app, /syncHealthState="error"/);
   assert.match(app, /renderSyncHealth\(\);renderSyncQueue\(\);\s*if\(syncPending\)/);
+  assert.ok(html.includes('id="syncReconcileAlert"'), "Persistent reconciliation failures must have a dedicated accessible alert");
+  assert.match(app, /projectReconcileFailureCount>=3/, "The alert must escalate after three consecutive failed checks");
+  assert.match(app, /projectReconcileFailureCount=0;\s*projectReconcileLastError="";\s*projectReconcileLastAttemptAt=null/, "Reconciliation state must reset when the account scope starts again");
 });
 
 await check("Self-healing sync retries transient failures safely without overwriting newer cloud versions", () => {
