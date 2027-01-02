@@ -3872,9 +3872,61 @@
       }).join("");
       return '<article class="conflict-card" data-conflict-card="'+escapeHTML(item.id)+'"><header><div><b>'+escapeHTML(local.name||cloud.name||"مشروع")+'</b><small>'+escapeHTML(item.reason||"تعارض إصدار")+' · إصدار السحابة '+escapeHTML(String(item.cloudVersion))+(tombstone?' · المشروع محذوف سحابياً':'')+'</small></div></header><div class="conflict-columns"><section><h4>النسخة المحلية</h4>'+fields(local)+'</section><section><h4>النسخة السحابية</h4>'+fields(cloud)+'</section></div><details><summary>عرض البيانات الكاملة (مع إخفاء الحقول الحساسة)</summary><div class="conflict-columns"><pre>'+escapeHTML(JSON.stringify(sanitizeConflictData(local),null,2))+'</pre><pre>'+escapeHTML(JSON.stringify(sanitizeConflictData(cloud),null,2))+'</pre></div></details>'+(tombstone?'<p class="conflict-merge-note">لا يمكن دمج مشروع محذوف سحابياً. استعده من سلة المحذوفات أو راجع حالة الحذف أولاً.</p>':'<section class="conflict-merge"><h4>دمج مخصص حسب الحقول</h4><p>اختر مصدر كل حقل. الافتراضي هو السحابي؛ اعرض المعاينة أولاً ثم أكّد الحفظ.</p>'+mergeRows+'<footer><button class="btn btn-primary" type="button" data-merge-conflict="'+escapeHTML(item.id)+'">إنشاء معاينة الدمج</button></footer><section class="conflict-merge-preview" data-merge-preview hidden><h4>معاينة النسخة الناتجة</h4><p data-merge-preview-summary></p><pre data-merge-preview-content></pre><footer><button class="btn btn-primary" type="button" data-confirm-merge="'+escapeHTML(item.id)+'">تأكيد الدمج وحفظ النسخة</button></footer></section></section>')+'<footer><button class="btn btn-ghost" type="button" data-keep-cloud="'+escapeHTML(item.id)+'">الاحتفاظ بالسحابية</button><button class="btn btn-primary" type="button" data-keep-local="'+escapeHTML(item.id)+'">الاحتفاظ بالمحلية</button></footer></article>';
     }).join(""):'<div class="trash-empty">لا توجد تعارضات معلّقة.</div>';
-    panel.innerHTML=conflictsHtml+renderSyncConflictArchives();
+    panel.innerHTML=conflictsHtml+renderSyncConflictArchives()+
+      '<section class="sync-operation-audit"><header><div><h3>سجل عمليات المزامنة</h3><p>سجل هذا الحساب فقط · للقراءة فقط · دون محتوى المشاريع</p></div><button type="button" class="btn btn-ghost" id="refreshSyncOperationAudit">تحديث</button></header><div class="sync-operation-audit-toolbar"><label for="syncOperationAuditFilter">نوع العملية</label><select id="syncOperationAuditFilter"><option value="all">كل العمليات</option><option value="conflict_cloud">اعتماد السحابة</option><option value="conflict_local">اعتماد المحلية</option><option value="conflict_merge">الدمج</option><option value="archive_restore">استعادة الأرشيف</option></select></div><p id="syncOperationAuditSummary" class="sync-operation-audit-summary"></p><div id="syncOperationAuditList" class="sync-operation-audit-list" aria-live="polite"></div></section>';
+    const auditFilter=$("syncOperationAuditFilter");
+    if(auditFilter)auditFilter.addEventListener("change",renderSyncOperationAudit);
+    const auditRefresh=$("refreshSyncOperationAudit");
+    if(auditRefresh)auditRefresh.addEventListener("click",loadSyncOperationAudit);
+    loadSyncOperationAudit();
   }
     // Version-pair event keys make retries idempotent without storing project payloads.
+  let syncOperationAuditRows=[];
+  let syncOperationAuditOwnerId=null;
+  let syncOperationAuditLoadToken=0;
+  const syncOperationAuditLabels={
+    conflict_cloud:"اعتماد النسخة السحابية",conflict_local:"اعتماد النسخة المحلية",
+    conflict_merge:"حفظ الدمج",archive_restore:"استعادة نسخة مؤرشفة"
+  };
+  const syncOperationAuditReasons={
+    user_selected_cloud:"اختيار المستخدم للنسخة السحابية",
+    user_selected_local:"اختيار المستخدم للنسخة المحلية",
+    user_confirmed_merge:"تأكيد الدمج بعد المعاينة",
+    user_confirmed_archive_restore:"تأكيد استعادة الأرشيف"
+  };
+  function renderSyncOperationAudit(){
+    const target=$("syncOperationAuditList"),summary=$("syncOperationAuditSummary"),filter=$("syncOperationAuditFilter");
+    if(!target||!summary)return;
+    if(!authUser){target.textContent="سجّل الدخول لعرض سجل عمليات هذا الحساب.";summary.textContent="";return;}
+    if(syncOperationAuditOwnerId!==authUser.id){target.textContent="جارٍ تحميل سجل العمليات لهذا الحساب…";summary.textContent="";return;}
+    const selected=filter?.value||"all";
+    const rows=selected==="all"?syncOperationAuditRows:syncOperationAuditRows.filter(row=>row.event_type===selected);
+    target.replaceChildren();
+    if(!rows.length){const empty=document.createElement("p");empty.className="sync-operation-audit-empty";empty.textContent="لا توجد عمليات مسجلة ضمن عامل التصفية الحالي.";target.append(empty);}
+    rows.forEach(row=>{
+      const item=document.createElement("article");item.className="sync-operation-audit-row";
+      const title=document.createElement("strong");title.textContent=syncOperationAuditLabels[row.event_type]||"عملية مزامنة";
+      const date=document.createElement("time");date.dateTime=row.created_at||"";date.textContent=row.created_at?new Date(row.created_at).toLocaleString("ar-DZ",{dateStyle:"medium",timeStyle:"short"}):"وقت غير متاح";
+      const versions=document.createElement("span");versions.textContent="الإصدار السابق: "+(row.previous_version??"غير محدد")+" ← الجديد: "+(row.new_version??"غير محدد");
+      const reason=document.createElement("small");reason.textContent=syncOperationAuditReasons[row.reason_code]||"سبب غير محدد";
+      item.append(title,date,versions,reason);target.append(item);
+    });
+    summary.textContent="آخر "+syncOperationAuditRows.length+" عملية محفوظة لهذا الحساب (حد العرض 50) · المعروض الآن: "+rows.length+". السجل للقراءة فقط ولا يتضمن محتوى المشاريع.";
+  }
+  async function loadSyncOperationAudit(){
+    const target=$("syncOperationAuditList");if(!target)return;
+    if(!authUser||!supabaseClient){syncOperationAuditOwnerId=null;renderSyncOperationAudit();return;}
+    const owner=authUser,ownerEpoch=syncOwnerEpoch,token=++syncOperationAuditLoadToken;
+    target.textContent="جارٍ تحميل سجل العمليات…";
+    const {data,error}=await supabaseClient.from("sync_operation_audit")
+      .select("id,event_type,source,previous_version,new_version,result,reason_code,created_at")
+      .eq("user_id",owner.id).order("created_at",{ascending:false}).limit(50);
+    if(token!==syncOperationAuditLoadToken||!isCurrentSyncOwner(owner,ownerEpoch))return;
+    if(error){syncOperationAuditRows=[];syncOperationAuditOwnerId=owner.id;target.textContent="تعذر تحميل سجل العمليات. تحقق من الاتصال وصلاحيات الحساب ثم أعد المحاولة.";const summary=$("syncOperationAuditSummary");if(summary)summary.textContent=error.message||"خطأ في تحميل السجل.";return;}
+    syncOperationAuditRows=Array.isArray(data)?data:[];
+    syncOperationAuditOwnerId=owner.id;
+    renderSyncOperationAudit();
+  }
   async function appendSyncOperationAudit({owner,ownerEpoch=syncOwnerEpoch,projectId,eventType,source,previousVersion,newVersion,reasonCode}){
     if(!owner||!supabaseClient||!isCurrentSyncOwner(owner,ownerEpoch))return false;
     const projectKey=String(projectId||"").slice(0,100);
