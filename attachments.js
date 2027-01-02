@@ -65,7 +65,7 @@
         const latest=await head(uploadUrl);
         if(!latest.ok)throw new Error("انتهت جلسة الرفع؛ أعد المحاولة لبدء جلسة جديدة.");
         const latestOffset=Number(latest.headers.get("Upload-Offset"));if(!Number.isSafeInteger(latestOffset)||latestOffset<0)throw new Error("تعذر قراءة موضع الرفع الحالي.");
-        if(latestOffset<=offset)throw new Error("تعارض في موضع الرفع؛ أعد المحاولة.");
+        if(latestOffset<=offset||latestOffset>job.size)throw new Error("تعارض في موضع الرفع؛ أعد المحاولة.");
         offset=latestOffset;job.offset=offset;saveUploadJob(job);onProgress?.(Math.min(100,offset/job.size*100));continue;
       }
       if(!response.ok)throw new Error("توقف رفع جزء من الملف (HTTP "+response.status+"). ستُحفظ الجلسة للاستئناف.");
