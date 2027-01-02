@@ -384,6 +384,14 @@ await check("Device session loads reject stale account generations", () => {
   assert.ok(app.includes("syncDeviceSessionsLoadToken++;"));
 });
 
+await check("Device heartbeat and session termination stop acting on stale account context", () => {
+  assert.ok(app.includes("const owner=authUser,ownerId=owner.id,ownerEpoch=syncOwnerEpoch,sessionId=getSyncDeviceSessionId(ownerId)"));
+  assert.ok(app.includes("if(!isCurrentSyncOwner(owner,ownerEpoch))return;"));
+  assert.ok(app.includes("finally{if(isCurrentSyncOwner(owner,ownerEpoch))syncDeviceHeartbeatInProgress=false;}"));
+  assert.ok(app.includes("const owner=authUser,ownerId=owner.id,ownerEpoch=syncOwnerEpoch;"));
+  assert.ok(app.includes("if(!isCurrentSyncOwner(owner,ownerEpoch))return;\n      if(error)throw error;"));
+});
+
 
 await check("Account quota UI matches the effective database-enforced per-user quota", () => {
   assert.ok(app.includes("async function loadAccountQuota()"));
