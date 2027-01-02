@@ -94,9 +94,7 @@ await check("Self-healing sync retries transient failures safely without overwri
   assert.match(app, /scheduleSyncRetry\(owner,error\)/);
   assert.match(app, /if\(document\.visibilityState==="visible"\)resumeSyncRetry\(\)/);
   assert.match(app, /if\(syncRetryOwnerId===authUser\.id\)resumeSyncRetry\(\)/);
-  assert.match(app, /syncHealthState="success";\s*
-\s*clearSyncQueue\(owner\.id,queueRevision\);\s*
-\s*clearSyncRetryState\(\)/);
+  assert.match(app, /syncHealthState="success";\s*clearSyncQueue\(owner\.id,queueRevision\);\s*clearSyncRetryState\(\)/);
   assert.match(app, /\.eq\("version",expected\)/, "Cloud writes must remain guarded by optimistic version checks");
   assert.match(app, /recordSyncConflict\(project,row/);
   assert.match(app, /syncConflicts\.some\(item=>item\.id===project\.id\)/, "Conflicted local edits must not be auto-retried over cloud data");
@@ -696,5 +694,5 @@ await check("Per-user Auth audit feed calls a no-argument RPC and presents event
   assert.match(html, /id="refreshMyAuthAuditBtn"/);
   assert.match(css, /\.security-auth-audit-list/);
 });
-console.log("\\n" + passed + " checks passed; " + failures.length + " failed.");
+console.log("\n" + passed + " checks passed; " + failures.length + " failed.");
 if (failures.length) process.exitCode = 1;
