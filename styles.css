@@ -791,3 +791,6 @@ input,select,textarea{max-width:100%}
 .admin-sync-alert-event-detail ul{margin:7px 0;padding-inline-start:20px}
 .admin-sync-alert-event-detail li{padding:5px 0}
 .admin-sync-alert-event-detail li span{display:block;color:var(--muted,#7b8494);font-size:11px;margin-top:2px}
+
+.admin-sync-decision-load-more{display:flex;justify-content:center;margin:12px 0 4px}
+.admin-sync-decision-load-more .btn{min-width:190px}
