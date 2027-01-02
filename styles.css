@@ -702,3 +702,18 @@ input,select,textarea{max-width:100%}
 .admin-sync-degradation-alert{margin:10px 0;padding:10px 12px;border:1px solid var(--line);border-radius:9px;background:var(--surface,#fff);font-size:12px;line-height:1.7;color:var(--muted,#7b8494)}
 .admin-sync-degradation-alert[data-state="degrading"]{border-color:#c58a4a;color:#9a541e;background:rgba(197,138,74,.08)}
 .admin-sync-degradation-alert[data-state="normal"]{color:#28764b}
+
+
+/* Safe sync repair planner: dry-run only */
+.admin-sync-repair-plan{margin-top:14px;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--surface,#fff)}
+.admin-sync-repair-plan .admin-sync-subheading{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.admin-sync-repair-plan h4{margin:0;font-size:13px}
+.admin-sync-repair-plan .admin-sync-subheading span{font-size:11px;color:var(--muted,#7b8494)}
+.admin-sync-repair-list{display:grid;gap:8px;margin-top:10px}
+.admin-sync-repair-item{padding:10px;border:1px solid var(--line);border-radius:9px;background:var(--surface,#fff)}
+.admin-sync-repair-item header{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.admin-sync-repair-item header span{font-size:10px;color:var(--muted,#7b8494)}
+.admin-sync-repair-item p,.admin-sync-repair-item li{font-size:11px;line-height:1.7;color:var(--muted,#7b8494)}
+.admin-sync-repair-item ol{margin:6px 0;padding-inline-start:22px}
+.admin-sync-repair-item small{font-size:10px;color:var(--muted,#7b8494)}
+@media(max-width:620px){.admin-sync-repair-plan .admin-sync-subheading{align-items:flex-start;flex-direction:column}.admin-sync-repair-plan button{width:100%}}
