@@ -540,10 +540,8 @@ await check("Project Realtime diagnostics and network recovery are wired", () =>
   const syncEnd=app.indexOf("async function loadAccountProjects(",syncStart);
   const syncBody=app.slice(syncStart,syncEnd);
   assert.ok(syncBody.indexOf("for(const project of snapshot)") < syncBody.indexOf("syncLastSuccessAt=new Date().toISOString()"), "Last success must be recorded after every project sync completes");
-  assert.ok(!html.includes('\
-        <p id="projectRealtimeStatus"'), "HTML must contain real line breaks");
-  assert.ok(!css.includes("\
-.project-realtime-status"), "CSS must contain real line breaks");
+  assert.ok(!html.includes("\\n        <p id=\"projectRealtimeStatus\""), "HTML must contain real line breaks");
+  assert.ok(!css.includes("\\n.project-realtime-status"), "CSS must contain real line breaks");
   assert.match(app, /let projectReconcileTimer = null/);
   assert.match(app, /async function runProjectReconciliation\(ownerId=authUser\?\.id\)/);
   assert.match(app, /projectReconcileInProgress\)return/);
