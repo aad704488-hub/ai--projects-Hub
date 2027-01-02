@@ -110,6 +110,12 @@
 .attachment-preview-body{min-height:180px;max-height:65vh;overflow:auto;display:flex;align-items:center;justify-content:center;background:var(--surface-soft,#f6f8fb);border:1px solid var(--line,#e8edf4);border-radius:10px;padding:10px;margin:12px 0}
 .attachment-preview-image{display:block;max-width:100%;max-height:62vh;object-fit:contain}
 .attachment-preview-frame{display:block;width:100%;height:62vh;border:0;background:#fff}
+.attachment-version-group{display:grid;gap:5px;min-width:0}
+.attachment-version-history{display:grid;gap:5px;margin:0 8px 8px;padding:8px 10px;border:1px solid var(--line,#e8edf4);border-radius:8px;background:var(--surface-soft,#f8fafc)}
+.attachment-version-row{display:flex;align-items:center;gap:7px;flex-wrap:wrap;padding:5px 0;border-bottom:1px solid var(--line,#e8edf4);font-size:10px;color:var(--text,#536077)}
+.attachment-version-row:last-child{border-bottom:0}
+.attachment-version-row>span{flex:1;min-width:120px}
+
 @media(max-width:620px){.attachment-item{flex-wrap:wrap}.attachment-name{flex-basis:100%}.attachment-item progress{max-width:100%;flex:1}.attachment-file-action,.attachment-remove{padding:6px 9px}}
 
 #attachmentsDialog form{padding:24px}
