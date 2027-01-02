@@ -88,7 +88,7 @@
   async function restoreTrash(id){const rows=await listTrash(),item=rows.find(x=>x.id===id);if(!item)return;const list=getProjects(),p=list.find(x=>String(x.id)===String(item.project_id));if(!p){$("attachmentTrashFeedback").textContent="تعذر العثور على المشروع الأصلي. لم يُحذف الملف من التخزين.";return;}if(!Array.isArray(p.attachments))p.attachments=[];if(p.attachments.length>=10){$("attachmentTrashFeedback").textContent="وصل المشروع إلى الحد الأقصى (10 ملفات). أزل مرفقاً ثم أعد المحاولة.";return;}if(p.attachments.some(a=>a.path===item.storage_path)){await client.from("project_attachment_trash").delete().eq("id",id).eq("user_id",user.id);$("attachmentTrashFeedback").textContent="الملف موجود بالفعل ضمن مرفقات المشروع.";await openTrash();return;}p.attachments.push({name:item.file_name,path:item.storage_path,size:Number(item.file_size)||0,type:item.content_type,createdAt:item.deleted_at});p.updatedAt=new Date().toISOString();try{await persistProject(p,list);const {error}=await client.from("project_attachment_trash").delete().eq("id",id).eq("user_id",user.id);if(error)throw error;await openTrash();await renderStorageSummary();}catch(error){$("attachmentTrashFeedback").textContent="تعذرت الاستعادة: "+error.message;}}
   async function permanentlyDeleteTrash(id){const rows=await listTrash(),item=rows.find(x=>x.id===id);if(!item)return;if(!confirm('حذف "'+item.file_name+'" نهائياً؟ لا يمكن التراجع عن ذلك.'))return;const {error:storageError}=await client.storage.from(BUCKET).remove([item.storage_path]);if(storageError){$("attachmentTrashFeedback").textContent="تعذر حذف الملف من التخزين: "+storageError.message;return;}const {error}=await client.from("project_attachment_trash").delete().eq("id",id).eq("user_id",user.id);if(error){$("attachmentTrashFeedback").textContent="حُذف الملف من التخزين لكن تعذر حذف سجل السلة: "+error.message;return;}await openTrash();await renderStorageSummary();}
   function draw(){
-    const rows=existing.map((a,i)=>'<div class="attachment-item"><span class="attachment-name">📎 '+escape(a.name)+'<small>'+(Number(a.size||0)/1048576).toFixed(2)+' MB</small></span><button type="button" class="attachment-remove" data-remove-existing="'+i+'">إزالة</button></div>');
+    const rows=existing.map((a,i)=>'<div class="attachment-item"><span class="attachment-name">📎 '+escape(a.name)+'<small>'+(Number(a.size||0)/1048576).toFixed(2)+' MB · '+escape((a.type||"ملف").replace(/^application\//,""))+'</small></span><button type="button" class="attachment-file-action" data-preview-existing="'+i+'">معاينة</button><button type="button" class="attachment-file-action" data-download-existing="'+i+'">تنزيل</button><button type="button" class="attachment-remove" data-remove-existing="'+i+'">إزالة</button></div>');
     const fresh=pending.map((a,i)=>'<div class="attachment-item attachment-pending"><span class="attachment-name">＋ '+escape(a.name)+'<small>'+(a.size/1048576).toFixed(2)+' MB · '+(a.uploaded?"مرفوع — بانتظار حفظ المرفق":a.file?"جاهز للرفع أو الاستئناف":"أعد اختيار الملف نفسه لاستئناف الرفع")+'</small></span><progress max="100" value="'+(a.uploaded?100:Number(a.offset||0)/Math.max(1,a.size)*100)+'"></progress><button type="button" class="attachment-remove" data-remove-pending="'+i+'">إزالة</button></div>');
     $("attachmentItems").innerHTML=rows.concat(fresh).join("")||'<p class="task-empty">لا توجد مرفقات.</p>';
   }
@@ -103,7 +103,7 @@
     }catch{alert("تعذر التحقق من جلسة الحساب. أعد تحميل الصفحة.");return;}
     if(!user){alert("تسجيل الدخول إلى Supabase مطلوب لاستخدام المرفقات السحابية.");return;}
     projectId=id;const p=getProjects().find(x=>x.id===id);if(!p)return;
-    existing=Array.isArray(p.attachments)?p.attachments.filter(x=>x&&typeof x.path==="string"&&x.path.startsWith(user.id+"/"+projectId+"/")&&typeof x.name==="string").map(x=>({...x})):[];pending=readUploadQueue().map(job=>({...job,file:null}));removed=[];
+    existing=Array.isArray(p.attachments)?p.attachments.filter(x=>x&&typeof x.path==="string"&&x.path.startsWith(user.id+"/"+projectId+"/")&&typeof x.name==="string").map(x=>({...x})):[];pending=readUploadQueue().map(job=>({...job,file:null}));removed=[];$("attachmentSyncStatus").textContent="تُحدّث قائمة الملفات تلقائياً عند وصول تغييرات من أجهزتك الأخرى.";
     $("attachmentsTitle").textContent="مرفقات: "+p.name;$("attachmentPicker").value="";feedback("");draw();$("attachmentsDialog").showModal();
   }
   document.addEventListener("click",async e=>{
@@ -133,20 +133,68 @@
     }
     $("attachmentPicker").value="";draw();
   });
-  async function signedOpen(item){
-    const popup=window.open("about:blank","_blank");
-    if(!popup){feedback("اسمح بالنوافذ المنبثقة لفتح المرفق، ثم أعد المحاولة.",true);return;}
-    const {data,error}=await client.storage.from(BUCKET).createSignedUrl(item.path,60);
-    if(error){popup.close();feedback("تعذر فتح الملف: "+error.message,true);return;}
-    popup.opener=null;
-    popup.location.href=data.signedUrl;
+  let previewObjectUrl=null;
+  async function downloadAttachment(item){
+    const {data,error}=await client.storage.from(BUCKET).download(item.path);
+    if(error)throw error;
+    const url=URL.createObjectURL(data),anchor=document.createElement("a");
+    anchor.href=url;anchor.download=item.name;anchor.rel="noopener";
+    document.body.appendChild(anchor);anchor.click();anchor.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),30000);
+  }
+  async function openAttachmentPreview(item){
+    $("attachmentPreviewTitle").textContent=item.name;
+    $("attachmentPreviewBody").textContent="جارٍ تحميل الملف من التخزين الخاص...";
+    $("attachmentPreviewDialog").showModal();
+    const type=String(item.type||"").toLowerCase();
+    const isImage=["image/png","image/jpeg","image/webp"].includes(type);
+    const isPdf=type==="application/pdf"||/\.pdf$/i.test(item.name);
+    if(!isImage&&!isPdf){
+      $("attachmentPreviewBody").textContent="لا تتوفر معاينة داخلية لهذا النوع من الملفات. استخدم زر «تنزيل الملف» لفتحه في التطبيق المناسب.";
+      return;
+    }
+    const {data,error}=await client.storage.from(BUCKET).download(item.path);
+    if(error)throw error;
+    if(previewObjectUrl)URL.revokeObjectURL(previewObjectUrl);
+    previewObjectUrl=URL.createObjectURL(data);
+    $("attachmentPreviewBody").replaceChildren();
+    if(isImage){
+      const img=document.createElement("img");img.src=previewObjectUrl;img.alt=item.name;img.className="attachment-preview-image";$("attachmentPreviewBody").appendChild(img);
+    }else{
+      const frame=document.createElement("iframe");frame.src=previewObjectUrl;frame.title=item.name;frame.className="attachment-preview-frame";$("attachmentPreviewBody").appendChild(frame);
+    }
+  }
+  function closeAttachmentPreview(){
+    if($("attachmentPreviewDialog").open)$("attachmentPreviewDialog").close();
+    $("attachmentPreviewBody").replaceChildren();
+    if(previewObjectUrl){URL.revokeObjectURL(previewObjectUrl);previewObjectUrl=null;}
   }
   $("attachmentItems").addEventListener("click",async e=>{
-    const row=e.target.closest(".attachment-item");
-    if(row&&!e.target.closest("button")){
-      const index=[...$("attachmentItems").children].indexOf(row);
-      if(index>=0&&index<existing.length)await signedOpen(existing[index]);
+    const preview=e.target.closest("[data-preview-existing]");
+    const download=e.target.closest("[data-download-existing]");
+    try{
+      if(preview){const item=existing[Number(preview.dataset.previewExisting)];if(item)await openAttachmentPreview(item);}
+      if(download){const item=existing[Number(download.dataset.downloadExisting)];if(item){feedback("جارٍ تنزيل "+item.name+"...");await downloadAttachment(item);feedback("اكتمل تنزيل الملف.");}}
+    }catch(error){feedback("تعذر فتح الملف أو تنزيله: "+error.message,true);}
+  });
+  $("attachmentPreviewClose").addEventListener("click",closeAttachmentPreview);
+  $("attachmentPreviewCloseBottom").addEventListener("click",closeAttachmentPreview);
+  $("attachmentPreviewDialog").addEventListener("close",()=>{
+    $("attachmentPreviewBody").replaceChildren();
+    if(previewObjectUrl){URL.revokeObjectURL(previewObjectUrl);previewObjectUrl=null;}
+  });
+  window.addEventListener("aihub:remote-projects-updated",event=>{
+    if(!user||event.detail?.ownerId!==user.id||!projectId||!$("attachmentsDialog").open)return;
+    const project=getProjects().find(item=>String(item.id)===String(projectId));
+    if(!project)return;
+    if(removed.length){
+      $("attachmentSyncStatus").textContent="وصلت تغييرات من جهاز آخر. احفظ أو ألغِ تعديلات الإزالة المحلية ثم افتح المرفقات مجدداً.";
+      return;
     }
+    existing=Array.isArray(project.attachments)?project.attachments.filter(item=>item&&typeof item.path==="string"&&item.path.startsWith(user.id+"/"+projectId+"/")&&typeof item.name==="string").map(item=>({...item})): [];
+    draw();
+    $("attachmentSyncStatus").textContent="تم تحديث قائمة المرفقات من جهاز آخر تلقائياً.";
+    renderStorageSummary().catch(()=>{});
   });
   $("attachmentsForm").addEventListener("submit",async e=>{
     e.preventDefault();
