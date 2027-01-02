@@ -1,0 +1,95 @@
+#!/usr/bin/env node
+/**
+ * AI Projects Hub — dependency-free repository smoke checks.
+ * Run from the repository root: node scripts/smoke-check.mjs
+ */
+import { readFile, readdir } from "node:fs/promises";
+import { resolve, join } from "node:path";
+import vm from "node:vm";
+import assert from "node:assert/strict";
+
+const root = process.cwd();
+const read = path => readFile(resolve(root, path), "utf8");
+const failures = [];
+let passed = 0;
+
+function check(name, fn) {
+  try {
+    fn();
+    passed += 1;
+    console.log("✓ " + name);
+  } catch (error) {
+    failures.push({ name, message: error.message });
+    console.error("✗ " + name + ": " + error.message);
+  }
+}
+
+const [html, app, attachments, config, readme] = await Promise.all([
+  read("index.html"),
+  read("app.js"),
+  read("attachments.js"),
+  read("supabase-config.js"),
+  read("README.md")
+]);
+
+check("JavaScript files parse without syntax errors", () => {
+  new vm.Script(app, { filename: "app.js" });
+  new vm.Script(attachments, { filename: "attachments.js" });
+  new vm.Script(config, { filename: "supabase-config.js" });
+});
+
+check("HTML contains no duplicate IDs", () => {
+  const ids = [...html.matchAll(/\\bid=["']([^"']+)["']/g)].map(match => match[1]);
+  const duplicates = ids.filter((id, index) => ids.indexOf(id) !== index);
+  assert.deepEqual([...new Set(duplicates)], [], "Duplicate IDs: " + [...new Set(duplicates)].join(", "));
+});
+
+check("Core account, sync, activity, and attachment controls exist", () => {
+  const required = [
+    "authEmail", "authPassword", "signInBtn", "signUpBtn", "syncNowBtn",
+    "activityFilter", "activitySearch", "exportActivityBtn",
+    "cloudStoragePanel", "openAttachmentTrashBtn", "attachmentTrashDialog",
+    "projectBackupsDialog", "backupPreviewDialog"
+  ];
+  const missing = required.filter(id => !new RegExp('\\bid=["']' + id + '["']').test(html));
+  assert.deepEqual(missing, [], "Missing HTML IDs: " + missing.join(", "));
+});
+
+check("Application handlers cover the visible activity and recycle-bin controls", () => {
+  for (const id of ["activityFilter", "activitySearch", "exportActivityBtn"]) {
+    assert.ok(app.includes('$("#' + id + '")') || app.includes("$(\"" + id + "\")"), "Missing app handler reference: " + id);
+  }
+  for (const id of ["openAttachmentTrashBtn", "attachmentTrashClose", "attachmentTrashList"]) {
+    assert.ok(attachments.includes('$("#' + id + '")') || attachments.includes("$(\"" + id + "\")"), "Missing attachment handler reference: " + id);
+  }
+  for (const fn of ["openTrash", "restoreTrash", "permanentlyDeleteTrash"]) {
+    assert.ok(attachments.includes("function " + fn), "Missing recycle-bin function: " + fn);
+  }
+});
+
+check("Supabase browser configuration contains no privileged key", () => {
+  assert.match(config, /publishableKey\\s*:/);
+  assert.doesNotMatch(config, /service_role|sb_secret_/i);
+  assert.doesNotMatch(config, /eyJ[A-Za-z0-9_-]{30,}\\./, "A JWT-like secret appears in browser config");
+});
+
+check("Security and cloud-recovery migrations are present", async () => {
+  const dir = resolve(root, "supabase/migrations");
+  const files = await readdir(dir);
+  for (const prefix of [
+    "20270102010000_add_project_version_backups.sql",
+    "20270102012000_lock_down_project_backup_access.sql",
+    "20270102020000_add_project_attachment_trash.sql",
+    "20270102030000_secure_admin_account_events_rls.sql"
+  ]) {
+    assert.ok(files.includes(prefix), "Missing migration: " + prefix);
+  }
+});
+
+check("README documents local-only operation and avoids automatic deployment", () => {
+  assert.match(readme, /الموقع غير منشور/);
+  assert.match(readme, /لا تنفّذ نشر Netlify/);
+});
+
+console.log("\\n" + passed + " checks passed; " + failures.length + " failed.");
+if (failures.length) process.exitCode = 1;
