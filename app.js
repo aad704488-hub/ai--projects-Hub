@@ -968,6 +968,52 @@
       loadAdminSyncAlerts().catch(error=>setAdminSyncAlertsFeedback("تعذر تحديث التنبيهات: "+(error.message||"خطأ اتصال"),true));
     },60000);
   }
+  const ADMIN_SYNC_LATENCY_HISTORY_KEY="aiProjectsHub.adminSyncLatencyHistory.v1";
+  function readAdminSyncLatencyHistory(){
+    try{
+      const raw=localStorage.getItem(ADMIN_SYNC_LATENCY_HISTORY_KEY);
+      const rows=raw?JSON.parse(raw):[];
+      return Array.isArray(rows)?rows.filter(row=>row&&Number.isFinite(row.ms)&&row.ms>=0&&Number.isFinite(row.at)).slice(-60):[];
+    }catch{return [];}
+  }
+  function renderAdminSyncLatencyHistory(){
+    const chart=$("adminSyncLatencyHistoryChart");
+    const summary=$("adminSyncLatencyHistorySummary");
+    if(!chart||!summary)return;
+    const rows=readAdminSyncLatencyHistory();
+    if(!rows.length){
+      chart.innerHTML='<span class="admin-sync-latency-empty">ستظهر القياسات بعد أول تحديث ناجح.</span>';
+      summary.textContent="لا يوجد سجل محلي بعد.";
+      return;
+    }
+    const recent=rows.slice(-10);
+    const average=Math.round(recent.reduce((total,row)=>total+row.ms,0)/recent.length);
+    let trend="مستقر";
+    if(recent.length>=6){
+      const older=recent.slice(0,Math.floor(recent.length/2));
+      const newer=recent.slice(Math.floor(recent.length/2));
+      const olderAvg=older.reduce((total,row)=>total+row.ms,0)/older.length;
+      const newerAvg=newer.reduce((total,row)=>total+row.ms,0)/newer.length;
+      if(newerAvg-olderAvg>Math.max(30,olderAvg*0.2))trend="تدهور ملحوظ";
+      else if(olderAvg-newerAvg>Math.max(30,olderAvg*0.2))trend="تحسن ملحوظ";
+    }
+    const max=Math.max(1,...recent.map(row=>row.ms));
+    chart.innerHTML=recent.map(row=>{
+      const height=Math.max(8,Math.round(row.ms/max*100));
+      const label=new Date(row.at).toLocaleString("ar-DZ",{dateStyle:"short",timeStyle:"short"});
+      return '<span class="admin-sync-latency-bar" style="height:'+height+'%" title="'+escapeHTML(label)+' · '+Math.round(row.ms).toLocaleString("ar-DZ")+' ms"></span>';
+    }).join("");
+    summary.textContent="متوسط آخر "+recent.length.toLocaleString("ar-DZ")+" قياسات: "+average.toLocaleString("ar-DZ")+" ms · الاتجاه: "+trend+" · إجمالي القياسات المحفوظة: "+rows.length.toLocaleString("ar-DZ")+".";
+  }
+  function recordAdminSyncLatencySample(ms){
+    if(!authUser||$("accountRole").textContent!=="مدير"||!Number.isFinite(ms)||ms<0)return;
+    try{
+      const rows=readAdminSyncLatencyHistory();
+      rows.push({at:Date.now(),ms:Math.round(ms)});
+      localStorage.setItem(ADMIN_SYNC_LATENCY_HISTORY_KEY,JSON.stringify(rows.slice(-60)));
+    }catch{}
+    renderAdminSyncLatencyHistory();
+  }
   async function loadAdminSyncHealth(){
     if(!authUser||!supabaseClient||$("accountRole").textContent!=="مدير")return;
     const feedback=$("adminSyncHealthFeedback");
@@ -979,6 +1025,7 @@
     const roundTripMs=Math.max(0,Math.round(performance.now()-latencyStartedAt));
     if(error){if(latencyEl)latencyEl.textContent="تعذر القياس";throw error;}
     if(latencyEl)latencyEl.textContent=roundTripMs.toLocaleString("ar-DZ")+" ms";
+    recordAdminSyncLatencySample(roundTripMs);
     const summary=data||{};
     adminSyncHealthSummary=summary;
     const values={
