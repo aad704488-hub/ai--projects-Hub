@@ -796,3 +796,5 @@ input,select,textarea{max-width:100%}
 .admin-sync-decision-load-more .btn{min-width:190px}
 
 .sync-queue-review{display:grid;gap:7px;margin:10px 0}.sync-queue-review p{margin:0;color:var(--muted);font-size:12px;line-height:1.7}.sync-queue-review-actions{display:flex;gap:8px;flex-wrap:wrap}.sync-queue-review button{justify-self:start}
+
+.sync-queue-review-history{border-top:1px solid var(--line);padding-top:8px}.sync-queue-review-history summary{cursor:pointer;color:var(--text);font-size:12px}.sync-queue-review-history p{margin:8px 0 0;overflow-wrap:anywhere}
