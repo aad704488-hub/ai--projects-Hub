@@ -163,6 +163,20 @@ await check("Database project versions and automatic backups preserve the pre-ch
   assert.match(projectBackupMigration,/grant select on public\.project_backups to authenticated/i);
 });
 
+await check("Project backup restoration is isolated from account switches and concurrent local edits", () => {
+  const start = app.indexOf("async function restoreProjectBackup()");
+  const end = app.indexOf("\\n  function isRetryableSyncError", start);
+  assert.ok(start >= 0 && end > start, "Project backup restore handler must be present");
+  const restore = app.slice(start, end);
+  assert.match(restore, /const owner=authUser,ownerId=owner\.id,ownerEpoch=syncOwnerEpoch/);
+  assert.match(restore, /syncArchiveRestoreInProgress=true/);
+  assert.match(restore, /if\(!isCurrentSyncOwner\(owner,ownerEpoch\)\)return/g, "Every awaited cloud boundary must revalidate the account epoch");
+  assert.match(restore, /backupProjectFingerprint\(localBeforeWrite\)!==localFingerprintAtStart/, "Local edits during backup lookup must abort before changing cloud data");
+  assert.match(restore, /\.eq\("version",Number\(row\.version\)\)/, "Restore must use an optimistic version guard");
+  assert.match(restore, /localStorage\.setItem\(KEY\+":user:"\+ownerId/);
+  assert.match(restore, /finally\{syncArchiveRestoreInProgress=false;button\.disabled=false;\}/);
+});
+
 await check("Sync conflict resolution revalidates the cloud version before applying a user choice", () => {
   const start = app.indexOf("function resolveSyncConflict");
   const end = app.indexOf("\\n  function ", start + 10);
