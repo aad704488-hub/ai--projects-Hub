@@ -674,3 +674,11 @@ input,select,textarea{max-width:100%}
 /* Escalation alert for repeated cloud consistency-check failures */
 .sync-reconcile-alert{margin:8px 0;padding:10px 12px;border:1px solid #e6b7b7;border-inline-start:4px solid #bd3d3d;border-radius:9px;background:#fff5f5;color:#8e2929;font-size:11px;line-height:1.75}
 .sync-reconcile-alert[hidden]{display:none!important}
+
+
+/* Unified local sync diagnostics export */
+.admin-sync-diagnostics-report{margin:14px 0 8px;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--surface,#fff)}
+.admin-sync-diagnostics-report .admin-sync-subheading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0}
+.admin-sync-diagnostics-report h4{margin:0;font-size:13px}
+.admin-sync-diagnostics-report .admin-sync-subheading span{color:var(--muted,#7b8494);font-size:11px}
+@media(max-width:620px){.admin-sync-diagnostics-report .admin-sync-subheading{align-items:flex-start;flex-direction:column}.admin-sync-diagnostics-report button{width:100%}}
