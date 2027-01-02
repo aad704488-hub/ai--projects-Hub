@@ -43,6 +43,7 @@
   let accountActivityChannelUserId = null;
   let accountActivityRealtimeTimer = null;
   let notificationRows = [];
+  let notificationFilter = "all";
   let notificationChannel = null;
   let notificationChannelUserId = null;
   let projectRealtimeChannel = null;
@@ -521,11 +522,13 @@
     const unread=notificationRows.filter(item=>!item.read_at).length;
     const badge=$("notificationUnreadCount");badge.textContent=String(unread);badge.hidden=unread===0;
     $("markAllNotificationsReadBtn").disabled=unread===0;
-    $("notificationsList").innerHTML=notificationRows.length?notificationRows.map(item=>{
+    document.querySelectorAll("[data-notification-filter]").forEach(button=>button.setAttribute("aria-pressed",String(button.dataset.notificationFilter===notificationFilter)));
+    const visible=notificationRows.filter(item=>notificationFilter==="unread"?!item.read_at:notificationFilter==="read"?Boolean(item.read_at):true);
+    $("notificationsList").innerHTML=visible.length?visible.map(item=>{
       const categoryLabels={account:"الحساب",subscription:"الاشتراك",quota:"حصة المشاريع",announcement:"إعلان",system:"النظام"};
       const date=item.created_at?new Date(item.created_at).toLocaleString("ar-DZ",{dateStyle:"medium",timeStyle:"short"}):"—";
-      return '<article class="notification-item '+(item.read_at?'is-read':'is-unread')+'"><div class="notification-item-main"><div class="notification-item-meta"><span>'+escapeHTML(categoryLabels[item.category]||"إشعار")+'</span><time>'+escapeHTML(date)+'</time></div><b>'+escapeHTML(item.title)+'</b><p>'+escapeHTML(item.body)+'</p></div>'+(item.read_at?'':'<button class="btn btn-ghost" data-notification-read="'+escapeHTML(item.id)+'" type="button">تعليم كمقروء</button>')+'</article>';
-    }).join(""):'<p class="activity-empty">لا توجد إشعارات حتى الآن.</p>';
+      return '<article class="notification-item '+(item.read_at?'is-read':'is-unread')+'"><div class="notification-item-main"><div class="notification-item-meta"><span>'+escapeHTML(categoryLabels[item.category]||"إشعار")+'</span><time>'+escapeHTML(date)+'</time></div><b>'+escapeHTML(item.title)+'</b><p>'+escapeHTML(item.body)+'</p></div><button class="btn btn-ghost" data-notification-toggle="'+escapeHTML(item.id)+'" data-notification-next="'+(item.read_at?"unread":"read")+'" type="button">'+(item.read_at?"تعليم كغير مقروء":"تعليم كمقروء")+'</button></article>';
+    }).join(""):'<p class="activity-empty">'+(notificationRows.length?"لا توجد إشعارات ضمن هذا التصنيف.":"لا توجد إشعارات حتى الآن.")+'</p>';
   }
   async function loadNotifications(){
     if(!authUser||!supabaseClient)return;
@@ -535,9 +538,9 @@
     renderNotifications();
     setNotificationFeedback("آخر "+notificationRows.length+" إشعاراً.");
   }
-  async function markNotificationRead(id){
-    if(!authUser||!id)return;
-    const {error}=await supabaseClient.from("user_notifications").update({read_at:new Date().toISOString()}).eq("id",id).eq("user_id",authUser.id).is("read_at",null);
+  async function setNotificationReadState(id,read){
+    if(!authUser||!supabaseClient||!id)return;
+    const {error}=await supabaseClient.from("user_notifications").update({read_at:read?new Date().toISOString():null}).eq("id",id).eq("user_id",authUser.id);
     if(error)throw error;
     await loadNotifications();
   }
@@ -553,7 +556,7 @@
     if(notificationChannel)supabaseClient.removeChannel(notificationChannel).catch(()=>{});
     notificationChannelUserId=authUser.id;
     notificationChannel=supabaseClient.channel("user-notifications-"+authUser.id)
-      .on("postgres_changes",{event:"INSERT",schema:"public",table:"user_notifications",filter:"user_id=eq."+authUser.id},()=>loadNotifications().catch(e=>setNotificationFeedback("تعذر تحديث الإشعارات: "+e.message,true)))
+      .on("postgres_changes",{event:"*",schema:"public",table:"user_notifications",filter:"user_id=eq."+authUser.id},()=>loadNotifications().catch(e=>setNotificationFeedback("تعذر تحديث الإشعارات: "+e.message,true)))
       .subscribe(status=>{
         if(status==="CHANNEL_ERROR"||status==="TIMED_OUT")setNotificationFeedback("التحديث الفوري غير متاح حالياً. استخدم زر تحديث الإشعارات.",true);
       });
@@ -2410,7 +2413,8 @@
   $("adminSupportReplyBtn").addEventListener("click",()=>sendSupportReply(true).catch(e=>supportFeedback("adminSupportThreadFeedback","تعذر إرسال الرد: "+e.message,true)));
   $("adminSupportSaveBtn").addEventListener("click",()=>updateSupportTicketAdmin().catch(e=>supportFeedback("adminSupportFeedback","تعذر تحديث التذكرة: "+e.message,true)));
   $("markAllNotificationsReadBtn").addEventListener("click",()=>markAllNotificationsRead().catch(e=>setNotificationFeedback("تعذر تحديث حالة الإشعارات: "+e.message,true)));
-  $("notificationsList").addEventListener("click",event=>{const button=event.target.closest("[data-notification-read]");if(button)markNotificationRead(button.dataset.notificationRead).catch(e=>setNotificationFeedback("تعذر تعليم الإشعار: "+e.message,true));});
+  $("notificationsList").addEventListener("click",event=>{const button=event.target.closest("[data-notification-toggle]");if(button)setNotificationReadState(button.dataset.notificationToggle,button.dataset.notificationNext==="read").catch(e=>setNotificationFeedback("تعذر تحديث حالة الإشعار: "+e.message,true));});
+  $("notificationFilters").addEventListener("click",event=>{const button=event.target.closest("[data-notification-filter]");if(!button||!["all","unread","read"].includes(button.dataset.notificationFilter))return;notificationFilter=button.dataset.notificationFilter;renderNotifications();});
   $("sendAdminNotificationBtn").addEventListener("click",()=>sendAdminNotification().catch(e=>{$("adminNotificationFeedback").textContent="تعذر إرسال الإشعار: "+e.message;}));
   $("adminActivityFilter").addEventListener("change",()=>loadAdminActivityHistory().catch(e=>setAdminActivityFeedback(e.message,true)));
   $("exportAdminActivityBtn").addEventListener("click",exportAdminActivityHistory);
