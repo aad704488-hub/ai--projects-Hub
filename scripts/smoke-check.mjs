@@ -663,6 +663,9 @@ await check("Archived conflict restore requires preview, fresh cloud version, lo
   assert.match(app, /localStorage\.setItem\(ownerStorageKey,JSON\.stringify\(nextProjects\)\)/);
   assert.match(app, /localStorage\.setItem\(ownerStorageKey,previousLocalRaw\)/);
   assert.match(app, /syncArchiveRestorePreviews\.clear\(\)/);
+  assert.match(app, /if\(syncArchiveRestoreInProgress\|\|!ownerId\|\|!authUser/);
+  assert.match(app, /if\(syncArchiveRestoreInProgress\|\|!authUser\|\|authUser\.id!==ownerId/);
+  assert.match(app, /cloudUpdated=false/);
   assert.match(app, /value\.every\(item=>item&&typeof item==="object"&&!Array\.isArray\(item\)\)/);
   assert.match(css, /\.conflict-archive-restore-preview/);
 });
