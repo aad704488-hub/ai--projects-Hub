@@ -3098,8 +3098,17 @@
     if(rows&&rows.length){
       const row=rows[0];
       if(row.deleted_at){const e=new Error("SYNC_CONFLICT: المشروع موجود في سلة المحذوفات السحابية.");e.code="SYNC_CONFLICT";throw e;}
-      const current=Number(row.version),expected=Number(project._cloudVersion??current);
-      if(expected!==current){recordSyncConflict(project,row,"اكتُشف إصدار سحابي أحدث من الإصدار الذي عُدّل محلياً.");const e=new Error("SYNC_CONFLICT: تغيّر المشروع على جهاز آخر.");e.code="SYNC_CONFLICT";throw e;}
+      const current=Number(row.version),hasKnownVersion=project._cloudVersion!==undefined&&project._cloudVersion!==null&&project._cloudVersion!=="",expected=Number(project._cloudVersion);
+      if(!hasKnownVersion){
+        if(backupProjectFingerprint(cloudData)===backupProjectFingerprint(row.data||{})){
+          project._cloudVersion=current;
+          localStorage.setItem(KEY+":user:"+owner.id,JSON.stringify(projects));
+          return;
+        }
+        recordSyncConflict(project,row,"لا يحمل المشروع المحلي إصداراً سحابياً موثوقاً، كما أن محتواه يختلف عن النسخة السحابية؛ أُوقف الاستبدال للمراجعة.");
+        const e=new Error("SYNC_CONFLICT: لا يمكن إثبات أساس الإصدار المحلي بأمان.");e.code="SYNC_CONFLICT";throw e;
+      }
+      if(!Number.isFinite(expected)||expected!==current){recordSyncConflict(project,row,"اكتُشف إصدار سحابي أحدث من الإصدار الذي عُدّل محلياً.");const e=new Error("SYNC_CONFLICT: تغيّر المشروع على جهاز آخر.");e.code="SYNC_CONFLICT";throw e;}
       const {data:updated,error}=await supabaseClient.from("projects").update({data:cloudData}).eq("id",row.id).eq("user_id",owner.id).eq("version",expected).is("deleted_at",null).select("version");
       if(!isCurrentSyncOwner(owner,ownerEpoch))return;
       if(error)throw error;
