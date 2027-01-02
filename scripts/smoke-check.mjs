@@ -78,6 +78,20 @@ await check("Sync health panel reports state, recovery counts, and last successf
   assert.match(app, /renderSyncHealth\(\);\s*if\(syncPending\)/);
 });
 
+await check("Admin cloud activity monitor is aggregate-only and role-protected", async () => {
+  for (const id of ["adminSyncActiveUsers", "adminSyncActiveProjects", "adminSyncDeletedProjects", "adminSyncProjects24h", "adminSyncAccounts15m", "adminSyncStaleAccounts", "adminSyncLastUpdate", "refreshAdminSyncHealthBtn"]) {
+    assert.ok(html.includes('id="' + id + '"'), "Missing admin sync monitor element: " + id);
+  }
+  assert.match(app, /async function loadAdminSyncHealth\(\)/);
+  assert.match(app, /rpc\("admin_sync_health_overview"\)/);
+  const migration = await read("supabase/migrations/20270102050000_admin_sync_health_overview.sql");
+  assert.match(migration, /p\.role = 'admin'/);
+  assert.match(migration, /p\.account_status = 'active'/);
+  assert.match(migration, /security definer/i);
+  assert.match(migration, /revoke all on function public\.admin_sync_health_overview\(\) from public, anon/i);
+  assert.doesNotMatch(migration, /data->|entity_name|email/i, "Aggregate health RPC must not expose project payloads or account identifiers");
+});
+
 await check("Personal activity history uses user-scoped Realtime and cleans up on sign-out", () => {
   assert.match(app, /table:"activity_logs",filter:"user_id=eq\."\+ownerId/);
   assert.match(app, /function startAccountActivityRealtime\(\)/);
@@ -100,7 +114,8 @@ await check("Security and cloud-recovery migrations are present", async () => {
     "20270102012000_lock_down_project_backup_access.sql",
     "20270102020000_add_project_attachment_trash.sql",
     "20270102030000_secure_admin_account_events_rls.sql",
-    "20270102040000_enable_account_activity_realtime.sql"
+    "20270102040000_enable_account_activity_realtime.sql",
+    "20270102050000_admin_sync_health_overview.sql"
   ]) {
     assert.ok(files.includes(prefix), "Missing migration: " + prefix);
   }
