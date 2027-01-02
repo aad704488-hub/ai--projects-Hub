@@ -48,6 +48,7 @@
   let selectedAccountBackupId = null;
   let selectedBackupProjectId = null;
   let selectedBackupProjectStateToken = null;
+  let selectedBackupProjectLocalFingerprint = null;
 
   function loadProjects(){
     try { const data = JSON.parse(localStorage.getItem(storageKey) || "[]"); return Array.isArray(data) ? data : []; }
@@ -1008,8 +1009,22 @@
     finally{button.disabled=false;}
   }
 
+  function stableBackupValue(value){
+    if(Array.isArray(value))return value.map(stableBackupValue);
+    if(value&&typeof value==="object")return Object.keys(value).sort().reduce((out,key)=>{if(key!=="_cloudVersion")out[key]=stableBackupValue(value[key]);return out;},{});
+    return value;
+  }
+  function backupProjectFingerprint(value){return JSON.stringify(stableBackupValue(value||{}));}
+  function currentLocalBackupProject(projectId){
+    const active=projects.find(item=>String(item.id)===String(projectId));
+    if(active)return {state:"active",data:active};
+    const deleted=deletedProjects.find(item=>String(item.id)===String(projectId));
+    if(deleted)return {state:"deleted",data:deleted.project||{}};
+    return {state:"missing",data:null};
+  }
   async function openAccountBackupProjectRestore(backupId,button){
     if(!authUser||!supabaseClient||!backupId)return;
+    if(!navigator.onLine||!cloudReady){setAccountBackupFeedback("يلزم اتصال سحابي نشط لمقارنة النسخة الحالية قبل الاستعادة.",true);return;}
     if(syncInProgress||syncConflicts.length){setAccountBackupFeedback("أوقف الاستعادة الجزئية حتى تنتهي المزامنة وتُحل التعارضات المفتوحة.",true);return;}
     const ownerId=authUser.id;button.disabled=true;
     try{
@@ -1019,7 +1034,7 @@
       const {data,error}=await supabaseClient.rpc("list_account_backup_projects",{p_backup_id:backupId});
       if(error)throw error;
       if(!authUser||authUser.id!==ownerId)return;
-      selectedAccountBackupId=backupId;selectedBackupProjectId=null;selectedBackupProjectStateToken=null;
+      selectedAccountBackupId=backupId;selectedBackupProjectId=null;selectedBackupProjectStateToken=null;selectedBackupProjectLocalFingerprint=null;
       $("accountBackupProjectList").innerHTML=(data?.projects||[]).map(item=>'<button type="button" class="backup-project-choice" data-backup-project-id="'+escapeHTML(item.id)+'"><span><b>'+escapeHTML(item.name||"مشروع بدون اسم")+'</b><small>'+ (item.deleted?"كان في سلة المحذوفات":"كان نشطاً")+'</small></span><span>معاينة ←</span></button>').join("")||'<p class="activity-empty">لا تحتوي هذه النسخة على مشاريع.</p>';
       $("accountBackupProjectPreview").hidden=true;
       $("accountBackupProjectFeedback").textContent="";
@@ -1038,17 +1053,26 @@
       if(!authUser||authUser.id!==ownerId)return;
       selectedBackupProjectId=projectId;selectedBackupProjectStateToken=data.state_token;
       const project=data.project||{};
+      const current=currentLocalBackupProject(projectId);
+      selectedBackupProjectLocalFingerprint=backupProjectFingerprint(current);
+      const currentData=current.data||{};
+      const keys=[...new Set([...Object.keys(currentData).filter(key=>key!=="_cloudVersion"),...Object.keys(project)])].sort();
+      const changed=keys.filter(key=>backupProjectFingerprint(currentData[key])!==backupProjectFingerprint(project[key]));
+      const fieldLabels={title:"العنوان",name:"الاسم",description:"الوصف",status:"الحالة",category:"التصنيف",tasks:"المهام",updatedAt:"تاريخ التحديث"};
       $("accountBackupProjectPreviewTitle").textContent=project.title||project.name||project.projectName||"معاينة المشروع";
-      $("accountBackupProjectPreviewMeta").textContent="نسخة بتاريخ "+new Date(data.created_at).toLocaleString("ar-DZ")+" · ستتم استعادة هذا المشروع فقط.";
+      $("accountBackupProjectPreviewMeta").textContent="نسخة بتاريخ "+new Date(data.created_at).toLocaleString("ar-DZ")+" · "+(current.state==="active"?"المشروع موجود حالياً":current.state==="deleted"?"المشروع موجود في سلة المحذوفات":"المشروع غير موجود حالياً")+". ستتم استعادة هذا المشروع فقط.";
+      $("accountBackupProjectDiff").textContent=current.state==="missing"?"مقارنة النسخ: سيُعاد إنشاء المشروع من النسخة الاحتياطية.":changed.length?"الحقول المختلفة بين الحالة الحالية والنسخة: "+changed.map(key=>fieldLabels[key]||key).join("، "):"لا توجد اختلافات في الحقول بين الحالة الحالية والنسخة.";
       $("accountBackupProjectPreviewBody").textContent=JSON.stringify(project,null,2);
       $("accountBackupProjectPreview").hidden=false;
-      $("accountBackupProjectFeedback").textContent="تم تحميل المعاينة. بقية مشاريع الحساب لن تتغير.";
+      $("accountBackupProjectFeedback").textContent="تم تحميل المعاينة ومقارنة الحقول. لم تُنفّذ أي استعادة بعد.";
     }catch(error){$("accountBackupProjectFeedback").textContent="تعذرت المعاينة: "+(error.message||"خطأ غير معروف");}
     finally{$("accountBackupProjectList").querySelectorAll("button").forEach(el=>el.disabled=false);}
   }
   async function restoreAccountBackupProject(){
     if(!authUser||!supabaseClient||!selectedAccountBackupId||!selectedBackupProjectId||!selectedBackupProjectStateToken)return;
+    if(!navigator.onLine||!cloudReady){$("accountBackupProjectFeedback").textContent="يلزم اتصال سحابي نشط قبل الاستعادة.";return;}
     if(syncInProgress||syncPending||syncConflicts.length){$("accountBackupProjectFeedback").textContent="توجد تغييرات محلية أو مزامنة معلقة. حدّث المزامنة وأعد معاينة المشروع قبل الاستعادة.";return;}
+    if(selectedBackupProjectLocalFingerprint!==backupProjectFingerprint(currentLocalBackupProject(selectedBackupProjectId))){$("accountBackupProjectFeedback").textContent="تغيرت البيانات المحلية بعد المعاينة. أعد المزامنة ثم افتح المعاينة من جديد؛ لم تُستبدل أي بيانات.";selectedBackupProjectId=null;selectedBackupProjectStateToken=null;selectedBackupProjectLocalFingerprint=null;return;}
     if(!confirm("سيتم استبدال بيانات هذا المشروع وحده بالنسخة المحددة. لن تتغير بقية المشاريع. هل تريد المتابعة؟"))return;
     const ownerId=authUser.id,button=$("restoreAccountBackupProjectBtn");button.disabled=true;
     try{
@@ -1062,6 +1086,7 @@
       projects=projects.filter(p=>p.id!==restored.id);
       deletedProjects=deletedProjects.filter(p=>p.id!==restored.id);
       projects.push(restored);
+      selectedBackupProjectId=null;selectedBackupProjectStateToken=null;selectedBackupProjectLocalFingerprint=null;
       localStorage.setItem(storageKey,JSON.stringify(projects));saveDeletedProjects();
       syncHealthState="success";syncLastSuccessAt=new Date().toISOString();localStorage.setItem(storageKey+":last-sync-success",syncLastSuccessAt);
       render();renderTrash();renderSyncHealth();
