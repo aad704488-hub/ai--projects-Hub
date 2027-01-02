@@ -137,6 +137,12 @@
       const r=Math.random()*16|0;return(c==="x"?r:(r&3|8)).toString(16);
     });
   }
+  function getSyncDeviceLabel(){
+    const ua=navigator.userAgent||"",platform=navigator.userAgentData?.platform||navigator.platform||"جهاز غير محدد";
+    const device=/Android/i.test(ua)?"Android":/iPhone|iPad|iPod/i.test(ua)?"iOS":/Windows/i.test(platform)?"Windows":/Mac/i.test(platform)?"macOS":/Linux/i.test(platform)?"Linux":String(platform).slice(0,24);
+    const browser=/Edg\//i.test(ua)?"Edge":/Firefox\//i.test(ua)?"Firefox":/Chrome\//i.test(ua)&&!/Edg\//i.test(ua)?"Chrome":/Safari\//i.test(ua)&&!/Chrome\//i.test(ua)?"Safari":"متصفح ويب";
+    return device+" · "+browser;
+  }
   function getSyncDeviceSessionId(ownerId){
     if(syncDeviceSessionId)return syncDeviceSessionId;
     const key=KEY+":device-session:"+ownerId;
@@ -156,7 +162,7 @@
       const online=!item.ended_at&&now-Date.parse(item.last_seen_at)<=90000;
       const date=item.last_seen_at?new Date(item.last_seen_at).toLocaleString("ar-DZ",{dateStyle:"medium",timeStyle:"short"}):"—";
       const action=!isCurrent&&!item.ended_at?'<button type="button" class="btn btn-ghost sync-device-end" data-end-sync-session="'+escapeHTML(item.session_id)+'">إنهاء الجلسة</button>':(isCurrent?'<small class="sync-device-current">الجلسة الحالية — محمية</small>':'<small class="sync-device-current">منتهية</small>');
-      return '<article class="sync-device-session"><span class="sync-device-indicator '+(online?"is-online":"is-offline")+'"></span><div><b>'+escapeHTML(isCurrent?"هذا المتصفح":"جلسة متصفح أخرى")+'</b><p>'+escapeHTML(online?"نشطة":"غير نشطة — آخر نبض منذ أكثر من 90 ثانية أو تم تسجيل الخروج")+'</p><time>آخر اتصال: '+escapeHTML(date)+'</time>'+action+'</div></article>';
+      return '<article class="sync-device-session"><span class="sync-device-indicator '+(online?"is-online":"is-offline")+'"></span><div><b>'+escapeHTML((item.device_label||"متصفح ويب")+(isCurrent?" · هذه الجلسة":""))+'</b><p>'+escapeHTML(online?"نشطة":"غير نشطة — آخر نبض منذ أكثر من 90 ثانية أو تم تسجيل الخروج")+'</p><time>آخر اتصال: '+escapeHTML(date)+'</time>'+action+'</div></article>';
     }).join(""):'<p class="activity-empty">لم تُسجّل جلسات متصفح بعد.</p>';
     list.querySelectorAll("[data-end-sync-session]").forEach(button=>button.addEventListener("click",()=>terminateOtherSyncDeviceSession(button.dataset.endSyncSession,button)));
   }
@@ -201,7 +207,7 @@
         return;
       }
       const {error}=await supabaseClient.from("sync_device_sessions").upsert({
-        user_id:ownerId,session_id:sessionId,device_label:"متصفح الويب",
+        user_id:ownerId,session_id:sessionId,device_label:getSyncDeviceLabel(),
         last_seen_at:new Date().toISOString(),ended_at:null
       },{onConflict:"user_id,session_id"});
       if(error)throw error;
