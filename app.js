@@ -931,7 +931,14 @@
       adminSyncDeletedProjects:summary.deleted_projects,
       adminSyncProjects24h:summary.projects_updated_24h,
       adminSyncAccounts15m:summary.accounts_updated_15m,
-      adminSyncStaleAccounts:summary.accounts_with_stale_projects_24h
+      adminSyncStaleAccounts:summary.accounts_with_stale_projects_24h,
+      adminSyncActiveDevices:summary.active_device_sessions,
+      adminSyncUsersWithDevices:summary.users_with_active_devices,
+      adminSyncUnreadNotifications:summary.unread_notifications,
+      adminSyncNotifications24h:summary.notifications_created_24h,
+      adminSyncEvents24h:summary.sync_events_24h,
+      adminSyncFailures24h:summary.sync_failures_24h,
+      adminSyncConflicts24h:summary.sync_conflicts_24h
     };
     Object.entries(values).forEach(([id,value])=>{const el=$(id);if(el)el.textContent=Number(value||0).toLocaleString("ar-DZ");});
     const last=$("adminSyncLastUpdate");
