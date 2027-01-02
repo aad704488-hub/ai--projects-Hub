@@ -111,6 +111,19 @@ await check("Admin cloud activity monitor is aggregate-only and role-protected",
   assert.match(app, /async function loadAdminSyncHealth\(\)/);
   assert.match(app, /rpc\("admin_sync_health_overview"\)/);
   assert.match(app, /const latencyStartedAt=performance\.now\(\)/);
+  assert.match(app, /const ADMIN_SYNC_LATENCY_HISTORY_KEY=/);
+  assert.match(app, /function readAdminSyncLatencyHistory\(\)/);
+  assert.match(app, /function renderAdminSyncLatencyHistory\(\)/);
+  assert.match(app, /function recordAdminSyncLatencySample\(ms\)/);
+  assert.match(app, /localStorage\.setItem\(ADMIN_SYNC_LATENCY_HISTORY_KEY/);
+  assert.match(app, /rows\.slice\(-60\)/);
+  assert.match(app, /recordAdminSyncLatencySample\(roundTripMs\)/);
+  for (const id of ["adminSyncLatencyHistoryChart", "adminSyncLatencyHistorySummary"]) {
+    assert.ok(html.includes('id="' + id + '"'), "Missing local latency history element: " + id);
+  }
+  assert.match(html, /آخر 10 قياسات · محفوظة على هذا المتصفح فقط/);
+  assert.match(css, /\.admin-sync-latency-chart/);
+
   assert.match(app, /performance\.now\(\)-latencyStartedAt/);
   assert.match(app, /adminSyncHealthLatency/);
   assert.match(html, /id="adminSyncHealthLatency"/);
