@@ -333,7 +333,7 @@ await check("Realtime reconciliation ignores stale snapshots before applying del
   const staleCheck = reconcile.indexOf("if(Number.isFinite(cloudVersion)&&cloudVersion<knownVersion)continue;");
   const deleteBranch = reconcile.indexOf("if(row.deleted_at){");
   assert.ok(guard >= 0 && staleCheck > guard && deleteBranch > staleCheck, "Stale version guard must run before deleted/restored state is applied");
-  assert.match(reconcile,/const localVersion=Number\(local\?\._cloudVersion\),tombVersion=Number\(tomb\?\._cloudVersion\)/);
+  assert.match(reconcile,/const knownLocalVersion=Number\(local\?\._cloudVersion\),tombVersion=Number\(tomb\?\._cloudVersion\)/);
   assert.match(reconcile,/projectRealtimeSeenVersions\.set\(id,cloudVersion\)/);
   assert.match(reconcile,/if\(Number\.isFinite\(localVersion\)&&Number\.isFinite\(cloudVersion\)&&cloudVersion<localVersion\)continue/);
 });
