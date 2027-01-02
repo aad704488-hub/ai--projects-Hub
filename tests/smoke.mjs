@@ -44,10 +44,10 @@ const backupEventsIndexMigration = read("../supabase/migrations/20270102151257_i
 const backupProjectRestoreMigration = read("../supabase/migrations/20270102067000_account_backup_single_project_restore.sql");
 
 assert.match(app, /async function syncOneProject[\s\S]*?\.eq\("version",expected\)[\s\S]*?SYNC_CONFLICT/);
-assert.match(app, /async function restoreAccountBackupProject[\\s\\S]*?syncQueueTimer\\|\\|readSyncQueue\\(authUser\\.id\\)\\.length/);
-assert.match(app, /queueRevisionAtStart=syncQueueRevision[\\s\\S]*?localFingerprintAtStart=selectedBackupProjectLocalFingerprint/);
-assert.match(app, /syncQueueRevision!==queueRevisionAtStart\\|\\|readSyncQueue\\(ownerId\\)\\.length\\|\\|backupProjectFingerprint\\(localNow\\)!==localFingerprintAtStart/);
-assert.match(app, /تغيّرت البيانات المحلية أو قائمة المزامنة أثناء استعادة النسخة السحابية/);
+assert.ok(app.includes("syncQueueTimer||readSyncQueue(authUser.id).length"), "single-project restore must reject pending sync queue work");
+assert.ok(app.includes("queueRevisionAtStart=syncQueueRevision,localFingerprintAtStart=selectedBackupProjectLocalFingerprint"), "single-project restore must capture queue revision and local fingerprint");
+assert.ok(app.includes("syncQueueRevision!==queueRevisionAtStart||readSyncQueue(ownerId).length||backupProjectFingerprint(localNow)!==localFingerprintAtStart"), "single-project restore must recheck concurrent local changes");
+assert.ok(app.includes("تغيّرت البيانات المحلية أو قائمة المزامنة أثناء استعادة النسخة السحابية"), "single-project restore must preserve local changes and report conflict");
 
 assert.match(app, /function startProjectRealtime[\s\S]*?table:"projects",filter:"user_id=eq\."\+ownerId/);
 assert.match(app, /async function refreshProjectsFromRealtime[\s\S]*?const queuedIds=new Set\(readSyncQueue\(ownerId\)\)/);
