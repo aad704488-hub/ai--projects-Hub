@@ -377,6 +377,7 @@
   let adminSyncHealthRefreshTimer = null;
   let adminSyncHealthSummary = null;
   let adminSyncAlertSummary = null;
+  let adminSyncOperationAuditSummary = null;
   let adminActivityRows = [];
   let accountActivityRows = [];
   let accountActivityLoadToken = 0;
@@ -897,6 +898,7 @@
       loadAdminDashboard().catch(e=>setAdminDashboardFeedback("تعذر تحميل الملخص: "+e.message,true));
       loadAdminSyncHealth().catch(e=>{$("adminSyncHealthFeedback").textContent="تعذر تحميل مؤشرات المزامنة: "+e.message;$("adminSyncHealthFeedback").classList.add("auth-error");});
       loadAdminSyncAlerts().catch(e=>setAdminSyncAlertsFeedback("تعذر تحميل التنبيهات: "+e.message,true));
+      loadAdminSyncOperationAuditSummary().catch(e=>{const el=$("adminSyncAuditFeedback");if(el){el.textContent="تعذر تحميل ملخص قرارات الإصلاح: "+e.message;el.classList.add("auth-error");}});
       startAdminSyncHealthAutoRefresh();
       loadAdminActivityHistory().catch(e=>setAdminActivityFeedback("تعذر تحميل سجل الأنشطة: "+e.message,true));
       loadAdminPlanRequests().catch(e=>setPlanRequestsFeedback("تعذر تحميل الطلبات: "+e.message,true));
@@ -1408,6 +1410,7 @@
         }
       });
       loadAdminSyncAlerts().catch(error=>setAdminSyncAlertsFeedback("تعذر تحديث التنبيهات: "+(error.message||"خطأ اتصال"),true));
+      loadAdminSyncOperationAuditSummary().catch(error=>{const el=$("adminSyncAuditFeedback");if(el){el.textContent="تعذر تحديث ملخص قرارات الإصلاح: "+(error.message||"خطأ اتصال");el.classList.add("auth-error");}});
     },60000);
   }
   const ADMIN_SYNC_LATENCY_HISTORY_KEY="aiProjectsHub.adminSyncLatencyHistory.v1";
@@ -1949,6 +1952,48 @@
     if(last)last.textContent=summary.last_cloud_update_at?new Date(summary.last_cloud_update_at).toLocaleString("ar-DZ",{dateStyle:"medium",timeStyle:"short"}):"لا توجد تحديثات مسجلة";
     if(feedback)feedback.textContent="تم تحديث المؤشرات المجمّعة. وقت إنشاء التقرير: "+(summary.generated_at?new Date(summary.generated_at).toLocaleString("ar-DZ",{dateStyle:"medium",timeStyle:"short"}):"الآن")+".";
     renderAdminSyncDiagnostics();
+  }
+  function renderAdminSyncOperationAuditSummary(){
+    const summary=adminSyncOperationAuditSummary;
+    const values={
+      adminSyncAuditOperations24h:summary?.operations_24h,
+      adminSyncAuditAccounts24h:summary?.accounts_24h,
+      adminSyncAuditOperations7d:summary?.operations_7d,
+      adminSyncAuditTotalOperations:summary?.total_operations,
+      adminSyncAuditCloud24h:summary?.cloud_resolutions_24h,
+      adminSyncAuditLocal24h:summary?.local_resolutions_24h,
+      adminSyncAuditMerges24h:summary?.merges_24h,
+      adminSyncAuditRestores24h:summary?.archive_restores_24h
+    };
+    Object.entries(values).forEach(([id,value])=>{const el=$(id);if(el)el.textContent=Number(value||0).toLocaleString("ar-DZ");});
+    const latest=$("adminSyncAuditLatest");
+    if(latest)latest.textContent=summary?.latest_operation_at?new Date(summary.latest_operation_at).toLocaleString("ar-DZ",{dateStyle:"medium",timeStyle:"short"}):"لا توجد عمليات مسجلة";
+    const chart=$("adminSyncAuditTrend");
+    if(!chart)return;
+    chart.replaceChildren();
+    const rows=Array.isArray(summary?.daily_trend)?summary.daily_trend:[];
+    if(!rows.length){const empty=document.createElement("p");empty.className="admin-sync-audit-empty";empty.textContent="لا توجد بيانات كافية لعرض الاتجاه اليومي.";chart.append(empty);return;}
+    const max=Math.max(1,...rows.map(row=>Number(row.operations)||0));
+    rows.forEach(row=>{
+      const item=document.createElement("div");item.className="admin-sync-audit-day";
+      const day=document.createElement("time");day.dateTime=String(row.day||"");day.textContent=row.day?new Date(row.day+"T12:00:00").toLocaleDateString("ar-DZ",{day:"2-digit",month:"short"}):"—";
+      const track=document.createElement("div");track.className="admin-sync-audit-track";
+      const bar=document.createElement("span");bar.className="admin-sync-audit-bar";bar.style.width=(Math.max(0,Number(row.operations)||0)/max*100)+"%";track.append(bar);
+      const count=document.createElement("b");count.textContent=Number(row.operations||0).toLocaleString("ar-DZ");
+      item.append(day,track,count);chart.append(item);
+    });
+  }
+  async function loadAdminSyncOperationAuditSummary(){
+    if(!authUser||!supabaseClient||$("accountRole")?.textContent!=="مدير")return;
+    const feedback=$("adminSyncAuditFeedback");
+    if(feedback){feedback.textContent="جارٍ تحميل ملخص قرارات الإصلاح…";feedback.classList.remove("auth-error");}
+    const owner=authUser,ownerEpoch=syncOwnerEpoch;
+    const {data,error}=await supabaseClient.rpc("admin_sync_operation_audit_overview");
+    if(!isCurrentSyncOwner(owner,ownerEpoch)||$("accountRole")?.textContent!=="مدير")return;
+    if(error)throw error;
+    adminSyncOperationAuditSummary=data||{};
+    renderAdminSyncOperationAuditSummary();
+    if(feedback)feedback.textContent="تم تحديث المؤشرات المجمّعة دون إظهار معرفات الحسابات أو المشاريع. آخر تحديث: "+(adminSyncOperationAuditSummary.generated_at?new Date(adminSyncOperationAuditSummary.generated_at).toLocaleString("ar-DZ",{dateStyle:"medium",timeStyle:"short"}):"الآن")+".";
   }
   function setAdminSyncAlertsFeedback(message,isError=false){
     const el=$("adminSyncAlertsFeedback");
@@ -4269,6 +4314,7 @@
   $("refreshUsersBtn").addEventListener("click",()=>loadAdminUsers().catch(e=>setAdminFeedback(e.message,true)));
   $("refreshAdminDashboardBtn").addEventListener("click",()=>loadAdminDashboard().catch(e=>setAdminDashboardFeedback(e.message,true)));
   $("refreshAdminSyncHealthBtn").addEventListener("click",()=>loadAdminSyncHealth().catch(e=>{$("adminSyncHealthFeedback").textContent="تعذر تحديث المؤشرات: "+e.message;$("adminSyncHealthFeedback").classList.add("auth-error");}));
+  $("refreshAdminSyncAuditBtn")?.addEventListener("click",()=>loadAdminSyncOperationAuditSummary().catch(e=>{const el=$("adminSyncAuditFeedback");if(el){el.textContent="تعذر تحديث ملخص القرارات: "+e.message;el.classList.add("auth-error");}}));
   $("exportAdminSyncLatencyHistoryBtn").addEventListener("click",exportAdminSyncLatencyHistory);
   $("exportAdminSyncLatencyAlertHistoryBtn").addEventListener("click",exportAdminSyncLatencyAlertHistory);
   $("exportAdminSyncDiagnosticsReportBtn").addEventListener("click",exportAdminSyncDiagnosticsReport);
