@@ -1005,6 +1005,21 @@
     }).join("");
     summary.textContent="متوسط آخر "+recent.length.toLocaleString("ar-DZ")+" قياسات: "+average.toLocaleString("ar-DZ")+" ms · الاتجاه: "+trend+" · إجمالي القياسات المحفوظة: "+rows.length.toLocaleString("ar-DZ")+".";
   }
+  function exportAdminSyncLatencyHistory(){
+    if(!authUser||$("accountRole").textContent!=="مدير")return;
+    const rows=readAdminSyncLatencyHistory();
+    if(!rows.length){
+      const summary=$("adminSyncLatencyHistorySummary");
+      if(summary)summary.textContent="لا توجد قياسات لتصديرها حالياً.";
+      return;
+    }
+    const csv=[["التاريخ والوقت","زمن الاستجابة (ms)"],...rows.map(row=>[new Date(row.at).toISOString(),String(Math.round(row.ms))])]
+      .map(row=>row.map(value=>'"'+String(value).replace(/"/g,'""')+'"').join(",")).join("\r\n");
+    const blob=new Blob(["\uFEFF",csv],{type:"text/csv;charset=utf-8"});
+    const url=URL.createObjectURL(blob),link=document.createElement("a");
+    link.href=url;link.download="ai-projects-hub-sync-latency.csv";
+    document.body.appendChild(link);link.click();link.remove();URL.revokeObjectURL(url);
+  }
   function recordAdminSyncLatencySample(ms){
     if(!authUser||$("accountRole").textContent!=="مدير"||!Number.isFinite(ms)||ms<0)return;
     try{
@@ -2824,6 +2839,7 @@
   $("refreshUsersBtn").addEventListener("click",()=>loadAdminUsers().catch(e=>setAdminFeedback(e.message,true)));
   $("refreshAdminDashboardBtn").addEventListener("click",()=>loadAdminDashboard().catch(e=>setAdminDashboardFeedback(e.message,true)));
   $("refreshAdminSyncHealthBtn").addEventListener("click",()=>loadAdminSyncHealth().catch(e=>{$("adminSyncHealthFeedback").textContent="تعذر تحديث المؤشرات: "+e.message;$("adminSyncHealthFeedback").classList.add("auth-error");}));
+  $("exportAdminSyncLatencyHistoryBtn").addEventListener("click",exportAdminSyncLatencyHistory);
   $("refreshAdminSyncAlertsBtn").addEventListener("click",()=>loadAdminSyncAlerts().catch(e=>setAdminSyncAlertsFeedback("تعذر تحديث التنبيهات: "+e.message,true)));
   $("runAdminSyncDiagnosticsBtn").addEventListener("click",()=>runAdminSyncDiagnostics());
   $("refreshAdminActivityBtn").addEventListener("click",()=>loadAdminActivityHistory().catch(e=>setAdminActivityFeedback(e.message,true)));
