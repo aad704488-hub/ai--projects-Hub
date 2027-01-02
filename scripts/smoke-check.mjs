@@ -379,5 +379,53 @@ await check("Offline-first sync queue is durable, coalesced, and account-scoped"
   assert.match(app, /stopQueuedSync\(\)/);
 });
 
+
+await check("Attachment uploads use Supabase TUS resumable transport with bounded chunks", () => {
+  assert.match(attachments, /TUS_CHUNK_SIZE=6\*1024\*1024/);
+  assert.match(attachments, /storage\.supabase\.co\/storage\/v1\/upload\/resumable/);
+  assert.match(attachments, /method:"POST"/);
+  assert.match(attachments, /"Upload-Length":String\(job\.size\)/);
+  assert.match(attachments, /"Upload-Metadata":metadata/);
+  assert.match(attachments, /method:"PATCH"/);
+  assert.match(attachments, /"Upload-Offset":String\(offset\)/);
+  assert.match(attachments, /application\/offset\+octet-stream/);
+  assert.match(attachments, /method:"HEAD"/);
+});
+
+await check("Interrupted attachment uploads persist per-user project resume state", () => {
+  assert.match(attachments, /function uploadQueueKey\(\)/);
+  assert.match(attachments, /resumable-uploads:/);
+  assert.match(attachments, /function readUploadQueue\(\)/);
+  assert.match(attachments, /function saveUploadJob\(job\)/);
+  assert.match(attachments, /job\.uploadUrl=uploadUrl;job\.offset=0;saveUploadJob\(job\)/);
+  assert.match(attachments, /job\.offset=offset;saveUploadJob\(job\)/);
+  assert.match(attachments, /job\.uploaded=true;job\.offset=job\.size/);
+  assert.match(attachments, /pending=readUploadQueue\(\)\.map\(job=>\(\{\.\.\.job,file:null\}\)\)/);
+  assert.match(attachments, /Number\(job\.lastModified\|\|0\)===Number\(file\.lastModified\|\|0\)/);
+});
+
+await check("Attachment resume preserves completed uploads and avoids restarting from zero", () => {
+  assert.match(attachments, /if\(offset>job\.size\)/);
+  assert.match(attachments, /if\(response\.status===404\|\|response\.status===410\)/);
+  assert.match(attachments, /const latestOffset=Number\(latest\.headers\.get\("Upload-Offset"\)\|\|0\)/);
+  assert.match(attachments, /if\(job\.uploaded\?/);
+  assert.match(attachments, /pending\.forEach\(job=>removeUploadJob\(job\.path\)\)/);
+  assert.match(attachments, /navigator\.onLine/);
+  assert.match(attachments, /احتُفظ بجلسة الرفع والملفات المكتملة/);
+});
+
+await check("Attachment uploads remain private, account-scoped, and do not expose service credentials", () => {
+  assert.match(attachments, /user\.id\+"\/"\+projectId\+"\/"\+crypto\.randomUUID/);
+  assert.match(attachments, /authorization:"Bearer "\+token/);
+  assert.match(attachments, /apikey:cfg\.publishableKey/);
+  assert.doesNotMatch(attachments, /service_role|sb_secret_/i);
+  assert.match(attachments, /client\.auth\.getSession\(\)/);
+});
+
+await check("Attachment UI explains resuming and displays per-file progress", () => {
+  assert.match(html, /أعد اختيار الملف نفسه/);
+  assert.match(attachments, /<progress max="100" value="/);
+});
+
 console.log("\n" + passed + " checks passed; " + failures.length + " failed.");
 if (failures.length) process.exitCode = 1;
