@@ -755,6 +755,7 @@
     if(!ownerId||!authUser||authUser.id!==ownerId||!cloudReady||projectRecoveryWatchdogTimer)return;
     projectRecoveryWatchdogTimer=setInterval(()=>{
       if(!authUser||authUser.id!==ownerId){stopProjectRecoveryWatchdog();return;}
+      renderProjectRealtimeStatus();
       if(!cloudReady||!navigator.onLine||document.visibilityState!=="visible"||syncArchiveRestoreInProgress)return;
       let action="";
       if(!projectReconcileTimer||projectReconcileOwnerId!==ownerId){
