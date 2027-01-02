@@ -165,7 +165,7 @@ await check("Database project versions and automatic backups preserve the pre-ch
 
 await check("Project backup restoration is isolated from account switches and concurrent local edits", () => {
   const start = app.indexOf("async function restoreProjectBackup()");
-  const end = app.indexOf("\\n  function isRetryableSyncError", start);
+  const end = app.indexOf("function isRetryableSyncError", start + 10);
   assert.ok(start >= 0 && end > start, "Project backup restore handler must be present");
   const restore = app.slice(start, end);
   assert.match(restore, /const owner=authUser,ownerId=owner\.id,ownerEpoch=syncOwnerEpoch/);
