@@ -1833,12 +1833,12 @@
   }
   function buildAdminSyncRootCauseAssessment(){
     const findings=[];
-    const add=(level,title,detail,action)=>findings.push({level,title,detail,action});
+    const add=(level,title,detail,action,metadata={})=>findings.push({level,title,detail,action,source:metadata.source||"local",confidence:metadata.confidence||"محدودة",priorityScore:metadata.priorityScore??({critical:100,warning:70,info:35,ok:0}[level]||0),evidence:metadata.evidence||"مؤشر رصدي لا يثبت السبب الجذري."});
     if(!navigator.onLine){
-      add("critical","انقطاع اتصال هذا الجهاز","المتصفح يعلن أن الجهاز غير متصل بالإنترنت؛ لا يمكن استنتاج حالة خدمة Supabase من هذه الإشارة وحدها.","استعد اتصال الشبكة أولاً، ثم انتظر إعادة الاتصال التلقائية. لا تمسح التخزين المحلي.");
+      add("critical","انقطاع اتصال هذا الجهاز","المتصفح يعلن أن الجهاز غير متصل بالإنترنت؛ لا يمكن استنتاج حالة خدمة Supabase من هذه الإشارة وحدها.","استعد اتصال الشبكة أولاً، ثم انتظر إعادة الاتصال التلقائية. لا تمسح التخزين المحلي.",{source:"network",confidence:"مرتفعة لرصد انقطاع هذا الجهاز فقط",priorityScore:100,evidence:"navigator.onLine=false؛ لا يحدد ذلك حالة الخادم."});
     }else if(projectRealtimeStatus==="offline"||projectRealtimeStatus==="reconnecting"){
       const outage=projectRealtimeLastDisconnectAt?Math.max(0,Date.now()-projectRealtimeLastDisconnectAt):null;
-      add(outage!==null&&outage>120000?"warning":"info","قناة Realtime غير مستقرة","حالة القناة: "+projectRealtimeStatus+(outage!==null?"؛ مدة الانقطاع الحالية نحو "+Math.round(outage/1000)+" ثانية.":".")+" هذا يرجّح مشكلة قناة أو شبكة، لكنه لا يحدد السبب النهائي.","تحقق من اتصال الجهاز وجلسة الدخول، ثم راقب عودة القناة. تجنب إنشاء قنوات إضافية أو إعادة تحميل متكرر.");
+      add(outage!==null&&outage>120000?"warning":"info","قناة Realtime غير مستقرة","حالة القناة: "+projectRealtimeStatus+(outage!==null?"؛ مدة الانقطاع الحالية نحو "+Math.round(outage/1000)+" ثانية.":".")+" هذا يرجّح مشكلة قناة أو شبكة، لكنه لا يحدد السبب النهائي.","تحقق من اتصال الجهاز وجلسة الدخول، ثم راقب عودة القناة. تجنب إنشاء قنوات إضافية أو إعادة تحميل متكرر.",{source:"realtime",confidence:"مرتفعة لرصد حالة القناة؛ محدودة للسبب",priorityScore:projectRealtimeStatus==="offline"?85:65,evidence:"حالة قناة Realtime المحلية ومدة الانقطاع."});
     }
     if(projectReconcileFailureCount>=3){
       const error=String(projectReconcileLastError||"").toLowerCase();
@@ -1847,21 +1847,23 @@
       else if(/network|fetch|timeout|offline|connection/.test(error))likely="يرجح انقطاع الشبكة أو انتهاء مهلة الاتصال.";
       else if(/429|rate|too many/.test(error))likely="قد يكون هناك حد معدل طلبات مؤقت.";
       else if(/500|502|503|504|postgres|database|rpc/.test(error))likely="قد يكون الخلل في استجابة الخدمة أو قاعدة البيانات أو RPC.";
-      add("warning","فشل متكرر في فحص الاتساق","عدد الإخفاقات المتتالية: "+projectReconcileFailureCount+". "+likely,"تحقق من الجلسة والشبكة أولاً. إذا استمر الخطأ، راجع سجلات Supabase باستخدام وقت المحاولة؛ لا تعِد إرسال تغييرات قديمة يدوياً.");
+      add("warning","فشل متكرر في فحص الاتساق","عدد الإخفاقات المتتالية: "+projectReconcileFailureCount+". "+likely,"تحقق من الجلسة والشبكة أولاً. إذا استمر الخطأ، راجع سجلات Supabase باستخدام وقت المحاولة؛ لا تعِد إرسال تغييرات قديمة يدوياً.",{source:"reconciliation",confidence:"مرتفعة لوجود إخفاقات متكررة؛ محدودة لتحديد الفئة",priorityScore:80,evidence:"ثلاثة إخفاقات متتالية على الأقل؛ تصنيف رسالة الخطأ قرينة لا إثبات."});
     }
     const lastAttempt=projectReconcileLastAttemptAt?Date.parse(projectReconcileLastAttemptAt):null;
     if(projectReconcileTimer&&navigator.onLine&&document.visibilityState==="visible"&&!projectReconcileInProgress&&lastAttempt&&Date.now()-lastAttempt>130000){
-      add("warning","مؤقت فحص الاتساق قد يكون متوقفاً","لم يُسجل تنفيذ محاولة فحص حديثة رغم أن الصفحة ظاهرة والاتصال متاح.","اترك مراقب الاستعادة يعمل؛ إذا لم يعد الفحص، أعد تحميل الصفحة بعد التأكد من حفظ التعديلات المحلية.");
+      add("warning","مؤقت فحص الاتساق قد يكون متوقفاً","لم يُسجل تنفيذ محاولة فحص حديثة رغم أن الصفحة ظاهرة والاتصال متاح.","اترك مراقب الاستعادة يعمل؛ إذا لم يعد الفحص، أعد تحميل الصفحة بعد التأكد من حفظ التعديلات المحلية.",{source:"watchdog",confidence:"متوسطة",priorityScore:75,evidence:"تأخر المحاولة مع ظهور الصفحة وتوفر الاتصال."});
     }
     const latencyAlert=getAdminSyncLatencyAlert(readAdminSyncLatencyHistory());
     if(latencyAlert.state==="slow"){
-      add("warning","بطء في استجابة مؤشرات الصحة","متوسط آخر القياسات "+latencyAlert.recent+" ms مقابل خط أساس "+latencyAlert.baseline+" ms. القياس يشمل الشبكة والمعالجة وحجم الاستجابة.","قارن النتيجة عبر عدة فترات، وافحص الشبكة وزمن استجابة RPC. لا تعتبر البطء وحده دليلاً على خلل قاعدة البيانات.");
+      add("warning","بطء في استجابة مؤشرات الصحة","متوسط آخر القياسات "+latencyAlert.recent+" ms مقابل خط أساس "+latencyAlert.baseline+" ms. القياس يشمل الشبكة والمعالجة وحجم الاستجابة.","قارن النتيجة عبر عدة فترات، وافحص الشبكة وزمن استجابة RPC. لا تعتبر البطء وحده دليلاً على خلل قاعدة البيانات.",{source:"performance",confidence:"مرتفعة لرصد البطء؛ منخفضة لتحديد مصدره",priorityScore:55,evidence:"قياسات latency تشمل الشبكة والمعالجة وحجم الاستجابة."});
     }
     const degradation=getAdminSyncDegradationAlert();
     if(degradation.state==="degrading"){
-      add("warning","تدهور تدريجي في المؤشرات المجمعة",degradation.reasons.join(" "),"راجع اتجاه الإخفاقات والتعارضات والحسابات ذات النشاط القديم، ثم طابق أوقات الارتفاع مع سجل أحداث المزامنة قبل اتخاذ إجراء.");
+      add("warning","تدهور تدريجي في المؤشرات المجمعة",degradation.reasons.join(" "),"راجع اتجاه الإخفاقات والتعارضات والحسابات ذات النشاط القديم، ثم طابق أوقات الارتفاع مع سجل أحداث المزامنة قبل اتخاذ إجراء.",{source:"aggregate-trend",confidence:"متوسطة بعد اجتياز جودة العينات",priorityScore:68,evidence:"تدهور مستمر عبر عينات مجمعة؛ لا يحدد الحساب أو السبب الفردي."});
     }
-    if(!findings.length)add("ok","لم يظهر سبب محلي واضح","الاتصال المحلي وقناة Realtime وفحص الاتساق لا تعرض حالياً مؤشراً واضحاً ضمن البيانات المتاحة.","استمر في المراقبة. النتيجة لا تثبت سلامة جميع الأجهزة أو الخدمات.");
+    if(!findings.length)add("ok","لم يظهر سبب محلي واضح","الاتصال المحلي وقناة Realtime وفحص الاتساق لا تعرض حالياً مؤشراً واضحاً ضمن البيانات المتاحة.","استمر في المراقبة. النتيجة لا تثبت سلامة جميع الأجهزة أو الخدمات.",{source:"local-overview",confidence:"محدودة",priorityScore:0,evidence:"لم يظهر مؤشر محلي ضمن نطاق الفحوص الحالية فقط."});
+    const rank={critical:0,warning:1,info:2,ok:3};
+    findings.sort((a,b)=>rank[a.level]-rank[b.level]||b.priorityScore-a.priorityScore);
     return findings;
   }
 
@@ -2249,8 +2251,8 @@
       return;
     }
     const items=[];
-    const add=(level,title,detail,action)=>items.push({level,title,detail,action});
-    buildAdminSyncRootCauseAssessment().forEach(item=>add(item.level,item.title,item.detail,item.action));
+    const add=(level,title,detail,action)=>items.push({level,title,detail,action,source:"aggregate",confidence:"محدودة",priorityScore:({critical:100,warning:70,info:35,ok:0}[level]||0),evidence:"مؤشرات مجمعة خلال آخر 24 ساعة."});
+    buildAdminSyncRootCauseAssessment().forEach(item=>items.push(item));
     if(health){
       const events=Number(health.sync_events_24h||0);
       const failures=Number(health.sync_failures_24h||0);
@@ -2279,9 +2281,9 @@
     }
     if(items.length===0)add("info","بيانات التشخيص غير مكتملة","تعذر الحصول على مؤشرات كافية لإصدار تقييم.","أعد المحاولة وتأكد من الاتصال وقاعدة البيانات.");
     const rank={critical:0,warning:1,info:2,ok:3};
-    items.sort((x,y)=>rank[x.level]-rank[y.level]);
+    items.sort((x,y)=>rank[x.level]-rank[y.level]||(Number(y.priorityScore)||0)-(Number(x.priorityScore)||0));
     const labels={critical:"حرج",warning:"تحذير",info:"معلومة",ok:"سليم"};
-    list.innerHTML=items.map(item=>'<article class="admin-sync-diagnostic is-'+item.level+'"><div><span class="admin-sync-diagnostic-status">'+labels[item.level]+'</span><b>'+escapeHTML(item.title)+'</b><p>'+escapeHTML(item.detail)+'</p><small><strong>الإجراء المقترح:</strong> '+escapeHTML(item.action)+'</small></div></article>').join("");
+    list.innerHTML=items.map((item,index)=>'<article class="admin-sync-diagnostic is-'+item.level+'"><div><span class="admin-sync-diagnostic-status">'+labels[item.level]+'</span>'+(index===0&&item.level!=="ok"?'<span class="admin-sync-diagnostic-priority">أولوية الفحص الأولى</span>':'')+'<b>'+escapeHTML(item.title)+'</b><p>'+escapeHTML(item.detail)+'</p><small class="admin-sync-diagnostic-evidence"><strong>قوة الرصد:</strong> '+escapeHTML(item.confidence||"محدودة")+' · <strong>المصدر:</strong> '+escapeHTML(item.source||"غير محدد")+' · '+escapeHTML(item.evidence||"مؤشر إرشادي.")+'</small><small><strong>الإجراء المقترح:</strong> '+escapeHTML(item.action)+'</small></div></article>').join("");
     const critical=items.filter(item=>item.level==="critical").length;
     const warnings=items.filter(item=>item.level==="warning").length;
     if(feedback)feedback.textContent=critical?"التشخيص اكتشف "+critical.toLocaleString("ar-DZ")+" مؤشرات حرجة و"+warnings.toLocaleString("ar-DZ")+" تحذيرات. هذه توصيات إرشادية وليست إصلاحاً تلقائياً.":warnings?"التشخيص اكتشف "+warnings.toLocaleString("ar-DZ")+" تحذيرات تحتاج مراجعة.":"لم تظهر مؤشرات حرجة في البيانات المتاحة؛ راجع الملاحظات المعلوماتية أيضاً.";
