@@ -195,6 +195,7 @@
         row.append(date,track,score);trendRows.append(row);
       }
       trendPanel.append(trendRows);
+    }
     const pattern=buildSyncReviewPatternAssessment(history);
     const patternPanel=document.createElement("section");patternPanel.className="sync-review-pattern-assessment";patternPanel.setAttribute("aria-label","تحليل تكرار مؤشرات المزامنة");
     const patternHeading=document.createElement("h5");patternHeading.textContent="تمييز الإشارات العابرة عن المتكررة";
@@ -214,7 +215,6 @@
     }
     const patternNote=document.createElement("small");patternNote.textContent="يعتمد التصنيف على آخر "+pattern.sampleCount+" مراجعات فقط. الإشارة المحدودة لا تعني أن المشكلة انتهت، والمتكررة لا تثبت سببها؛ يلزم فحص يدوي قبل أي إصلاح.";
     patternPanel.append(patternNote);decisionPanel.append(patternPanel);
-    }
     const trendNote=document.createElement("small");trendNote.textContent="تُحسب كل نقطة باستخدام اللقطة المعنية وما سبقها فقط؛ عتبة التغير ±10 نقاط لتمييز الاتجاه. النتيجة وصفية وليست توقعاً إحصائياً.";
     trendPanel.append(trendNote);decisionPanel.append(trendPanel);
     const recommendations=[];
