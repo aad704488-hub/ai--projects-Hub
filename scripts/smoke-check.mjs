@@ -114,6 +114,16 @@ await check("Admin cloud activity monitor is aggregate-only and role-protected",
   assert.match(app, /const ADMIN_SYNC_LATENCY_HISTORY_KEY=/);
   assert.match(app, /function readAdminSyncLatencyHistory\(\)/);
   assert.match(app, /function renderAdminSyncLatencyHistory\(\)/);
+  assert.match(app, /function getAdminSyncLatencyAlert\(rows\)/);
+  assert.match(app, /rows\.length<9/);
+  assert.match(app, /rows\.slice\(-9,-3\)/);
+  assert.match(app, /rows\.slice\(-3\)/);
+  assert.match(app, /Math\.max\(800,baseline\*1\.75\)/);
+  assert.match(app, /consecutiveSlow&&recentAverage>=threshold/);
+  assert.match(app, /adminSyncLatencyAlert/);
+  assert.match(html, /id="adminSyncLatencyAlert"/);
+  assert.match(css, /\.admin-sync-latency-alert\[data-state="slow"\]/);
+
   assert.match(app, /function recordAdminSyncLatencySample\(ms\)/);
   assert.match(app, /function exportAdminSyncLatencyHistory\(\)/);
   assert.match(app, /ai-projects-hub-sync-latency\.csv/);
