@@ -44,6 +44,15 @@
         <button class="btn btn-ghost" id="syncNowBtn" type="button" hidden disabled>↻ مزامنة الآن</button>
         <button class="btn btn-ghost" id="signOutBtn" type="button" hidden>تسجيل الخروج</button>
       </section>
+      <section class="sync-health-panel" id="syncHealthPanel" hidden aria-label="حالة المزامنة">
+        <div class="sync-health-heading"><b>حالة المزامنة السحابية</b><span id="syncHealthState" role="status" aria-live="polite">بانتظار الاتصال</span></div>
+        <div class="sync-health-stats">
+          <div><small>المشاريع المحلية</small><strong id="syncLocalCount">0</strong></div>
+          <div><small>المشاريع المحذوفة</small><strong id="syncTrashCount">0</strong></div>
+          <div><small>التعارضات المفتوحة</small><strong id="syncConflictCount">0</strong></div>
+          <div><small>آخر مزامنة ناجحة</small><strong id="syncLastSuccess">لم تتم بعد</strong></div>
+        </div>
+      </section>
       <section class="notification-center" id="notificationCenter" hidden aria-label="مركز الإشعارات">
         <div class="notification-center-head">
           <div><h2>مركز الإشعارات <span id="notificationUnreadCount" class="notification-count" hidden>0</span></h2><p>تحديثات حسابك واشتراكك وحصة مشاريعك وإعلانات الإدارة.</p></div>
