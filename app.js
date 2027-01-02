@@ -26,7 +26,7 @@
   const SYNC_QUEUE_DEBOUNCE_MS=800;
   function syncQueueStorageKey(ownerId=authUser?.id){return KEY+":pending-sync-queue:"+ownerId;}
   function readSyncQueue(ownerId=authUser?.id){if(!ownerId)return [];try{const raw=JSON.parse(localStorage.getItem(syncQueueStorageKey(ownerId))||"[]");return Array.isArray(raw)?raw.filter(x=>typeof x==="string").slice(-200):[];}catch{return [];}}
-  function renderSyncQueue(){const count=$("syncQueueCount"),state=$("syncQueueState");if(!count||!state)return;const queue=readSyncQueue();count.textContent=String(queue.length);state.textContent=!authUser?"سجّل الدخول لتفعيل المزامنة":!navigator.onLine?"محفوظة محلياً — بانتظار الإنترنت":queue.length?"بانتظار الإرسال السحابي":"لا توجد تغييرات معلّقة";}
+  function renderSyncQueue(){const count=$("syncQueueCount"),state=$("syncQueueState");if(!count||!state)return;const queue=readSyncQueue(),retryOwnerMatches=Boolean(authUser&&syncRetryOwnerId===authUser.id),retryStopped=retryOwnerMatches&&syncRetryAttempt>=SYNC_RETRY_MAX_ATTEMPTS,retryScheduled=retryOwnerMatches&&Boolean(syncRetryTimer);count.textContent=String(queue.length);state.textContent=!authUser?"سجّل الدخول لتفعيل المزامنة":!navigator.onLine?"محفوظة محلياً — بانتظار الإنترنت":syncInProgress?"جارٍ فحص التغييرات ومزامنتها…":retryStopped?"توقفت المحاولات التلقائية بعد "+SYNC_RETRY_MAX_ATTEMPTS+" محاولات؛ أعد المحاولة يدوياً":retryScheduled?"إعادة المحاولة مجدولة ("+syncRetryAttempt+"/"+SYNC_RETRY_MAX_ATTEMPTS+")":queue.length?"بانتظار الإرسال السحابي":"لا توجد تغييرات معلّقة";}
   function enqueueSyncQueue(ids){if(!authUser)return;const current=readSyncQueue();const next=[...new Set([...current,...ids.map(String)])].slice(-200);try{localStorage.setItem(syncQueueStorageKey(),JSON.stringify(next));syncQueueRevision++;}catch(error){setAuthStatus("تعذر حفظ قائمة المزامنة على هذا الجهاز؛ بيانات المشاريع نفسها ما زالت محفوظة محلياً.",true);}renderSyncQueue();}
   function clearSyncQueue(ownerId,revision){if(!ownerId||revision!==syncQueueRevision)return;try{localStorage.removeItem(syncQueueStorageKey(ownerId));}catch{}renderSyncQueue();}
   function scheduleQueuedSync(){if(!authUser||!cloudReady||!navigator.onLine)return;if(syncQueueTimer)clearTimeout(syncQueueTimer);syncQueueTimer=setTimeout(()=>{syncQueueTimer=null;if(authUser&&cloudReady&&navigator.onLine)syncAllProjects().catch(()=>{});},SYNC_QUEUE_DEBOUNCE_MS);}
@@ -1640,7 +1640,7 @@
     setAuthStatus("فشلت المزامنة مؤقتاً؛ ستُعاد المحاولة تلقائياً ("+syncRetryAttempt+" من "+SYNC_RETRY_MAX_ATTEMPTS+").",true);
   }
   function resumeSyncRetry(){
-    if(!syncRetryOwnerId||syncRetryTimer||!authUser||authUser.id!==syncRetryOwnerId||!cloudReady||!navigator.onLine||document.visibilityState!=="visible")return;
+    if(!syncRetryOwnerId||syncRetryAttempt>=SYNC_RETRY_MAX_ATTEMPTS||syncRetryTimer||!authUser||authUser.id!==syncRetryOwnerId||!cloudReady||!navigator.onLine||document.visibilityState!=="visible")return;
     const ownerId=syncRetryOwnerId;
     syncRetryTimer=setTimeout(()=>{
       syncRetryTimer=null;
@@ -2668,6 +2668,8 @@
     if(!navigator.onLine){setAuthStatus("لا يوجد اتصال بالإنترنت. ستبقى التغييرات محفوظة محلياً.",true);return;}
     if(!cloudReady){setAuthStatus("الحساب ما زال يحمّل بياناته. حاول بعد لحظات.",true);return;}
     if(syncInProgress){syncPending=true;setAuthStatus("المزامنة جارية بالفعل؛ أُضيف طلبك إلى قائمة المزامنة.");return;}
+    clearSyncRetryState();
+    renderSyncQueue();
     button.disabled=true;
     button.textContent="جارٍ المزامنة...";
     try{
