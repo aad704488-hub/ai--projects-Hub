@@ -4,6 +4,7 @@
  * Run from the repository root: node scripts/smoke-check.mjs
  */
 import { readFile, readdir } from "node:fs/promises";
+import { resolve } from "node:path";
 import vm from "node:vm";
 import assert from "node:assert/strict";
 
@@ -38,7 +39,7 @@ await check("JavaScript files parse without syntax errors", () => {
 });
 
 await check("HTML contains no duplicate IDs", () => {
-  const ids = [...html.matchAll(/\\bid=["']([^"']+)["']/g)].map(match => match[1]);
+  const ids = [...html.matchAll(/\bid=["']([^"']+)["']/g)].map(match => match[1]);
   const duplicates = ids.filter((id, index) => ids.indexOf(id) !== index);
   assert.deepEqual([...new Set(duplicates)], [], "Duplicate IDs: " + [...new Set(duplicates)].join(", "));
 });
@@ -67,9 +68,9 @@ await check("Application handlers cover the visible activity and recycle-bin con
 });
 
 await check("Supabase browser configuration contains no privileged key", () => {
-  assert.match(config, /publishableKey\\s*:/);
+  assert.match(config, /publishableKey\s*:/);
   assert.doesNotMatch(config, /service_role|sb_secret_/i);
-  assert.doesNotMatch(config, /eyJ[A-Za-z0-9_-]{30,}\\./, "A JWT-like secret appears in browser config");
+  assert.doesNotMatch(config, /eyJ[A-Za-z0-9_-]{30,}\./, "A JWT-like secret appears in browser config");
 });
 
 await check("Security and cloud-recovery migrations are present", async () => {
@@ -90,5 +91,5 @@ await check("README documents local-only operation and avoids automatic deployme
   assert.match(readme, /لا تنفّذ نشر Netlify/);
 });
 
-console.log("\\n" + passed + " checks passed; " + failures.length + " failed.");
+console.log("\n" + passed + " checks passed; " + failures.length + " failed.");
 if (failures.length) process.exitCode = 1;
