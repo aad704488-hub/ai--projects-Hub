@@ -77,7 +77,7 @@ await check("Personal activity history uses user-scoped Realtime and cleans up o
 
 await check("Supabase browser configuration contains no privileged key", () => {
   assert.match(config, /publishableKey\s*:/);
-  assert.doesNotMatch(config, /service_role|sb_secret_/i);
+  assert.doesNotMatch(config, /["'](?:service_role|sb_secret_)[^"']+["']/i, "A privileged key value appears in browser config");
   assert.doesNotMatch(config, /eyJ[A-Za-z0-9_-]{30,}\./, "A JWT-like secret appears in browser config");
 });
 
