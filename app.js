@@ -969,6 +969,66 @@
     },60000);
   }
   const ADMIN_SYNC_LATENCY_HISTORY_KEY="aiProjectsHub.adminSyncLatencyHistory.v1";
+  const ADMIN_SYNC_LATENCY_ALERT_HISTORY_KEY="aiProjectsHub.adminSyncLatencyAlertHistory.v1";
+  const ADMIN_SYNC_LATENCY_ALERT_STATE_KEY="aiProjectsHub.adminSyncLatencyAlertState.v1";
+  function readAdminSyncLatencyAlertHistory(){
+    try{
+      const rows=JSON.parse(localStorage.getItem(ADMIN_SYNC_LATENCY_ALERT_HISTORY_KEY)||"[]");
+      return Array.isArray(rows)?rows.filter(row=>row&&Number.isFinite(row.at)&&["started","recovered"].includes(row.type)).slice(-30):[];
+    }catch{return [];}
+  }
+  function recordAdminSyncLatencyAlertTransition(alert,at=Date.now()){
+    if(!alert||!["slow","normal"].includes(alert.state))return;
+    try{
+      const previous=localStorage.getItem(ADMIN_SYNC_LATENCY_ALERT_STATE_KEY);
+      const next=alert.state;
+      if(next==="slow"&&previous!=="slow"){
+        const rows=readAdminSyncLatencyAlertHistory();
+        rows.push({at,type:"started",baseline:alert.baseline||0,recent:alert.recent||0});
+        localStorage.setItem(ADMIN_SYNC_LATENCY_ALERT_HISTORY_KEY,JSON.stringify(rows.slice(-30)));
+      }else if(next==="normal"&&previous==="slow"){
+        const rows=readAdminSyncLatencyAlertHistory();
+        rows.push({at,type:"recovered",baseline:alert.baseline||0,recent:alert.recent||0});
+        localStorage.setItem(ADMIN_SYNC_LATENCY_ALERT_HISTORY_KEY,JSON.stringify(rows.slice(-30)));
+      }
+      localStorage.setItem(ADMIN_SYNC_LATENCY_ALERT_STATE_KEY,next);
+    }catch{}
+    renderAdminSyncLatencyAlertHistory();
+  }
+  function renderAdminSyncLatencyAlertHistory(){
+    const list=$("adminSyncLatencyAlertHistory");
+    const summary=$("adminSyncLatencyAlertHistorySummary");
+    if(!list||!summary)return;
+    const rows=readAdminSyncLatencyAlertHistory().slice().reverse();
+    if(!rows.length){
+      list.innerHTML='<li class="admin-sync-alert-history-empty">لا توجد تنبيهات مسجلة على هذا المتصفح.</li>';
+      summary.textContent="سجل التنبيهات محلي؛ لا تتم مشاركته مع الخادم.";
+      return;
+    }
+    list.innerHTML=rows.map(row=>{
+      const started=row.type==="started";
+      const label=started?"بدأ رصد بطء مستمر":"تم رصد عودة الأداء إلى المستوى الطبيعي";
+      const time=new Date(row.at).toLocaleString("ar-DZ",{dateStyle:"medium",timeStyle:"short"});
+      return '<li data-state="'+(started?"slow":"recovered")+'"><strong>'+label+'</strong><span>'+escapeHTML(time)+'</span><small>خط الأساس: '+Math.round(row.baseline).toLocaleString("ar-DZ")+' ms · المتوسط المرصود: '+Math.round(row.recent).toLocaleString("ar-DZ")+' ms</small></li>';
+    }).join("");
+    summary.textContent=rows.length.toLocaleString("ar-DZ")+" أحداث محفوظة محلياً (آخر 30 حدثاً).";
+  }
+  function exportAdminSyncLatencyAlertHistory(){
+    if(!authUser||$("accountRole").textContent!=="مدير")return;
+    const rows=readAdminSyncLatencyAlertHistory();
+    if(!rows.length){
+      const summary=$("adminSyncLatencyAlertHistorySummary");
+      if(summary)summary.textContent="لا توجد تنبيهات لتصديرها حالياً.";
+      return;
+    }
+    const csv=[["التاريخ والوقت","الحدث","خط الأساس (ms)","متوسط القياسات (ms)"],...rows.map(row=>[new Date(row.at).toISOString(),row.type==="started"?"بدء البطء المستمر":"استعادة الأداء",String(row.baseline),String(row.recent)])]
+      .map(row=>row.map(value=>'"'+String(value).replace(/"/g,'""')+'"').join(",")).join("\r\n");
+    const blob=new Blob(["\uFEFF",csv],{type:"text/csv;charset=utf-8"});
+    const url=URL.createObjectURL(blob),link=document.createElement("a");
+    link.href=url;link.download="ai-projects-hub-sync-alerts.csv";
+    document.body.appendChild(link);link.click();link.remove();URL.revokeObjectURL(url);
+  }
+
   function readAdminSyncLatencyHistory(){
     try{
       const raw=localStorage.getItem(ADMIN_SYNC_LATENCY_HISTORY_KEY);
@@ -1011,6 +1071,7 @@
       else if(olderAvg-newerAvg>Math.max(30,olderAvg*0.2))trend="تحسن ملحوظ";
     }
     const alert=getAdminSyncLatencyAlert(rows);
+    recordAdminSyncLatencyAlertTransition(alert,rows.length?rows[rows.length-1].at:Date.now());
     const alertEl=$("adminSyncLatencyAlert");
     if(alertEl){
       alertEl.textContent=alert.message;
@@ -2860,6 +2921,7 @@
   $("refreshAdminDashboardBtn").addEventListener("click",()=>loadAdminDashboard().catch(e=>setAdminDashboardFeedback(e.message,true)));
   $("refreshAdminSyncHealthBtn").addEventListener("click",()=>loadAdminSyncHealth().catch(e=>{$("adminSyncHealthFeedback").textContent="تعذر تحديث المؤشرات: "+e.message;$("adminSyncHealthFeedback").classList.add("auth-error");}));
   $("exportAdminSyncLatencyHistoryBtn").addEventListener("click",exportAdminSyncLatencyHistory);
+  $("exportAdminSyncLatencyAlertHistoryBtn").addEventListener("click",exportAdminSyncLatencyAlertHistory);
   $("refreshAdminSyncAlertsBtn").addEventListener("click",()=>loadAdminSyncAlerts().catch(e=>setAdminSyncAlertsFeedback("تعذر تحديث التنبيهات: "+e.message,true)));
   $("runAdminSyncDiagnosticsBtn").addEventListener("click",()=>runAdminSyncDiagnostics());
   $("refreshAdminActivityBtn").addEventListener("click",()=>loadAdminActivityHistory().catch(e=>setAdminActivityFeedback(e.message,true)));
