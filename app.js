@@ -73,14 +73,29 @@
       const cloudById=new Map((rows||[]).filter(row=>row.data&&typeof row.data.id==="string").map(row=>[String(row.data.id),row]));
       const active=[],archived=[],missing=[];
       for(const id of orphanIds){const row=cloudById.get(id);if(!row)missing.push(id);else if(row.deleted_at)archived.push(id);else active.push(id);}
-      target.textContent="نتيجة المراجعة: "+active.length+" موجودة سحابياً ونشطة؛ "+archived.length+" موجودة في الأرشيف السحابي؛ "+missing.length+" غير موجودة في السجلات المحلية أو السحابية. لم تُجرَ أي تغييرات.";
+      const report={ownerId:owner.id,reviewedAt:new Date().toISOString(),total:orphanIds.length,activeCloud:active,archivedCloud:archived,missingEverywhere:missing,automaticChanges:0,readOnly:true};
+      target.textContent="نتيجة المراجعة: "+active.length+" موجودة سحابياً ونشطة؛ "+archived.length+" موجودة في الأرشيف السحابي؛ "+missing.length+" غير موجودة في السجلات المحلية أو السحابية. يمكنك تصدير التقرير للمراجعة؛ لم تُجرَ أي تغييرات.";
       target.dataset.reviewed="true";
-      target.dataset.summary=JSON.stringify({total:orphanIds.length,activeCloud:active.length,archivedCloud:archived.length,missingEverywhere:missing.length,automaticChanges:0});
+      target.dataset.report=JSON.stringify(report);
+      const exportButton=$("exportSyncQueueReviewBtn");if(exportButton)exportButton.disabled=false;
     }catch(error){
       if(!isCurrentSyncOwner(owner,ownerEpoch)||token!==syncQueueReviewToken)return;
       target.textContent="تعذرت المقارنة السحابية: "+String(error.message||"خطأ غير معروف")+". بقي الطابور دون تغيير.";
       target.dataset.reviewed="false";
+      delete target.dataset.report;
+      const exportButton=$("exportSyncQueueReviewBtn");if(exportButton)exportButton.disabled=true;
     }
+  }
+  function exportSyncQueueReviewReport(){
+    const target=$("syncQueueReviewResult");
+    if(!authUser||!target?.dataset.report)return;
+    let report;
+    try{report=JSON.parse(target.dataset.report);}catch{return;}
+    if(report.ownerId!==authUser.id||report.readOnly!==true)return;
+    const blob=new Blob([JSON.stringify(report,null,2)],{type:"application/json;charset=utf-8"});
+    const url=URL.createObjectURL(blob),link=document.createElement("a");
+    link.href=url;link.download="ai-projects-hub-sync-queue-review.json";
+    document.body.appendChild(link);link.click();link.remove();URL.revokeObjectURL(url);
   }
   function enqueueSyncQueue(ids){if(!authUser)return;const current=readSyncQueue();const next=[...new Set([...current,...ids.map(String)])].slice(-200);try{localStorage.setItem(syncQueueStorageKey(),JSON.stringify(next));syncQueueRevision++;}catch(error){setAuthStatus("تعذر حفظ قائمة المزامنة على هذا الجهاز؛ بيانات المشاريع نفسها ما زالت محفوظة محلياً.",true);}renderSyncQueue();}
   function clearSyncQueue(ownerId,revision){if(!ownerId||revision!==syncQueueRevision)return;try{localStorage.removeItem(syncQueueStorageKey(ownerId));}catch{}renderSyncQueue();}
@@ -3755,6 +3770,7 @@
   $("resetPasswordBtn").addEventListener("click",()=>sendPasswordReset().catch(e=>setAccountFeedback(e.message,true)));
   $("refreshSyncMonitorBtn").addEventListener("click",()=>loadSyncMonitorEvents().catch(e=>{$("syncMonitorRealtimeStatus").textContent="تعذر تحديث السجل: "+e.message;}));
   $("reviewSyncQueueBtn").addEventListener("click",()=>reviewOrphanedSyncQueue());
+  $("exportSyncQueueReviewBtn").addEventListener("click",exportSyncQueueReviewReport);
   $("syncMonitorFilters").addEventListener("click",event=>{
     const button=event.target.closest("[data-sync-monitor-filter]");
     if(!button||!Object.hasOwn(syncMonitorFilterTypes,button.dataset.syncMonitorFilter))return;
