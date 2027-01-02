@@ -53,6 +53,12 @@
           <div><small>آخر مزامنة ناجحة</small><strong id="syncLastSuccess">لم تتم بعد</strong></div>
         </div>
       </section>
+      <section class="sync-monitor-panel" id="syncMonitorPanel" hidden aria-label="سجل مراقبة المزامنة">
+        <div class="sync-monitor-heading"><div><h2>مركز مراقبة المزامنة</h2><p>سجل سحابي لأحداث النجاح والفشل والتعارض وانقطاع الاتصال.</p></div><button class="btn btn-ghost" id="refreshSyncMonitorBtn" type="button">تحديث السجل</button></div>
+        <p id="syncMonitorSummary" class="sync-monitor-summary">جارٍ تحميل سجل المزامنة...</p>
+        <p id="syncMonitorRealtimeStatus" class="sync-monitor-realtime" role="status" aria-live="polite">جارٍ الاتصال بالسجل الفوري...</p>
+        <div id="syncMonitorEventsList" class="sync-monitor-events"><p class="activity-empty">جارٍ تحميل الأحداث...</p></div>
+      </section>
       <section class="notification-center" id="notificationCenter" hidden aria-label="مركز الإشعارات">
         <div class="notification-center-head">
           <div><h2>مركز الإشعارات <span id="notificationUnreadCount" class="notification-count" hidden>0</span></h2><p>تحديثات حسابك واشتراكك وحصة مشاريعك وإعلانات الإدارة.</p></div>
