@@ -561,6 +561,18 @@ await check("Project Realtime diagnostics and network recovery are wired", () =>
   assert.ok(realtimeBody.indexOf("startProjectReconciliation(ownerId)") < realtimeBody.indexOf("supabaseClient.channel("), "Reconciliation must start even if Realtime subscription fails");
 });
 
+await check("Sync monitor event details are safely rendered and provide event-specific guidance", () => {
+  assert.match(app, /data-open-sync-event=/);
+  assert.match(app, /syncMonitorRows\.find\(item=>String\(item\.id\)===button\.dataset\.openSyncEvent\)/);
+  assert.match(app, /syncEventDetailMessage"\)\.textContent=row\.message/);
+  assert.match(app, /syncEventDetailGuidance"\)\.textContent=guidance\[row\.event_type\]/);
+  assert.match(app, /syncEventDetailDialog"\)\.showModal\(\)/);
+  assert.match(html, /id="syncEventDetailDialog"/);
+  assert.match(html, /id="syncEventDetailMessage"/);
+  assert.match(html, /لا تعرض محتوى المشاريع أو مفاتيح الحساب/);
+  assert.match(css, /\.sync-event-detail-list/);
+});
+
 await check("Sync monitor event filters update the visible timeline and retain accessible selection state", () => {
   assert.match(app, /let syncMonitorFilter="all"/);
   assert.match(app, /const syncMonitorFilterTypes=/);
