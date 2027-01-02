@@ -167,3 +167,6 @@ HTML5 · CSS3 · Vanilla JavaScript · Local Storage · Supabase JS v2
 
 - Optional daily and weekly schedules are user-controlled. Supabase pg_cron checks opted-in active accounts daily at 02:15 UTC (03:15 Algeria time); weekly snapshots are created on Sundays.
 - Retention is 14 daily, 8 weekly, and 10 manual snapshots per account. The scheduler is database-side and does not require publishing the frontend or exposing service-role credentials.
+
+- Each account backup stores a server-generated MD5 integrity fingerprint and measured JSONB size. Before restore, the database recomputes both and rejects a damaged or inconsistent snapshot.
+- The account backup center offers an explicit integrity check and a private owner-scoped event history for creation, verification, and restore outcomes. The audit table is read-only to authenticated clients; writes are performed by guarded database functions.
