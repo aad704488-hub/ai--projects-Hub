@@ -1818,15 +1818,24 @@
   }
   const CONFLICT_SENSITIVE_KEY=/(?:secret|token|password|passwd|api[_-]?key|private[_-]?key|access[_-]?key|credential|authorization|cookie|session)/i;
   const CONFLICT_INTERNAL_KEYS=new Set(["id","_cloudVersion","user_id","created_at","updated_at"]);
+  function containsSensitiveConflictData(value){
+    if(!value||typeof value!=="object")return false;
+    return Object.entries(value).some(([key,child])=>CONFLICT_SENSITIVE_KEY.test(key)||containsSensitiveConflictData(child));
+  }
+  function sanitizeConflictData(value){
+    if(Array.isArray(value))return value.map(sanitizeConflictData);
+    if(!value||typeof value!=="object")return value;
+    return Object.fromEntries(Object.entries(value).filter(([key])=>!CONFLICT_SENSITIVE_KEY.test(key)).map(([key,child])=>[key,sanitizeConflictData(child)]));
+  }
   function conflictMergeableKeys(local,cloud){
     return [...new Set([...Object.keys(local||{}),...Object.keys(cloud||{})])]
-      .filter(key=>!CONFLICT_INTERNAL_KEYS.has(key)&&!CONFLICT_SENSITIVE_KEY.test(key))
+      .filter(key=>!CONFLICT_INTERNAL_KEYS.has(key)&&!CONFLICT_SENSITIVE_KEY.test(key)&&!containsSensitiveConflictData(local?.[key])&&!containsSensitiveConflictData(cloud?.[key]))
       .sort((a,b)=>a.localeCompare(b,"ar"));
   }
   function conflictValueLabel(value){
     if(value===undefined)return "غير موجود";
     if(value===null)return "null";
-    const raw=typeof value==="string"?value:JSON.stringify(value);
+    const safe=sanitizeConflictData(value),raw=typeof safe==="string"?safe:JSON.stringify(safe);
     return String(raw).length>240?String(raw).slice(0,237)+"…":String(raw);
   }
   function renderSyncConflicts(){
@@ -1840,7 +1849,7 @@
         const localValue=conflictValueLabel(local[key]),cloudValue=conflictValueLabel(cloud[key]);
         return '<div class="conflict-merge-row"><div><b>'+escapeHTML(key)+'</b><small>محلي: '+escapeHTML(localValue)+'</small><small>سحابي: '+escapeHTML(cloudValue)+'</small></div><label>اعتماد <select data-merge-choice data-conflict-id="'+escapeHTML(item.id)+'" data-merge-key="'+escapeHTML(key)+'"><option value="cloud">السحابي</option><option value="local">المحلي</option></select></label></div>';
       }).join("");
-      return '<article class="conflict-card" data-conflict-card="'+escapeHTML(item.id)+'"><header><div><b>'+escapeHTML(local.name||cloud.name||"مشروع")+'</b><small>'+escapeHTML(item.reason||"تعارض إصدار")+' · إصدار السحابة '+escapeHTML(String(item.cloudVersion))+(tombstone?' · المشروع محذوف سحابياً':'')+'</small></div></header><div class="conflict-columns"><section><h4>النسخة المحلية</h4>'+fields(local)+'</section><section><h4>النسخة السحابية</h4>'+fields(cloud)+'</section></div><details><summary>عرض البيانات الكاملة (مع إخفاء الحقول الحساسة)</summary><div class="conflict-columns"><pre>'+escapeHTML(JSON.stringify(Object.fromEntries(Object.entries(local).filter(([k])=>!CONFLICT_SENSITIVE_KEY.test(k))),null,2))+'</pre><pre>'+escapeHTML(JSON.stringify(Object.fromEntries(Object.entries(cloud).filter(([k])=>!CONFLICT_SENSITIVE_KEY.test(k))),null,2))+'</pre></div></details>'+(tombstone?'<p class="conflict-merge-note">لا يمكن دمج مشروع محذوف سحابياً. استعده من سلة المحذوفات أو راجع حالة الحذف أولاً.</p>':'<section class="conflict-merge"><h4>دمج مخصص حسب الحقول</h4><p>اختر مصدر كل حقل. الافتراضي هو السحابي؛ لن تُحفظ أي تغييرات قبل ضغط زر التأكيد.</p>'+mergeRows+'<footer><button class="btn btn-primary" type="button" data-merge-conflict="'+escapeHTML(item.id)+'">معاينة الدمج ثم الحفظ</button></footer></section>')+'<footer><button class="btn btn-ghost" type="button" data-keep-cloud="'+escapeHTML(item.id)+'">الاحتفاظ بالسحابية</button><button class="btn btn-primary" type="button" data-keep-local="'+escapeHTML(item.id)+'">الاحتفاظ بالمحلية</button></footer></article>';
+      return '<article class="conflict-card" data-conflict-card="'+escapeHTML(item.id)+'"><header><div><b>'+escapeHTML(local.name||cloud.name||"مشروع")+'</b><small>'+escapeHTML(item.reason||"تعارض إصدار")+' · إصدار السحابة '+escapeHTML(String(item.cloudVersion))+(tombstone?' · المشروع محذوف سحابياً':'')+'</small></div></header><div class="conflict-columns"><section><h4>النسخة المحلية</h4>'+fields(local)+'</section><section><h4>النسخة السحابية</h4>'+fields(cloud)+'</section></div><details><summary>عرض البيانات الكاملة (مع إخفاء الحقول الحساسة)</summary><div class="conflict-columns"><pre>'+escapeHTML(JSON.stringify(sanitizeConflictData(local),null,2))+'</pre><pre>'+escapeHTML(JSON.stringify(sanitizeConflictData(cloud),null,2))+'</pre></div></details>'+(tombstone?'<p class="conflict-merge-note">لا يمكن دمج مشروع محذوف سحابياً. استعده من سلة المحذوفات أو راجع حالة الحذف أولاً.</p>':'<section class="conflict-merge"><h4>دمج مخصص حسب الحقول</h4><p>اختر مصدر كل حقل. الافتراضي هو السحابي؛ لن تُحفظ أي تغييرات قبل ضغط زر التأكيد.</p>'+mergeRows+'<footer><button class="btn btn-primary" type="button" data-merge-conflict="'+escapeHTML(item.id)+'">معاينة الدمج ثم الحفظ</button></footer></section>')+'<footer><button class="btn btn-ghost" type="button" data-keep-cloud="'+escapeHTML(item.id)+'">الاحتفاظ بالسحابية</button><button class="btn btn-primary" type="button" data-keep-local="'+escapeHTML(item.id)+'">الاحتفاظ بالمحلية</button></footer></article>';
     }).join(""):'<div class="trash-empty">لا توجد تعارضات معلّقة.</div>';
   }
   async function resolveSyncConflict(id,choice,mergeChoices={}){
