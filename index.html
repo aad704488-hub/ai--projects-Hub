@@ -249,6 +249,12 @@
               <div class="admin-sync-subheading"><div><h4>التقرير الدوري ومقارنة الفترات</h4><span>مقارنة عدد القرارات واتجاه الموافقات والرفض والمخاطر</span></div><div class="admin-sync-period-actions"><label>الفترة<select id="adminSyncDecisionPeriod"><option value="7">آخر 7 أيام</option><option value="30" selected>آخر 30 يوماً</option><option value="90">آخر 90 يوماً</option></select></label><button class="btn btn-ghost" id="exportAdminSyncDecisionPeriodReportBtn" type="button">تصدير التقرير JSON</button></div></div>
               <div id="adminSyncDecisionPeriodReport" aria-live="polite"><p class="admin-sync-diagnostic-empty">سيتم بناء التقرير من القرارات المحمّلة.</p></div>
               <div id="adminSyncDecisionRiskAlert" class="admin-sync-decision-risk-alert" data-state="insufficient" role="status" aria-live="polite"><strong>بيانات غير كافية</strong><p>سيظهر التنبيه بعد تحميل سجل القرارات.</p></div>
+              <section class="admin-sync-unified-alerts" aria-labelledby="adminSyncUnifiedAlertsTitle">
+                <header><div><h3 id="adminSyncUnifiedAlertsTitle">مركز التنبيهات الموحد</h3><p>يجمع إشارات المزامنة وقرارات التدقيق في عرض واحد.</p></div><button id="exportAdminSyncUnifiedAlertHistoryBtn" type="button" class="secondary-button">تصدير سجل الانتقالات CSV</button></header>
+                <div id="adminSyncUnifiedAlerts" data-state="normal" role="status" aria-live="polite"><p>بانتظار تحميل بيانات التشخيص.</p></div>
+                <p id="adminSyncUnifiedAlertSummary" class="admin-sync-diagnostic-note">لا توجد انتقالات مسجلة.</p>
+                <ol id="adminSyncUnifiedAlertHistory" class="admin-sync-unified-alert-history"><li>سيظهر سجل انتقالات الحالات هنا.</li></ol>
+              </section>
             </section>
             <div class="admin-sync-decision-filters" aria-label="عوامل تصفية سجل القرارات">
               <label>نوع القرار<select id="adminSyncDecisionFilter"><option value="all">كل القرارات</option><option value="approved">الموافقات</option><option value="rejected">الرفض</option></select></label>
