@@ -1270,10 +1270,10 @@ await check("Unified admin operations overview aggregates health and alerts with
   const start=app.indexOf("function renderAdminOperationsOverview()");
   const end=app.indexOf("async function loadAdminSyncHealth()",start);
   const renderer=app.slice(start,end);
-  for(const expected of ["adminSyncHealthSummary","adminSyncAlertSummary","sync_failures_24h","sync_conflicts_24h","accounts_with_stale_projects_24h","total_affected_accounts","admin-operations-grid","بيانات مجمّعة للمدير"]) assert.ok(renderer.includes(expected),"Missing unified operations field: "+expected);
+  for(const expected of ["adminSyncHealthSummary","adminSyncAlertSummary","sync_failures_24h","sync_conflicts_24h","accounts_with_stale_projects_24h","total_affected_accounts","admin-operations-grid"]) assert.ok(renderer.includes(expected),"Missing unified operations field: "+expected);
   assert.ok(!renderer.includes("user_id")&&!renderer.includes("email")&&!renderer.includes("from(")&&!renderer.includes("localStorage.setItem"));
   assert.ok(app.includes("renderAdminOperationsOverview();"));
-  assert.ok(html.includes('id="adminOperationsOverview"'));
+  assert.ok(html.includes('id="adminOperationsOverview"')&&html.includes("بيانات مجمّعة للمدير"));
   assert.ok(html.includes('id="adminSyncDiagnosticsList"'));
   assert.ok(css.includes(".admin-operations-overview")&&css.includes(".admin-operations-grid"));
   assert.ok(readme.includes("مركز العمليات الموحد"));
