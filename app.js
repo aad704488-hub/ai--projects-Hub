@@ -93,6 +93,24 @@
     const direction=delta>=10?"worsening":delta<=-10?"improving":"stable";
     return {direction,label:direction==="worsening"?"تفاقم المخاطر":direction==="improving"?"تحسن المخاطر":"استقرار نسبي",delta,points,sampleCount:points.length};
   }
+  function buildSyncReviewPatternAssessment(history){
+    const samples=Array.isArray(history)?history.slice(0,5):[];
+    if(!samples.length)return {sampleCount:0,findings:[],summary:"لا توجد مراجعات كافية للتحليل."};
+    const findings=[];
+    const missingReviews=samples.filter(item=>(Number(item.missingCount)||0)>0).length;
+    if(missingReviews>0)findings.push({key:"missing",label:"المراجع المصنفة مفقودة",occurrences:missingReviews,kind:missingReviews>=2?"persistent":"isolated",detail:missingReviews>=2?"ظهرت في "+missingReviews+" مراجعات؛ النمط متكرر ويحتاج تحققاً يدوياً.":"ظهرت في مراجعة واحدة فقط ضمن العينة؛ قد تكون حالة عابرة، ولا يثبت ذلك أنها حُلّت."});
+    let surgeReviews=0;
+    for(let index=0;index<samples.length-1;index++){
+      const current=Math.max(0,Number(samples[index].total)||0),older=Math.max(0,Number(samples[index+1].total)||0);
+      if(current-older>=Math.max(3,Math.ceil(Math.max(1,older)*0.5)))surgeReviews++;
+    }
+    if(surgeReviews>0)findings.push({key:"surge",label:"قفزات إجمالي المراجع اليتيمة",occurrences:surgeReviews,kind:surgeReviews>=2?"persistent":"isolated",detail:surgeReviews>=2?"سُجلت قفزات ملحوظة في "+surgeReviews+" مقارنات متتالية؛ راجع اكتمال القراءات وحالة الاتصال.":"ظهرت قفزة واحدة فقط؛ أعد المراجعة قبل اعتبارها مشكلة مستمرة."});
+    const transitionReviews=samples.filter(item=>{const changes=item.changes||{};return (Number(changes.statusChanged)||0)+(Number(changes.appeared)||0)+(Number(changes.disappeared)||0)>0;}).length;
+    const transitionTotal=samples.reduce((sum,item)=>{const changes=item.changes||{};return sum+(Number(changes.statusChanged)||0)+(Number(changes.appeared)||0)+(Number(changes.disappeared)||0);},0);
+    if(transitionTotal>0)findings.push({key:"transitions",label:"انتقالات حالات المراجع",occurrences:transitionReviews,kind:transitionReviews>=3||transitionTotal>=5?"persistent":"isolated",detail:transitionReviews>=3||transitionTotal>=5?"التغييرات متكررة عبر "+transitionReviews+" مراجعات وبإجمالي "+transitionTotal+" انتقالات.":"التغييرات محدودة في العينة الحالية ("+transitionTotal+" انتقالات)."});
+    const persistentCount=findings.filter(item=>item.kind==="persistent").length;
+    return {sampleCount:samples.length,findings,summary:persistentCount?"ظهرت "+persistentCount+" إشارات متكررة تحتاج مراجعة.":findings.length?"الإشارات الحالية محدودة؛ لا تكفي وحدها لإثبات استمرار المشكلة.":"لم تظهر إشارات ضمن العتبات المحددة في هذه العينة.",persistentCount};
+  }
   function renderSyncQueueReviewAnalytics(){
     const target=$("syncQueueReviewAnalytics");if(!target)return;
     target.replaceChildren();
@@ -177,6 +195,25 @@
         row.append(date,track,score);trendRows.append(row);
       }
       trendPanel.append(trendRows);
+    const pattern=buildSyncReviewPatternAssessment(history);
+    const patternPanel=document.createElement("section");patternPanel.className="sync-review-pattern-assessment";patternPanel.setAttribute("aria-label","تحليل تكرار مؤشرات المزامنة");
+    const patternHeading=document.createElement("h5");patternHeading.textContent="تمييز الإشارات العابرة عن المتكررة";
+    const patternSummary=document.createElement("p");patternSummary.className="sync-review-pattern-summary";patternSummary.textContent=pattern.summary;
+    patternPanel.append(patternHeading,patternSummary);
+    if(pattern.findings.length){
+      const patternList=document.createElement("div");patternList.className="sync-review-pattern-list";
+      for(const finding of pattern.findings){
+        const item=document.createElement("article");item.className="sync-review-pattern-item is-"+finding.kind;
+        const title=document.createElement("strong");title.textContent=finding.label+" — "+(finding.kind==="persistent"?"متكرر":"محدود/قد يكون عابراً");
+        const detail=document.createElement("p");detail.textContent=finding.detail;
+        item.append(title,detail);patternList.append(item);
+      }
+      patternPanel.append(patternList);
+    }else{
+      const calm=document.createElement("p");calm.textContent="لا توجد إشارات تتجاوز عتبات الكشف الحالية.";patternPanel.append(calm);
+    }
+    const patternNote=document.createElement("small");patternNote.textContent="يعتمد التصنيف على آخر "+pattern.sampleCount+" مراجعات فقط. الإشارة المحدودة لا تعني أن المشكلة انتهت، والمتكررة لا تثبت سببها؛ يلزم فحص يدوي قبل أي إصلاح.";
+    patternPanel.append(patternNote);decisionPanel.append(patternPanel);
     }
     const trendNote=document.createElement("small");trendNote.textContent="تُحسب كل نقطة باستخدام اللقطة المعنية وما سبقها فقط؛ عتبة التغير ±10 نقاط لتمييز الاتجاه. النتيجة وصفية وليست توقعاً إحصائياً.";
     trendPanel.append(trendNote);decisionPanel.append(trendPanel);
