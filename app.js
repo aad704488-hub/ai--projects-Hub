@@ -972,8 +972,13 @@
     if(!authUser||!supabaseClient||$("accountRole").textContent!=="مدير")return;
     const feedback=$("adminSyncHealthFeedback");
     if(feedback){feedback.textContent="جارٍ تحديث مؤشرات النشاط السحابي...";feedback.classList.remove("auth-error");}
+    const latencyStartedAt=performance.now();
+    const latencyEl=$("adminSyncHealthLatency");
+    if(latencyEl)latencyEl.textContent="جارٍ القياس…";
     const {data,error}=await supabaseClient.rpc("admin_sync_health_overview");
-    if(error)throw error;
+    const roundTripMs=Math.max(0,Math.round(performance.now()-latencyStartedAt));
+    if(error){if(latencyEl)latencyEl.textContent="تعذر القياس";throw error;}
+    if(latencyEl)latencyEl.textContent=roundTripMs.toLocaleString("ar-DZ")+" ms";
     const summary=data||{};
     adminSyncHealthSummary=summary;
     const values={
