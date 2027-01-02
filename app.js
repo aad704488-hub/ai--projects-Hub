@@ -899,6 +899,7 @@
     }finally{button.disabled=false;}
   }
   $("restoreAccountBackupProjectBtn").addEventListener("click",restoreAccountBackupProject);
+  $("closeAccountBackupProjectRestoreBtn").addEventListener("click",()=>$("accountBackupProjectRestoreDialog").close());
   $("accountBackupBtn").addEventListener("click",()=>{
     if(!authUser||!supabaseClient){setAuthStatus("سجّل الدخول لإدارة النسخ السحابية.",true);return;}
     $("accountBackupsDialog").showModal();setAccountBackupFeedback("");$("backupScheduleFeedback").textContent="";Promise.all([loadAccountBackups(),loadAccountBackupSettings(),loadAccountBackupEvents()]).catch(error=>setAccountBackupFeedback(error.message,true));
