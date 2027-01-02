@@ -1238,6 +1238,17 @@ await check("Sync review priority trend compares bounded historical scores witho
   assert.ok(css.includes(".sync-review-priority-trend-row")&&readme.includes("اتجاه درجة المخاطر"));
 });
 
+await check("Sync review pattern assessment separates isolated and recurring signals", () => {
+  const start=app.indexOf("function buildSyncReviewPatternAssessment(history)");
+  const end=app.indexOf("function renderSyncQueueReviewAnalytics()",start);
+  const analyzer=app.slice(start,end);
+  for(const expected of ["samples.slice(0,5)","missingReviews>=2","surgeReviews>=2","transitionReviews>=3","kind:\"persistent\"","kind:\"isolated\""]) assert.ok(analyzer.includes(expected),"Missing recurrence rule: "+expected);
+  assert.ok(!analyzer.includes("supabaseClient")&&!analyzer.includes("localStorage")&&!analyzer.includes(".from("));
+  const rs=app.indexOf("function renderSyncQueueReviewAnalytics()"),re=app.indexOf("function renderSyncQueueReviewHistory()",rs),render=app.slice(rs,re);
+  assert.ok(render.includes("buildSyncReviewPatternAssessment(history)")&&render.includes("sync-review-pattern-assessment"));
+  assert.ok(css.includes(".sync-review-pattern-item.is-persistent")&&readme.includes("تمييز الإشارات العابرة"));
+});
+
 await check("Sync repair decisions use a central append-only admin audit table with RLS", () => {
   for (const expected of [
     'from("admin_sync_repair_decisions")',
