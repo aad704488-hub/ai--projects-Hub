@@ -2242,7 +2242,7 @@
       if(!authUser||authUser.id!==ownerId)return;
       const localNow=currentLocalBackupProject(selectedBackupProjectId);
       if(syncQueueRevision!==queueRevisionAtStart||readSyncQueue(ownerId).length||backupProjectFingerprint(localNow)!==localFingerprintAtStart){
-        if(localNow)recordSyncConflict(localNow,{id:selectedBackupProjectId,data:row.data,version:row.version},"تغيّرت البيانات المحلية أو قائمة المزامنة أثناء استعادة النسخة السحابية؛ احتُفظ بالتعديل المحلي للمراجعة ولم يُستبدل محلياً.");
+        if(localNow?.data)recordSyncConflict({...localNow.data,id:selectedBackupProjectId},{id:selectedBackupProjectId,data:row.data,version:row.version},"تغيّرت البيانات المحلية أو قائمة المزامنة أثناء استعادة النسخة السحابية؛ احتُفظ بالتعديل المحلي للمراجعة ولم يُستبدل محلياً.");
         $("accountBackupProjectFeedback").textContent="اكتملت الاستعادة السحابية، لكن حدث تعديل محلي أثناءها. احتفظنا بالتعديل المحلي وسجلنا تعارضاً؛ راجعه قبل أي مزامنة.";
         selectedBackupProjectId=null;selectedBackupProjectStateToken=null;selectedBackupProjectLocalFingerprint=null;
         renderSyncConflicts();renderSyncHealth();
