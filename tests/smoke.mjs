@@ -75,7 +75,7 @@ assert.match(app, /if\(!isCurrentSyncOwner\(owner,ownerEpoch\)\)return/);
 assert.match(app, /localStorage\.setItem\(KEY\+":user:"\+owner\.id,JSON\.stringify\(projects\)\)/, "A stale sync must never write into the newly selected account storage scope");
 assert.match(app, /const ownerId=authUser\.id,ownerEpoch=syncOwnerEpoch;syncQueueTimer=setTimeout/);
 assert.match(app, /authUser\?\.id===ownerId&&syncOwnerEpoch===ownerEpoch&&cloudReady/);
-assert.match(app, /const owner=authUser,ownerEpoch=syncOwnerEpoch;[\s\S]*?if\(!isCurrentSyncOwner\(owner,ownerEpoch\)\)return;[\s\S]*?async function refreshProjectsFromRealtime/);
+assert.match(app, /async function refreshProjectsFromRealtime\(ownerId\)\{[\s\S]*?const owner=authUser,ownerEpoch=syncOwnerEpoch;[\s\S]*?if\(!isCurrentSyncOwner\(owner,ownerEpoch\)\)return;/);
 assert.match(app, /localStorage\.setItem\(KEY\+":user:"\+owner\.id,JSON\.stringify\(projects\)\)/);
 assert.match(app, /let projectReconcileRunToken = 0/);
 assert.match(app, /runToken===projectReconcileRunToken/);
