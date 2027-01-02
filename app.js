@@ -37,6 +37,8 @@
   let cloudReady = false;
   let adminUsersCache = [];
   let adminSyncHealthRefreshTimer = null;
+  let adminSyncHealthSummary = null;
+  let adminSyncAlertSummary = null;
   let adminActivityRows = [];
   let accountActivityRows = [];
   let accountActivityChannel = null;
@@ -925,6 +927,7 @@
     const {data,error}=await supabaseClient.rpc("admin_sync_health_overview");
     if(error)throw error;
     const summary=data||{};
+    adminSyncHealthSummary=summary;
     const values={
       adminSyncActiveUsers:summary.active_users,
       adminSyncActiveProjects:summary.active_projects,
@@ -944,6 +947,7 @@
     const last=$("adminSyncLastUpdate");
     if(last)last.textContent=summary.last_cloud_update_at?new Date(summary.last_cloud_update_at).toLocaleString("ar-DZ",{dateStyle:"medium",timeStyle:"short"}):"لا توجد تحديثات مسجلة";
     if(feedback)feedback.textContent="تم تحديث المؤشرات المجمّعة. وقت إنشاء التقرير: "+(summary.generated_at?new Date(summary.generated_at).toLocaleString("ar-DZ",{dateStyle:"medium",timeStyle:"short"}):"الآن")+".";
+    renderAdminSyncDiagnostics();
   }
   function setAdminSyncAlertsFeedback(message,isError=false){
     const el=$("adminSyncAlertsFeedback");
@@ -955,6 +959,7 @@
     const {data,error}=await supabaseClient.rpc("admin_sync_alerts_overview");
     if(error)throw error;
     const summary=data||{};
+    adminSyncAlertSummary=summary;
     const alerts=Array.isArray(summary.alerts)?summary.alerts:[];
     const labels={
       repeated_failures:{title:"تكرار فشل المزامنة",description:"ثلاث محاولات فاشلة أو أكثر للحساب خلال 30 دقيقة."},
@@ -970,6 +975,64 @@
     }).join(""):'<p class="admin-sync-alert-empty">لا توجد أنماط أعطال تستدعي التنبيه حالياً.</p>';
     const generated=summary.generated_at?new Date(summary.generated_at).toLocaleString("ar-DZ",{dateStyle:"medium",timeStyle:"short"}):"الآن";
     setAdminSyncAlertsFeedback("اكتمل التحليل: "+Number(summary.total_alert_types||0).toLocaleString("ar-DZ")+" أنواع تنبيه، و"+Number(summary.total_affected_accounts||0).toLocaleString("ar-DZ")+" حالات حساب مجمّعة. آخر تحليل: "+generated+".");
+    renderAdminSyncDiagnostics();
+  }
+  function renderAdminSyncDiagnostics(){
+    const list=$("adminSyncDiagnosticsList");
+    const feedback=$("adminSyncDiagnosticsFeedback");
+    if(!list)return;
+    const health=adminSyncHealthSummary;
+    const alertSummary=adminSyncAlertSummary;
+    if(!health&&!alertSummary){
+      list.innerHTML='<p class="admin-sync-diagnostic-empty">شغّل التشخيص لتحميل مؤشرات الصحة والتنبيهات.</p>';
+      if(feedback)feedback.textContent="لم يبدأ التشخيص بعد.";
+      return;
+    }
+    const items=[];
+    const add=(level,title,detail,action)=>items.push({level,title,detail,action});
+    if(health){
+      const events=Number(health.sync_events_24h||0);
+      const failures=Number(health.sync_failures_24h||0);
+      const conflicts=Number(health.sync_conflicts_24h||0);
+      const failureRate=events>0?failures/events:0;
+      if(failures>0){
+        const critical=failures>=5||(events>=5&&failureRate>=0.25);
+        add(critical?"critical":"warning","إخفاقات مزامنة مسجلة",failures.toLocaleString("ar-DZ")+" إخفاق خلال 24 ساعة"+(events>0?" (نسبة تقريبية "+Math.round(failureRate*100)+"٪ من الأحداث المسجلة).":"."),"تحقق من اتصال الإنترنت وحالة جلسة الدخول، ثم افتح قائمة المشاريع وانتظر اكتمال طابور المزامنة. لا تحذف النسخة المحلية أثناء التشخيص.");
+      }
+      if(conflicts>0){
+        const critical=conflicts>=5;
+        add(critical?"critical":"warning","تعارضات بيانات تحتاج مراجعة",conflicts.toLocaleString("ar-DZ")+" تعارض خلال 24 ساعة.","راجع شاشة التعارضات وقارن النسخة المحلية بالسحابية قبل اختيار النسخة المعتمدة. لا تفرض الكتابة فوق النسخة الأخرى تلقائياً.");
+      }
+      const stale=Number(health.accounts_with_stale_projects_24h||0);
+      if(stale>0)add("info","نشاط سحابي قديم لبعض الحسابات",stale.toLocaleString("ar-DZ")+" حساباً لديه مشاريع لم تسجل تحديثاً خلال 24 ساعة.","قد يكون ذلك بسبب عدم النشاط وليس عطلاً. قارن المؤشر بآخر وقت تحديث وبأحداث المزامنة قبل اعتباره مشكلة.");
+      const activeUsers=Number(health.active_users||0);
+      const devices=Number(health.active_device_sessions||0);
+      if(activeUsers>0&&devices===0)add("info","لا توجد نبضات أجهزة حديثة","لم تُسجّل جلسات أجهزة نشطة خلال آخر دقيقتين وقت إنشاء التقرير.","هذا لا يثبت انقطاع الخدمة؛ قد لا يكون أي مستخدم نشطاً. أعد الفحص أثناء استخدام التطبيق.");
+      if(failures===0&&conflicts===0)add("ok","لا توجد إخفاقات أو تعارضات مسجلة","لم تسجل قاعدة البيانات إخفاقات أو تعارضات خلال آخر 24 ساعة.","استمر في مراقبة المؤشرات؛ غياب الأحداث لا يضمن أن كل جهاز متصل حالياً.");
+    }
+    if(alertSummary){
+      const alerts=Array.isArray(alertSummary.alerts)?alertSummary.alerts:[];
+      const unresolved=alerts.find(item=>item.alert_type==="unresolved_offline");
+      if(unresolved)add(unresolved.severity==="critical"?"critical":"warning","انقطاع اتصال لم يُسجّل رجوعه",Number(unresolved.affected_accounts||0).toLocaleString("ar-DZ")+" حساب متأثر وفق التنبيه المجمّع.","تحقق من توفر الشبكة ثم أعد فتح التطبيق. لا تعتبر التنبيه محلولاً إلا بعد تسجيل حدث عودة الاتصال.");
+      if(alerts.length===0&&(!health||Number(health.sync_failures_24h||0)===0))add("ok","لا توجد أنماط تنبيه نشطة","لم ترصد قواعد التنبيه الحالية نمط فشل متكرر أو تعارضات متكررة أو انقطاعاً مستمراً.","أعد تشغيل التشخيص بعد فترة أو عند ظهور مشكلة جديدة.");
+    }
+    if(items.length===0)add("info","بيانات التشخيص غير مكتملة","تعذر الحصول على مؤشرات كافية لإصدار تقييم.","أعد المحاولة وتأكد من الاتصال وقاعدة البيانات.");
+    const rank={critical:0,warning:1,info:2,ok:3};
+    items.sort((x,y)=>rank[x.level]-rank[y.level]);
+    const labels={critical:"حرج",warning:"تحذير",info:"معلومة",ok:"سليم"};
+    list.innerHTML=items.map(item=>'<article class="admin-sync-diagnostic is-'+item.level+'"><div><span class="admin-sync-diagnostic-status">'+labels[item.level]+'</span><b>'+escapeHTML(item.title)+'</b><p>'+escapeHTML(item.detail)+'</p><small><strong>الإجراء المقترح:</strong> '+escapeHTML(item.action)+'</small></div></article>').join("");
+    const critical=items.filter(item=>item.level==="critical").length;
+    const warnings=items.filter(item=>item.level==="warning").length;
+    if(feedback)feedback.textContent=critical?"التشخيص اكتشف "+critical.toLocaleString("ar-DZ")+" مؤشرات حرجة و"+warnings.toLocaleString("ar-DZ")+" تحذيرات. هذه توصيات إرشادية وليست إصلاحاً تلقائياً.":warnings?"التشخيص اكتشف "+warnings.toLocaleString("ar-DZ")+" تحذيرات تحتاج مراجعة.":"لم تظهر مؤشرات حرجة في البيانات المتاحة؛ راجع الملاحظات المعلوماتية أيضاً.";
+  }
+  async function runAdminSyncDiagnostics(){
+    const feedback=$("adminSyncDiagnosticsFeedback");
+    if(feedback)feedback.textContent="جارٍ جمع مؤشرات الصحة والتنبيهات...";
+    const results=await Promise.allSettled([loadAdminSyncHealth(),loadAdminSyncAlerts()]);
+    const errors=results.filter(result=>result.status==="rejected");
+    renderAdminSyncDiagnostics();
+    if(errors.length&&feedback){feedback.textContent="اكتمل التشخيص جزئياً؛ تعذر تحميل "+errors.length.toLocaleString("ar-DZ")+" مصدر. "+errors.map(result=>result.reason?.message||"خطأ اتصال").join("؛ ");feedback.classList.add("auth-error");}
+    else if(feedback)feedback.classList.remove("auth-error");
   }
   async function loadAdminDashboard(){
     if(!authUser||!supabaseClient)return;
@@ -2499,6 +2562,7 @@
   $("refreshAdminDashboardBtn").addEventListener("click",()=>loadAdminDashboard().catch(e=>setAdminDashboardFeedback(e.message,true)));
   $("refreshAdminSyncHealthBtn").addEventListener("click",()=>loadAdminSyncHealth().catch(e=>{$("adminSyncHealthFeedback").textContent="تعذر تحديث المؤشرات: "+e.message;$("adminSyncHealthFeedback").classList.add("auth-error");}));
   $("refreshAdminSyncAlertsBtn").addEventListener("click",()=>loadAdminSyncAlerts().catch(e=>setAdminSyncAlertsFeedback("تعذر تحديث التنبيهات: "+e.message,true)));
+  $("runAdminSyncDiagnosticsBtn").addEventListener("click",()=>runAdminSyncDiagnostics());
   $("refreshAdminActivityBtn").addEventListener("click",()=>loadAdminActivityHistory().catch(e=>setAdminActivityFeedback(e.message,true)));
   $("refreshAdminAccountEventsBtn").addEventListener("click",()=>loadAdminAccountEvents().catch(e=>setAdminFeedback("تعذر تحديث سجل القرارات: "+e.message,true)));
   $("refreshNotificationsBtn").addEventListener("click",()=>loadNotifications().catch(e=>setNotificationFeedback("تعذر تحديث الإشعارات: "+e.message,true)));
