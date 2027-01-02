@@ -712,17 +712,42 @@
     const el=$("accountBackupsFeedback");
     if(el){el.textContent=message;el.classList.toggle("auth-error",Boolean(isError));}
   }
+  async function loadAccountBackupSettings(){
+    if(!authUser||!supabaseClient)return;
+    const ownerId=authUser.id;
+    const {data,error}=await supabaseClient.from("account_backup_settings").select("daily_enabled,weekly_enabled").eq("user_id",ownerId).maybeSingle();
+    if(error)throw error;
+    if(!authUser||authUser.id!==ownerId)return;
+    $("dailyBackupEnabled").checked=Boolean(data?.daily_enabled);
+    $("weeklyBackupEnabled").checked=Boolean(data?.weekly_enabled);
+  }
+  async function saveAccountBackupSettings(){
+    if(!authUser||!supabaseClient)return;
+    const ownerId=authUser.id,button=$("saveBackupScheduleBtn");
+    button.disabled=true;
+    try{
+      const payload={user_id:ownerId,daily_enabled:$("dailyBackupEnabled").checked,weekly_enabled:$("weeklyBackupEnabled").checked,updated_at:new Date().toISOString()};
+      const {error}=await supabaseClient.from("account_backup_settings").upsert(payload,{onConflict:"user_id"});
+      if(error)throw error;
+      if(!authUser||authUser.id!==ownerId)return;
+      $("backupScheduleFeedback").textContent="تم حفظ إعدادات النسخ التلقائي. يبدأ التنفيذ في موعد الجدولة التالي.";
+      $("backupScheduleFeedback").classList.remove("auth-error");
+    }catch(error){
+      $("backupScheduleFeedback").textContent="تعذر حفظ الإعدادات: "+(error.message||"خطأ غير معروف");
+      $("backupScheduleFeedback").classList.add("auth-error");
+    }finally{button.disabled=false;}
+  }
   async function loadAccountBackups(){
     if(!authUser||!supabaseClient)return;
     const ownerId=authUser.id;
     $("accountBackupsList").innerHTML='<p class="activity-empty">جارٍ تحميل النسخ السحابية...</p>';
-    const {data,error}=await supabaseClient.from("account_backups").select("id,project_count,active_project_count,created_at").eq("user_id",ownerId).order("created_at",{ascending:false}).limit(10);
+    const {data,error}=await supabaseClient.from("account_backups").select("id,project_count,active_project_count,created_at,backup_type").eq("user_id",ownerId).order("created_at",{ascending:false}).limit(32);
     if(error)throw error;
     if(!authUser||authUser.id!==ownerId)return;
     if(!data?.length){$("accountBackupsList").innerHTML='<p class="activity-empty">لا توجد نسخ كاملة بعد. أنشئ أول نسخة لحماية مشاريع حسابك.</p>';return;}
     $("accountBackupsList").innerHTML=data.map(row=>{
       const date=row.created_at?new Date(row.created_at).toLocaleString("ar-DZ",{dateStyle:"medium",timeStyle:"short"}):"—";
-      return '<article class="backup-row"><div class="backup-row-main"><b>نسخة حساب كاملة</b><small>'+escapeHTML(date)+'</small><small>'+escapeHTML(String(row.active_project_count))+' مشروعاً نشطاً · '+escapeHTML(String(row.project_count-row.active_project_count))+' في سلة المحذوفات</small></div><button class="btn btn-ghost" type="button" data-account-backup-restore="'+escapeHTML(row.id)+'">استعادة الحساب</button></article>';
+      return '<article class="backup-row"><div class="backup-row-main"><b>'+({manual:"نسخة يدوية",daily:"نسخة يومية تلقائية",weekly:"نسخة أسبوعية تلقائية"}[row.backup_type]||"نسخة حساب كاملة")+'</b><small>'+escapeHTML(date)+'</small><small>'+escapeHTML(String(row.active_project_count))+' مشروعاً نشطاً · '+escapeHTML(String(row.project_count-row.active_project_count))+' في سلة المحذوفات</small></div><button class="btn btn-ghost" type="button" data-account-backup-restore="'+escapeHTML(row.id)+'">استعادة الحساب</button></article>';
     }).join("");
     $("accountBackupsList").querySelectorAll("[data-account-backup-restore]").forEach(button=>button.addEventListener("click",()=>restoreAccountBackup(button.dataset.accountBackupRestore,button)));
   }
@@ -737,7 +762,7 @@
       if(!authUser||authUser.id!==ownerId)throw new Error("تغير الحساب أثناء إنشاء النسخة.");
       const {data,error}=await supabaseClient.rpc("create_account_backup");
       if(error)throw error;
-      setAccountBackupFeedback("تم إنشاء النسخة السحابية الكاملة بنجاح. يحتفظ النظام بآخر 10 نسخ.");
+      setAccountBackupFeedback("تم إنشاء النسخة السحابية الكاملة بنجاح.");
       await loadAccountBackups();
     }catch(error){setAccountBackupFeedback("تعذر إنشاء النسخة: "+(error.message||"خطأ غير معروف"),true);}
     finally{button.disabled=false;}
@@ -776,11 +801,12 @@
   }
   $("accountBackupBtn").addEventListener("click",()=>{
     if(!authUser||!supabaseClient){setAuthStatus("سجّل الدخول لإدارة النسخ السحابية.",true);return;}
-    $("accountBackupsDialog").showModal();setAccountBackupFeedback("");loadAccountBackups().catch(error=>setAccountBackupFeedback(error.message,true));
+    $("accountBackupsDialog").showModal();setAccountBackupFeedback("");$("backupScheduleFeedback").textContent="";Promise.all([loadAccountBackups(),loadAccountBackupSettings()]).catch(error=>setAccountBackupFeedback(error.message,true));
   });
   $("closeAccountBackupsBtn").addEventListener("click",()=>$("accountBackupsDialog").close());
   $("createAccountBackupBtn").addEventListener("click",()=>createAccountBackup());
-  $("refreshAccountBackupsBtn").addEventListener("click",()=>loadAccountBackups().catch(error=>setAccountBackupFeedback(error.message,true)));
+  $("refreshAccountBackupsBtn").addEventListener("click",()=>Promise.all([loadAccountBackups(),loadAccountBackupSettings()]).catch(error=>setAccountBackupFeedback(error.message,true)));
+  $("saveBackupScheduleBtn").addEventListener("click",()=>saveAccountBackupSettings());
   let backupProjectId = null;
   async function openProjectBackups(projectId){
     if(!authUser || !supabaseClient){setAuthStatus("سجّل الدخول لعرض النسخ الاحتياطية.",true);return;}
