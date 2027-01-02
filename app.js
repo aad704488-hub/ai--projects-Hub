@@ -1274,6 +1274,7 @@
   async function syncAllProjects(){
     if(!authUser||!supabaseClient||!cloudReady)return;
     if(syncInProgress){syncPending=true;return;}
+    if(syncRetryTimer){clearTimeout(syncRetryTimer);syncRetryTimer=null;}
     const owner=authUser;syncInProgress=true;syncHealthState="syncing";renderSyncHealth();
     try{
       const {data:cloudRows,error}=await supabaseClient.from("projects").select("id,data,version,deleted_at").eq("user_id",owner.id);
