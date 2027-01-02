@@ -312,6 +312,8 @@ await check("Field-level conflict merge filters sensitive fields and requires ex
   assert.match(app, /Number\(row\.version\)!==Number\(conflict\.cloudVersion\)/);
   assert.match(app, /\.eq\("version",Number\(row\.version\)\)/);
   assert.match(app, /if\(row\?\.deleted_at\)/);
-  assert.match(app, /النسخ الاحتياطية السابقة محفوظة/);
+  assert.match(app, /النسخة السابقة حُفظت ضمن سجل النسخ/);
+  assert.match(app, /from\("project_backups"\)\.select\("id",\{count:"exact",head:true\}\)/);
+  assert.match(app, /Number\(count\|\|0\)>=20/);
   assert.match(app, /تغيّر الإصدار السحابي/);
 });
