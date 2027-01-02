@@ -174,6 +174,13 @@ HTML5 · CSS3 · Vanilla JavaScript · Local Storage · Supabase JS v2
 - Account backups support selective one-project recovery. The owner lists projects in a selected snapshot, previews one project, then restores only that row after integrity, optimistic cloud-state, ownership, and active-project quota checks. Other project rows are left untouched.
 
 
+## تنبيه فشل فحص الاتساق المستمر
+
+- يعرض مركز حالة المزامنة تنبيهاً واضحاً بعد 3 إخفاقات متتالية في فحص الاتساق السحابي.
+- يوضح التنبيه أن التعديلات المحلية تبقى محفوظة، ولا ينفذ استبدالاً تلقائياً لبيانات السحابة.
+- يختفي التنبيه بعد نجاح فحص الاتساق، وتُعاد تهيئة عدادات الفشل عند بدء مراقبة حساب جديد لمنع انتقال حالة حساب إلى آخر.
+- التنبيه محلي داخل واجهة الحساب؛ لا يرسل بريداً أو إشعاراً خارجياً.
+
 ## مركز مراقبة المزامنة الذكي
 
 - سجل سحابي خاص بكل حساب لأحداث نجاح المزامنة وفشلها وتعارض الإصدارات وانقطاع الاتصال وعودته.
