@@ -1011,3 +1011,28 @@ await check("Safe sync repair plan is dry-run only, admin guarded and non-destru
   assert.ok(readme.includes("خطة الإصلاح الذكي الآمن"));
   assert.ok(readme.includes("backupVerified:false"));
 });
+
+await check("Sync repair decisions are admin-only, reasoned, local and never execute repairs", () => {
+  for (const expected of [
+    "ADMIN_SYNC_REPAIR_DECISIONS_KEY",
+    "function readAdminSyncRepairDecisions()",
+    "function recordAdminSyncRepairDecision(",
+    "function renderAdminSyncRepairDecisionHistory()",
+    "function exportAdminSyncRepairDecisionHistory()",
+    "function handleAdminSyncRepairDecision(",
+    "executionStarted:false",
+    "executionEnabled:false",
+    "ai-projects-hub-sync-repair-decisions.json"
+  ]) assert.ok(app.includes(expected), "Missing repair decision audit behavior: " + expected);
+  const start=app.indexOf("function recordAdminSyncRepairDecision(");
+  const end=app.indexOf("function renderAdminSyncRepairDecisionHistory()",start);
+  const recorder=app.slice(start,end);
+  assert.ok(recorder.includes('if(!authUser||$("accountRole").textContent!=="مدير")return false'));
+  assert.ok(recorder.includes("localStorage.setItem"));
+  assert.ok(!recorder.includes("supabaseClient"));
+  assert.ok(!recorder.includes(".from("));
+  assert.ok(!app.includes("executeAdminSyncRepair"));
+  for (const id of ["adminSyncRepairDecisionHistory","adminSyncRepairDecisionSummary","exportAdminSyncRepairDecisionHistoryBtn"]) assert.ok(html.includes('id="'+id+'"'));
+  assert.ok(css.includes(".admin-sync-repair-decision-history"));
+  assert.ok(readme.includes("سجل قرارات المدير"));
+});
