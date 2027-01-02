@@ -149,6 +149,20 @@ await check("Account backup integrity verification and audit history are owner-s
   assert.match(migration, /account_backup_events enable row level security/i);
   assert.match(migration, /Users read own backup events/);
 });
+
+await check("Single-project backup restore is isolated, previewed, and quota guarded", async () => {
+  assert.ok(html.includes('id="accountBackupProjectRestoreDialog"'));
+  assert.match(app, /rpc\("list_account_backup_projects"/);
+  assert.match(app, /rpc\("preview_account_backup_project"/);
+  assert.match(app, /rpc\("restore_account_backup_project"/);
+  assert.match(app, /data-account-backup-projects/);
+  const migration = await read("supabase/migrations/20270102067000_account_backup_single_project_restore.sql");
+  assert.match(migration, /PROJECT_QUOTA_EXCEEDED/);
+  assert.match(migration, /ACCOUNT_BACKUP_CONFLICT/);
+  assert.match(migration, /snapshot_checksum/);
+  assert.match(migration, /project_restore_succeeded/);
+  assert.match(migration, /where p\.user_id=auth\.uid\(\)/);
+});
 await check("Personal activity history uses user-scoped Realtime and cleans up on sign-out", () => {
   assert.match(app, /table:"activity_logs",filter:"user_id=eq\."\+ownerId/);
   assert.match(app, /function startAccountActivityRealtime\(\)/);
@@ -179,7 +193,8 @@ await check("Security and cloud-recovery migrations are present", async () => {
     "20270102063000_restore_backup_quota_safe_order.sql",
     "20270102064000_account_backup_schedules.sql",
     "20270102065000_remove_scheduler_project_table_lock.sql",
-    "20270102066000_account_backup_integrity_and_audit.sql"
+    "20270102066000_account_backup_integrity_and_audit.sql",
+    "20270102067000_account_backup_single_project_restore.sql"
   ]) {
     assert.ok(files.includes(prefix), "Missing migration: " + prefix);
   }
