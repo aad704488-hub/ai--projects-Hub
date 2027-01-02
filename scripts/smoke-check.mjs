@@ -24,7 +24,7 @@ async function check(name, fn) {
   }
 }
 
-const [html, app, attachments, config, readme, css, repairAuditMigration, repairOperationAuditMigration, adminOperationAuditMigration, deviceFreshnessMigration, projectVersionMigration, projectBackupMigration] = await Promise.all([
+const [html, app, attachments, config, readme, css, repairAuditMigration, repairOperationAuditMigration, adminOperationAuditMigration, deviceFreshnessMigration, projectVersionMigration, projectBackupMigration, clientPrivilegeMigration] = await Promise.all([
   read("index.html"),
   read("app.js"),
   read("attachments.js"),
@@ -36,7 +36,8 @@ const [html, app, attachments, config, readme, css, repairAuditMigration, repair
   read("supabase/migrations/20270102213000_admin_sync_operation_audit_overview.sql"),
   read("supabase/migrations/20270102220000_admin_sync_device_freshness_metrics.sql"),
   read("supabase/migrations/20270101234329_add_project_sync_versions.sql"),
-  read("supabase/migrations/20270102010000_add_project_version_backups.sql")
+  read("supabase/migrations/20270102010000_add_project_version_backups.sql"),
+  read("supabase/migrations/20270102231000_revoke_unneeded_client_table_privileges.sql")
 ]);
 
 await check("JavaScript files parse without syntax errors", () => {
@@ -161,6 +162,17 @@ await check("Database project versions and automatic backups preserve the pre-ch
   assert.match(projectBackupMigration,/order by created_at desc, id desc[\s\S]*?offset 20/i);
   assert.match(projectBackupMigration,/revoke insert, update, delete, truncate, references, trigger on public\.project_backups from anon, authenticated/i);
   assert.match(projectBackupMigration,/grant select on public\.project_backups to authenticated/i);
+});
+
+await check("Browser roles cannot TRUNCATE protected user tables or create triggers/references", () => {
+  const sql=clientPrivilegeMigration.toLowerCase();
+  for(const table of ["account_backup_settings","project_attachment_trash","sync_device_sessions","sync_monitor_events"]) {
+    assert.ok(sql.includes("public."+table), "Missing protected table: "+table);
+  }
+  assert.match(sql,/revoke\s+truncate,\s*references,\s*trigger[\s\S]*?from\s+public,\s*anon,\s*authenticated/i,
+    "The migration must revoke RLS-bypassing and unnecessary table privileges from every browser role");
+  assert.doesNotMatch(sql,/grant\s+(?:all|truncate|references|trigger)/i,
+    "The migration must not re-grant broad browser privileges");
 });
 
 await check("Project backup restoration is isolated from account switches and concurrent local edits", () => {
