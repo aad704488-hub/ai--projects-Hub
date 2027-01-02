@@ -250,6 +250,7 @@
     $("syncMonitorPanel").hidden=!authenticatedReady;
     if(!authenticatedReady&&notificationChannel)stopNotificationRealtime();
     if(!authenticatedReady&&syncMonitorChannel)stopSyncMonitorRealtime();
+    if(syncDeviceHeartbeatTimer&&syncDeviceHeartbeatOwnerId!==authUser?.id)stopSyncDeviceHeartbeat();
     if(!authenticatedReady&&syncDeviceHeartbeatTimer)stopSyncDeviceHeartbeat();
     $("authTitle").textContent=authUser ? (mfaAuthPending?"يلزم تحقق إضافي":"الحساب متصل") : "المزامنة السحابية";
     $("authControls").hidden=Boolean(authUser);
