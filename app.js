@@ -551,8 +551,9 @@
     if(changed){
       localStorage.setItem(storageKey,JSON.stringify(projects));
       saveDeletedProjects();
+      window.dispatchEvent(new CustomEvent("aihub:remote-projects-updated",{detail:{ownerId}}));
       render();renderTrash();renderSyncConflicts();
-      setAuthStatus("تم استلام تحديثات المشاريع من جهاز آخر.");
+      setAuthStatus("تم استلام تحديثات المشاريع ومراجع المرفقات من جهاز آخر.");
     }else if(conflictsAdded){
       renderSyncConflicts();renderSyncHealth();
       appendSyncMonitorEvent("conflict_detected","تم رصد تعارض مزامنة وارد من جهاز آخر.").catch(()=>{});
