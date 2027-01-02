@@ -118,6 +118,23 @@
     }
     const disclaimer=document.createElement("p");disclaimer.className="sync-review-analytics-note";disclaimer.textContent="التنبيهات استدلالية من آخر لقطتين وسجل الانتقالات المحلي، وليست تشخيصاً نهائياً لخلل. المراجع المفقودة تحتاج إلى تحقق يدوي قبل أي إجراء.";alertPanel.append(disclaimer);
     target.append(alertPanel);
+    const decisionPanel=document.createElement("section");decisionPanel.className="sync-review-decision-center";decisionPanel.setAttribute("aria-label","مركز قرارات المزامنة");
+    const decisionHeading=document.createElement("h4");decisionHeading.textContent="مركز قرارات المزامنة";decisionPanel.append(decisionHeading);
+    const recommendations=[];
+    if(missingNow>0)recommendations.push({level:missingDelta>0?"high":"warning",title:"التحقق من المراجع المفقودة",detail:"راجع النسخ الاحتياطية وسلة المحذوفات وسجل المشاريع يدوياً قبل التفكير في استعادة أي مرجع أو اعتباره مفقوداً نهائياً.",action:"لا تنفذ حذفاً أو استعادة الآن؛ طابق معرّفات المراجع مع نسخة احتياطية موثوقة.",approval:"يتطلب أي إصلاح لاحق موافقة بشرية صريحة."});
+    if(previous&&totalDelta>=Math.max(3,Math.ceil(Math.max(1,totalBefore)*0.5)))recommendations.push({level:"high",title:"إيقاف أي معالجة آلية مؤقتاً",detail:"ارتفع عدد المراجع اليتيمة بصورة ملحوظة مقارنة باللقطة السابقة؛ قد يكون السبب تغيراً في حالة الحساب أو الاتصال أو اكتمال القراءة.",action:"تحقق من الحساب والاتصال، ثم أعد المراجعة السحابية قبل اتخاذ قرار.",approval:"لا إصلاح دون تحقق وموافقة بشرية."});
+    if(recentChangeTotal>=5)recommendations.push({level:"warning",title:"مراجعة سجل الانتقالات",detail:"توجد انتقالات متعددة بين اللقطات الأخيرة.",action:"افحص تفاصيل appeared وdisappeared وstatus_changed ومعرّفاتها قبل تفسير التغير.",approval:"التوصية تشخيصية فقط؛ لا تنفذ أي تعديل."});
+    if(!recommendations.length)recommendations.push({level:"ok",title:"لا يلزم إجراء حالياً",detail:"لا تظهر في اللقطات المحفوظة مؤشرات تتجاوز عتبات الإنذار الحالية.",action:"واصل المراقبة وأجرِ مراجعة جديدة عند حدوث تغير ملحوظ.",approval:"لا توجد عملية إصلاح مقترحة."});
+    for(const recommendation of recommendations){
+      const item=document.createElement("article");item.className="sync-review-decision-item is-"+recommendation.level;
+      const title=document.createElement("strong");title.textContent=(recommendation.level==="high"?"أولوية مرتفعة: ":recommendation.level==="warning"?"مراجعة مطلوبة: ":"حالة مستقرة: ")+recommendation.title;
+      const detail=document.createElement("p");detail.textContent=recommendation.detail;
+      const action=document.createElement("p");action.className="sync-review-decision-action";action.textContent="الإجراء المقترح: "+recommendation.action;
+      const approval=document.createElement("small");approval.textContent=recommendation.approval;
+      item.append(title,detail,action,approval);decisionPanel.append(item);
+    }
+    const decisionNote=document.createElement("p");decisionNote.className="sync-review-analytics-note";decisionNote.textContent="هذا المركز يقدم توصيات للقراءة فقط. لا توجد أزرار تنفيذ، ولا يكتب إلى التخزين المحلي أو Supabase، ولا يغيّر طابور المزامنة أو المشاريع.";decisionPanel.append(decisionNote);
+    target.append(decisionPanel);
     const heading=document.createElement("h4");heading.textContent="اتجاه إجمالي المراجع اليتيمة — آخر خمس مراجعات";target.append(heading);
     const chart=document.createElement("div");chart.className="sync-review-analytics-trend";chart.setAttribute("role","list");
     const maxTotal=Math.max(1,...recent.map(item=>Number(item.total)||0));
