@@ -935,7 +935,7 @@ await check("Per-user Auth audit feed calls a no-argument RPC and presents event
 });
 
 await check("Sync recovery operations write payload-free, owner-scoped, idempotent audit events", () => {
-  assert.match(app,/async function appendSyncOperationAudit\(\{owner,projectId,eventType,source,previousVersion,newVersion,reasonCode\}\)/);
+  assert.match(app,/async function appendSyncOperationAudit\(\{owner,ownerEpoch=syncOwnerEpoch,projectId,eventType,source,previousVersion,newVersion,reasonCode\}\)/);
   assert.match(app,/from\("sync_operation_audit"\)\.upsert/);
   assert.match(app,/onConflict:"user_id,event_key",ignoreDuplicates:true/);
   assert.match(app,/event_key:eventKey,project_key:projectKey,event_type:eventType,source/);
