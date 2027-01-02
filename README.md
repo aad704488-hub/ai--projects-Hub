@@ -164,3 +164,6 @@ HTML5 · CSS3 · Vanilla JavaScript · Local Storage · Supabase JS v2
 - Restore is atomic and checks a server-generated state token immediately before applying changes. If cloud project data changed after the restore preview, the operation aborts rather than overwriting newer work.
 - Projects absent from the selected snapshot are moved to the recycle bin; current rows are automatically captured by the existing project-version backup trigger before changes.
 - Project attachment metadata and storage paths are preserved in the snapshot. Binary attachment objects remain in the account's private Storage bucket and are not duplicated by this database snapshot.
+
+- Optional daily and weekly schedules are user-controlled. Supabase pg_cron checks opted-in active accounts daily at 02:15 UTC (03:15 Algeria time); weekly snapshots are created on Sundays.
+- Retention is 14 daily, 8 weekly, and 10 manual snapshots per account. The scheduler is database-side and does not require publishing the frontend or exposing service-role credentials.
