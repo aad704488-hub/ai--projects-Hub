@@ -1066,6 +1066,30 @@ await check("Admin sync timeline is admin-only, timestamp-grounded, chronologica
   assert.ok(readme.includes("التسلسل الزمني لتشخيص المزامنة"));
   assert.ok(readme.includes("لا يُنشئ النظام أوقاتاً اصطناعية"));
 });
+await check("Admin sync risk forecast is sample-gated, timestamp-validated, explainable and read-only", () => {
+  const start=app.indexOf("function buildAdminSyncRiskForecast(");
+  const end=app.indexOf("function renderAdminSyncRiskForecast()",start);
+  assert.ok(start>=0&&end>start,"Risk forecast builder must exist");
+  const builder=app.slice(start,end);
+  assert.match(builder,/rows=readAdminSyncTrendHistory\(\),now=Date\.now\(\)/);
+  assert.match(builder,/samples\.length<5/);
+  assert.match(builder,/samples\.some\(\(row,index\)=>index>0&&row\.at<=samples\[index-1\]\.at\)/);
+  assert.match(builder,/spanMs<600000/);
+  assert.match(builder,/ageMs>86400000/);
+  assert.match(builder,/scoreMeaning:"مؤشر إرشادي وليس احتمالاً إحصائياً"/);
+  assert.match(builder,/confidence=spanMs>=1800000&&ageMs<=7200000\?"متوسطة":"محدودة"/);
+  assert.match(builder,/result\.factors=components\.filter/);
+  assert.match(builder,/result\.state=score>=65&&sustained>=2\?"high":score>=30&&sustained>=1\?"elevated":"low"/);
+  assert.match(builder,/ليست احتمالاً أو تنبؤاً معايراً إحصائياً/);
+  assert.doesNotMatch(builder,/localStorage\.setItem|supabaseClient|\.rpc\(/,"Forecast calculation must not write to storage or call remote actions");
+  assert.match(app,/function renderAdminSyncRiskForecast\(\)/);
+  assert.match(app,/renderAdminSyncRiskForecast\(\);/);
+  assert.match(html,/id="adminSyncRiskForecast"/);
+  assert.match(html,/id="adminSyncRiskForecastSummary"/);
+  assert.match(css,/\.admin-sync-risk-forecast-result/);
+  assert.ok(readme.includes("تقدير مخاطر التدهور القادم"));
+  assert.ok(readme.includes("ليست احتمالاً إحصائياً"));
+});
 await check("Self-healing watchdog restarts missing reconciliation timers and schedules realtime reconnects without resetting user failure history", () => {
   assert.match(app, /function startProjectRecoveryWatchdog\(ownerId=authUser\?\.id\)/);
   assert.match(app, /projectRecoveryWatchdogTimer=setInterval\(\(\)=>\{/);
