@@ -45,7 +45,9 @@
         <button class="btn btn-ghost" id="signOutBtn" type="button" hidden>تسجيل الخروج</button>
       </section>
       <section class="sync-health-panel" id="syncHealthPanel" hidden aria-label="حالة المزامنة">
-        <div class="sync-health-heading"><b>حالة المزامنة السحابية</b><span id="syncHealthState" role="status" aria-live="polite">بانتظار الاتصال</span></div>\n        <p id="projectRealtimeStatus" class="project-realtime-status" data-state="idle" role="status" aria-live="polite">بانتظار تهيئة قناة المشاريع · آخر حدث: لم يصل تحديث بعد</p>
+        <div class="sync-health-heading"><b>حالة المزامنة السحابية</b><span id="syncHealthState" role="status" aria-live="polite">بانتظار الاتصال</span></div>
+        <p id="projectRealtimeStatus" class="project-realtime-status" data-state="idle" role="status" aria-live="polite">بانتظار تهيئة قناة المشاريع · آخر حدث: لم يصل تحديث بعد</p>
+        <p id="syncLastFailure" class="sync-last-failure" role="status" aria-live="polite">لا يوجد فشل مسجل</p>
         <div class="sync-queue-status" role="status" aria-live="polite"><span>طابور التغييرات المعلّقة: <b id="syncQueueCount">0</b></span><small id="syncQueueState">بانتظار الاتصال</small></div>
         <div class="sync-health-stats">
           <div><small>المشاريع المحلية</small><strong id="syncLocalCount">0</strong></div>
