@@ -1437,25 +1437,53 @@
     return {mode:"dry-run",generatedAt:new Date().toISOString(),executionEnabled:false,backupVerified:false,plans};
   }
   let adminSyncRepairDecisionRows=[];
-  async function loadAdminSyncRepairDecisionHistory(){
+  let adminSyncRepairDecisionOffset=0;
+  let adminSyncRepairDecisionHasMore=false;
+  let adminSyncRepairDecisionLoading=false;
+  async function loadAdminSyncRepairDecisionHistory({append=false}={}){
     const list=$("adminSyncRepairDecisionHistory"),summary=$("adminSyncRepairDecisionSummary");
-    if(!list||!summary)return;
+    const moreButton=$("loadMoreAdminSyncRepairDecisionsBtn");
+    if(!list||!summary||adminSyncRepairDecisionLoading)return;
     if(!authUser||!supabaseClient||$("accountRole").textContent!=="مدير"){
       adminSyncRepairDecisionRows=[];
+      adminSyncRepairDecisionOffset=0;
+      adminSyncRepairDecisionHasMore=false;
+      if(moreButton)moreButton.hidden=true;
       list.innerHTML='<p class="admin-sync-diagnostic-empty">سجل القرارات متاح للمدير النشط فقط.</p>';
       summary.textContent="غير متاح.";
       return;
     }
     const actorId=authUser.id;
-    summary.textContent="جارٍ تحميل سجل القرارات المركزي...";
-    const {data,error}=await supabaseClient.from("admin_sync_repair_decisions")
-      .select("id,actor_user_id,decision,plan_item_id,plan_title,risk,reason,created_at")
-      .order("created_at",{ascending:false}).limit(50);
-    if(error)throw error;
-    if(!authUser||authUser.id!==actorId||$("accountRole").textContent!=="مدير")return;
-    adminSyncRepairDecisionRows=Array.isArray(data)?data:[];
-    renderAdminSyncRepairDecisionHistory();
-    renderAdminSyncDecisionPeriodReport();
+    if(!append){adminSyncRepairDecisionRows=[];adminSyncRepairDecisionOffset=0;adminSyncRepairDecisionHasMore=false;}
+    adminSyncRepairDecisionLoading=true;
+    if(moreButton){moreButton.disabled=true;moreButton.textContent="جارٍ تحميل المزيد...";}
+    summary.textContent=append?"جارٍ تحميل الدفعة التالية...":"جارٍ تحميل سجل القرارات المركزي...";
+    try{
+      const start=adminSyncRepairDecisionOffset;
+      const {data,error}=await supabaseClient.from("admin_sync_repair_decisions")
+        .select("id,actor_user_id,decision,plan_item_id,plan_title,risk,reason,created_at")
+        .order("created_at",{ascending:false}).order("id",{ascending:false})
+        .range(start,start+49);
+      if(error)throw error;
+      if(!authUser||authUser.id!==actorId||$("accountRole").textContent!=="مدير")return;
+      const rows=Array.isArray(data)?data:[];
+      adminSyncRepairDecisionRows=append?adminSyncRepairDecisionRows.concat(rows):rows;
+      adminSyncRepairDecisionOffset+=rows.length;
+      adminSyncRepairDecisionHasMore=rows.length===50;
+      renderAdminSyncRepairDecisionHistory();
+      renderAdminSyncDecisionPeriodReport();
+    }catch(error){
+      if(!append){adminSyncRepairDecisionRows=[];adminSyncRepairDecisionOffset=0;}
+      summary.textContent="تعذر تحميل سجل القرارات: "+(error.message||"خطأ غير متوقع");
+      throw error;
+    }finally{
+      adminSyncRepairDecisionLoading=false;
+      if(moreButton){
+        moreButton.hidden=!adminSyncRepairDecisionHasMore;
+        moreButton.disabled=false;
+        moreButton.textContent="تحميل 50 قراراً إضافياً";
+      }
+    }
   }
   function getFilteredAdminSyncRepairDecisions(){
     const decision=$("adminSyncDecisionFilter")?.value||"all";
@@ -1487,7 +1515,9 @@
     const approvals=history.filter(item=>item.decision==="approved").length;
     const rejections=history.filter(item=>item.decision==="rejected").length;
     const highRisk=history.filter(item=>item.risk==="مرتفع").length;
-    summary.textContent="ضمن آخر "+adminSyncRepairDecisionRows.length+" قراراً محمّلاً: "+history.length+" مطابق · موافقات "+approvals+" · رفض "+rejections+" · مخاطر مرتفعة "+highRisk+".";
+    summary.textContent="ضمن "+adminSyncRepairDecisionRows.length+" قراراً محمّلاً: "+history.length+" مطابق · موافقات "+approvals+" · رفض "+rejections+" · مخاطر مرتفعة "+highRisk+".";
+    const moreButton=$("loadMoreAdminSyncRepairDecisionsBtn");
+    if(moreButton)moreButton.hidden=!adminSyncRepairDecisionHasMore;
     list.innerHTML=history.length?history.map(item=>{
       const actor=String(item.actor_user_id||"");
       const actorLabel=actor?"مدير • "+actor.slice(-6):"مدير غير محدد";
@@ -1503,7 +1533,7 @@
     const current=summarize(valid.filter(row=>row._at>=start&&row._at<=end));
     const previous=summarize(valid.filter(row=>row._at>=previousStart&&row._at<start));
     const delta=key=>current[key]-previous[key];
-    return {generatedAt:new Date(now).toISOString(),periodDays,coverage:"آخر 50 قراراً محمّلاً فقط",current:{from:new Date(start).toISOString(),to:new Date(end).toISOString(),...current},previous:{from:new Date(previousStart).toISOString(),to:new Date(start).toISOString(),...previous},delta:{total:delta("total"),approved:delta("approved"),rejected:delta("rejected"),highRisk:delta("highRisk"),approvalRate:delta("approvalRate")},completeHistory:false};
+    return {generatedAt:new Date(now).toISOString(),periodDays,coverage:"القرارات المحمّلة في هذه الجلسة فقط",current:{from:new Date(start).toISOString(),to:new Date(end).toISOString(),...current},previous:{from:new Date(previousStart).toISOString(),to:new Date(start).toISOString(),...previous},delta:{total:delta("total"),approved:delta("approved"),rejected:delta("rejected"),highRisk:delta("highRisk"),approvalRate:delta("approvalRate")},completeHistory:false};
   }
   function getAdminSyncDecisionRiskAlert(report){
     const current=report?.current||{};
@@ -3494,6 +3524,7 @@
     ["adminSyncUnifiedAlertSearch","adminSyncUnifiedAlertDateFrom","adminSyncUnifiedAlertDateTo"].forEach(id=>{if($(id))$(id).value="";});
     renderAdminSyncUnifiedAlerts();
   });
+  $("loadMoreAdminSyncRepairDecisionsBtn")?.addEventListener("click",()=>loadAdminSyncRepairDecisionHistory({append:true}).catch(()=>{}));
   $("resetAdminSyncDecisionFiltersBtn")?.addEventListener("click",()=>{
     ["adminSyncDecisionFilter","adminSyncRiskFilter"].forEach(id=>$(id).value="all");
     ["adminSyncDecisionSearch","adminSyncDecisionActorFilter","adminSyncDecisionDateFrom","adminSyncDecisionDateTo"].forEach(id=>$(id).value="");
