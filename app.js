@@ -13,6 +13,7 @@
   let draftTasks = [];
   let authUser = null;
   let supabaseClient = null;
+  const syncArchiveRestorePreviews = new Map();
   let syncInProgress = false;
   let syncPending = false;
   let syncRetryTimer = null;
@@ -119,6 +120,7 @@
     projects = loadProjects();
     deletedProjects = loadDeletedProjects();
     syncConflicts = loadSyncConflicts();
+    syncArchiveRestorePreviews.clear();
     syncLastSuccessAt=localStorage.getItem(storageKey+":last-sync-success");
     try{const failure=JSON.parse(localStorage.getItem(storageKey+":last-sync-failure")||"null");syncLastFailureAt=typeof failure?.at==="string"?failure.at:null;syncLastFailureMessage=typeof failure?.message==="string"?failure.message:"";}catch{syncLastFailureAt=null;syncLastFailureMessage="";}
     render();
@@ -2250,7 +2252,7 @@
     catch{throw new Error("تعذر أرشفة نسختَي التعارض على هذا الجهاز بسبب مساحة التخزين. صدّر بياناتك وحرّر مساحة قبل الحل؛ لم نغيّر السحابة.");}
   }
   function readSyncConflictArchives(){
-    try{const value=JSON.parse(localStorage.getItem(syncConflictArchiveKey())||"[]");return Array.isArray(value)?value:[];}
+    try{const value=JSON.parse(localStorage.getItem(syncConflictArchiveKey())||"[]");return Array.isArray(value)&&value.every(item=>item&&typeof item==="object"&&!Array.isArray(item))?value:null;}
     catch{return null;}
   }
   function downloadSyncConflictArchive(payload,filename){
@@ -2273,17 +2275,90 @@
   function renderSyncConflictArchives(){
     const archives=readSyncConflictArchives();
     if(archives===null)return '<section class="sync-conflict-archives"><h3>النسخ الاحتياطية المحلية</h3><p role="status">تعذرت قراءة سجل النسخ؛ لم يتم تعديل أي بيانات.</p></section>';
-    const cards=archives.slice().map((item,index)=>{
+    const cards=archives.map((item,index)=>{
       const local=item.local||{},cloud=item.cloud||{},keys=conflictMergeableKeys(local,cloud);
       const differences=keys.filter(key=>backupProjectFingerprint(local[key])!==backupProjectFingerprint(cloud[key]));
       const rows=differences.length?differences.map(key=>'<div class="conflict-archive-diff"><b>'+escapeHTML(key)+'</b><span>محلي: '+escapeHTML(conflictValueLabel(local[key]))+'</span><span>سحابي: '+escapeHTML(conflictValueLabel(cloud[key]))+'</span></div>').join(""):'<p>لا توجد حقول قابلة للمقارنة أو اختلافات ظاهرة.</p>';
-      const resolutionLabels={cloud:"اعتماد السحابة",local:"اعتماد المحلي",merge:"دمج مخصص"};
+      const resolutionLabels={cloud:"اعتماد السحابة",local:"اعتماد المحلي",merge:"دمج مخصص","pre-archive-restore":"نسخة قبل الاستعادة"};
       const date=item.resolvedAt&&Number.isFinite(Date.parse(item.resolvedAt))?new Date(item.resolvedAt).toLocaleString("ar-DZ",{dateStyle:"medium",timeStyle:"short"}):"تاريخ غير محدد";
-      return '<article class="conflict-archive-card"><header><div><b>'+escapeHTML(local.name||cloud.name||("مشروع "+String(item.id||"غير معروف")))+'</b><small>'+escapeHTML(date)+' · '+escapeHTML(resolutionLabels[item.resolution]||"نسخة مؤرشفة")+' · إصدار السحابة '+escapeHTML(String(item.cloudVersion??"—"))+'</small></div><button class="btn btn-ghost" type="button" data-export-conflict-archive="'+index+'">تصدير النسخة</button></header><p>'+escapeHTML(item.reason||"لا يوجد سبب مسجل")+'</p><details><summary>مقارنة النسخة المحلية بالسحابية · '+differences.length+' حقول مختلفة</summary><div class="conflict-archive-diffs">'+rows+'</div><div class="conflict-archive-json"><details><summary>بيانات المحلية المنقحة</summary><pre>'+escapeHTML(JSON.stringify(sanitizeConflictData(local),null,2))+'</pre></details><details><summary>بيانات السحابة المنقحة</summary><pre>'+escapeHTML(JSON.stringify(sanitizeConflictData(cloud),null,2))+'</pre></details></div></details></article>';
+      const previewKeys=[String(index)+":local",String(index)+":cloud"];
+      const preview=previewKeys.map(key=>syncArchiveRestorePreviews.get(key)).find(Boolean);
+      const previewHtml=preview?'<section class="conflict-archive-restore-preview" data-archive-restore-preview><h4>معاينة الاستعادة — '+(preview.source==="local"?"النسخة المحلية المؤرشفة":"النسخة السحابية المؤرشفة")+'</h4><p>سيُستبدل المشروع الحالي بالنسخة المحددة بعد التحقق مجدداً من إصدار السحابة '+escapeHTML(String(preview.cloudVersion))+'.</p><pre>'+escapeHTML(JSON.stringify(sanitizeConflictData(preview.target),null,2))+'</pre><button class="btn btn-primary" type="button" data-confirm-archive-restore="'+index+'" data-restore-source="'+preview.source+'">تأكيد الاستعادة الآمنة</button></section>':'';
+      return '<article class="conflict-archive-card" data-archive-card="'+index+'"><header><div><b>'+escapeHTML(local.name||cloud.name||("مشروع "+String(item.id||"غير معروف")))+'</b><small>'+escapeHTML(date)+' · '+escapeHTML(resolutionLabels[item.resolution]||"نسخة مؤرشفة")+' · إصدار السحابة '+escapeHTML(String(item.cloudVersion??"—"))+'</small></div><button class="btn btn-ghost" type="button" data-export-conflict-archive="'+index+'">تصدير النسخة</button></header><p>'+escapeHTML(item.reason||"لا يوجد سبب مسجل")+'</p><details><summary>مقارنة النسخة المحلية بالسحابية · '+differences.length+' حقول مختلفة</summary><div class="conflict-archive-diffs">'+rows+'</div><div class="conflict-archive-json"><details><summary>بيانات المحلية المنقحة</summary><pre>'+escapeHTML(JSON.stringify(sanitizeConflictData(local),null,2))+'</pre></details><details><summary>بيانات السحابة المنقحة</summary><pre>'+escapeHTML(JSON.stringify(sanitizeConflictData(cloud),null,2))+'</pre></details></div></details><div class="conflict-archive-restore-actions"><button class="btn btn-ghost" type="button" data-prepare-archive-restore="'+index+'" data-restore-source="local">معاينة استعادة المحلية</button><button class="btn btn-ghost" type="button" data-prepare-archive-restore="'+index+'" data-restore-source="cloud">معاينة استعادة السحابية</button></div>'+previewHtml+'</article>';
     }).reverse().join("");
-    return '<section class="sync-conflict-archives" aria-label="مركز النسخ الاحتياطية المحلية"><header><div><h3>مركز النسخ الاحتياطية المحلية</h3><p>نسخ التعارضات محفوظة محلياً ضمن مساحة هذا الحساب على هذا الجهاز، ولا تُرفع إلى السحابة.</p></div><button class="btn btn-ghost" type="button" data-export-conflict-archives '+(!archives.length?"disabled":"")+'>تصدير السجل كاملاً</button></header><p class="sync-conflict-archive-count">عدد النسخ المحفوظة: '+archives.length+' · لا تُحذف النسخ تلقائياً.</p>'+(cards||'<p class="trash-empty">لا توجد نسخ مؤرشفة بعد. ستظهر هنا بعد حل تعارض وحفظ طرفَي المقارنة.</p>')+'<p class="sync-conflict-archive-note">المقارنة والعرض والتصدير متاحة. الاستعادة المباشرة غير مفعّلة في هذه المرحلة لتجنب تجاوز فحص الإصدار السحابي وحماية النسخة الحالية.</p></section>';
+    return '<section class="sync-conflict-archives" aria-label="مركز النسخ الاحتياطية المحلية"><header><div><h3>مركز النسخ الاحتياطية المحلية</h3><p>نسخ التعارضات محفوظة محلياً ضمن مساحة هذا الحساب على هذا الجهاز، ولا تُرفع إلى السحابة.</p></div><button class="btn btn-ghost" type="button" data-export-conflict-archives '+(!archives.length?"disabled":"")+'>تصدير السجل كاملاً</button></header><p class="sync-conflict-archive-count">عدد النسخ المحفوظة: '+archives.length+' · لا تُحذف النسخ تلقائياً.</p>'+(cards||'<p class="trash-empty">لا توجد نسخ مؤرشفة بعد. ستظهر هنا بعد حل تعارض وحفظ طرفَي المقارنة.</p>')+'<p class="sync-conflict-archive-note">الاستعادة تتطلب اتصالاً سحابياً، ولا تعمل مع وجود تعارضات أو مزامنة معلّقة. تُحفظ الحالة الحالية أولاً، ويُرفض التنفيذ إذا تغيّر إصدار السحابة أو النسخة المحلية.</p></section>';
   }
-  function collectConflictMergeChoices(id){
+  async function prepareSyncArchiveRestore(index,source,button){
+    if(!authUser||!supabaseClient){setAuthStatus("سجّل الدخول قبل استعادة نسخة مؤرشفة.",true);return;}
+    if(!navigator.onLine||!cloudReady){setAuthStatus("يلزم اتصال سحابي نشط لمعاينة الاستعادة والتحقق من الإصدار الحالي.",true);return;}
+    if(syncInProgress||syncPending||syncConflicts.length||readSyncQueue(authUser.id).length){setAuthStatus("أوقف الاستعادة حتى تنتهي المزامنة ويُفرّغ طابور التغييرات وتُحل التعارضات المفتوحة.",true);return;}
+    const archives=readSyncConflictArchives(),snapshot=archives?.[index],target=snapshot?.[source];
+    if(!snapshot||!target||typeof target!=="object"||Array.isArray(target)||!snapshot.id){setAuthStatus("النسخة المؤرشفة أو بيانات المشروع غير صالحة للاستعادة.",true);return;}
+    const projectId=String(snapshot.id);
+    if(target.id!==undefined&&String(target.id)!==projectId){setAuthStatus("معرّف المشروع داخل النسخة لا يطابق سجل الأرشيف؛ أوقفنا الاستعادة.",true);return;}
+    const ownerId=authUser.id,ownerStorageKey=storageKey;button.disabled=true;
+    try{
+      const {data:row,error}=await supabaseClient.from("projects").select("id,data,version,deleted_at").eq("id",projectId).eq("user_id",ownerId).maybeSingle();
+      if(error)throw error;
+      if(!authUser||authUser.id!==ownerId||storageKey!==ownerStorageKey)return;
+      if(!row||row.deleted_at){throw new Error(row?.deleted_at?"المشروع محذوف سحابياً؛ لا يمكن استعادته من مركز التعارضات.":"لم يعد المشروع موجوداً في السحابة.");}
+      const currentLocal=projects.find(project=>String(project.id)===projectId)||null;
+      const key=String(index)+":"+source;
+      syncArchiveRestorePreviews.clear();
+      syncArchiveRestorePreviews.set(key,{index,source,projectId,ownerId,ownerStorageKey,cloudVersion:Number(row.version),localFingerprint:backupProjectFingerprint(currentLocal||{}),target:{...target},preparedAt:new Date().toISOString()});
+      renderSyncConflicts();
+      setAuthStatus("اكتملت المعاينة. لن يتم التغيير قبل تأكيدك وإعادة فحص الإصدار السحابي.");
+    }catch(error){setAuthStatus("تعذرت معاينة الاستعادة: "+(error.message||"خطأ غير معروف"),true);}
+    finally{button.disabled=false;}
+  }
+  async function confirmSyncArchiveRestore(index,source,button){
+    const key=String(index)+":"+source,preview=syncArchiveRestorePreviews.get(key);
+    if(!preview||!authUser||!supabaseClient){setAuthStatus("انتهت صلاحية معاينة الاستعادة؛ أعد المعاينة.",true);return;}
+    if(!navigator.onLine||!cloudReady||syncInProgress||syncPending||syncConflicts.length||readSyncQueue(preview.ownerId).length){setAuthStatus("لا يمكن الاستعادة أثناء انقطاع الاتصال أو وجود مزامنة معلّقة أو تعارض مفتوح.",true);return;}
+    if(authUser.id!==preview.ownerId||storageKey!==preview.ownerStorageKey){setAuthStatus("تغيّر الحساب؛ أعد اختيار النسخة من حسابك الحالي.",true);return;}
+    const archives=readSyncConflictArchives(),snapshot=archives?.[index],target=snapshot?.[source];
+    if(!snapshot||String(snapshot.id)!==preview.projectId||!target||backupProjectFingerprint(target)!==backupProjectFingerprint(preview.target)){syncArchiveRestorePreviews.delete(key);renderSyncConflicts();setAuthStatus("تغيّر سجل الأرشيف بعد المعاينة؛ أعد المعاينة.",true);return;}
+    if(!window.confirm("سيتم استبدال النسخة الحالية بالنسخة المؤرشفة المختارة على السحابة وهذا الجهاز. ستُحفظ الحالة الحالية أولاً، ولن يُنفذ التغيير إذا تغيّر إصدار السحابة. هل تريد المتابعة؟"))return;
+    button.disabled=true;
+    const ownerId=preview.ownerId,ownerStorageKey=preview.ownerStorageKey;
+    let previousLocalRaw=null,localPrewritten=false;
+    try{
+      const {data:row,error}=await supabaseClient.from("projects").select("id,data,version,deleted_at").eq("id",preview.projectId).eq("user_id",ownerId).maybeSingle();
+      if(error)throw error;
+      if(!authUser||authUser.id!==ownerId||storageKey!==ownerStorageKey)throw new Error("تغيّر الحساب أثناء التحقق؛ لم ننفذ الاستعادة.");
+      if(!row||row.deleted_at)throw new Error("المشروع غير موجود أو محذوف سحابياً؛ لم ننفذ الاستعادة.");
+      if(Number(row.version)!==preview.cloudVersion)throw new Error("تغيّر إصدار السحابة منذ المعاينة. لم نستبدل أي بيانات؛ أعد المعاينة.");
+      const currentLocal=projects.find(project=>String(project.id)===preview.projectId)||null;
+      if(backupProjectFingerprint(currentLocal||{})!==preview.localFingerprint)throw new Error("تغيّرت النسخة المحلية منذ المعاينة. لم نستبدل أي بيانات؛ أعد المعاينة.");
+      const {count,error:backupCountError}=await supabaseClient.from("project_backups").select("id",{count:"exact",head:true}).eq("user_id",ownerId).eq("project_key",preview.projectId);
+      if(backupCountError)throw backupCountError;
+      if(Number(count||0)>=20)throw new Error("بلغ سجل النسخ السحابي الحد الحالي (20 نسخة). صدّر أو راجع النسخ قبل الاستعادة؛ لم نغيّر البيانات.");
+      const resolved={...preview.target,id:preview.projectId};delete resolved._cloudVersion;
+      archiveSyncConflict({id:preview.projectId,reason:"حفظ الحالة الحالية قبل استعادة نسخة مؤرشفة",cloudVersion:Number(row.version),local:currentLocal||{},cloud:row.data||{}},"pre-archive-restore");
+      previousLocalRaw=localStorage.getItem(ownerStorageKey);
+      const nextProjects=projects.filter(project=>String(project.id)!==preview.projectId);
+      nextProjects.push({...resolved,_cloudVersion:Number(row.version)});
+      localStorage.setItem(ownerStorageKey,JSON.stringify(nextProjects));
+      localPrewritten=true;
+      const {data:updated,error:updateError}=await supabaseClient.from("projects").update({data:resolved}).eq("id",row.id).eq("user_id",ownerId).eq("version",Number(row.version)).is("deleted_at",null).select("version");
+      if(updateError)throw updateError;
+      if(!updated||updated.length!==1)throw new Error("تغيّر الإصدار أثناء الكتابة؛ لم نعتمد الاستعادة. أعد المزامنة ثم المعاينة.");
+      const finalProjects=nextProjects.map(project=>String(project.id)===preview.projectId?{...resolved,_cloudVersion:Number(updated[0].version)}:project);
+      localStorage.setItem(ownerStorageKey,JSON.stringify(finalProjects));
+      if(authUser?.id===ownerId&&storageKey===ownerStorageKey){
+        projects=finalProjects;
+        syncArchiveRestorePreviews.delete(key);
+        render();renderSyncConflicts();renderSyncHealth();
+      }
+      setAuthStatus("تمت استعادة النسخة المؤرشفة بنجاح. حُفظت الحالة السابقة في الأرشيف المحلي، كما أنشأ سجل النسخ السحابي نسخة من الإصدار السابق.");
+    }catch(error){
+      if(localPrewritten){
+        try{if(previousLocalRaw===null)localStorage.removeItem(ownerStorageKey);else localStorage.setItem(ownerStorageKey,previousLocalRaw);}catch{}
+      }
+      setAuthStatus("توقفت الاستعادة دون اعتماد التغيير: "+(error.message||"خطأ غير معروف"),true);
+    }finally{button.disabled=false;}
+  }
+    function collectConflictMergeChoices(id){
     const choices={};
     $("syncConflictPanel").querySelectorAll("[data-merge-choice][data-conflict-id=\""+CSS.escape(String(id))+"\"]").forEach(select=>{choices[select.dataset.mergeKey]=select.value;});
     return choices;
@@ -2555,14 +2630,17 @@
   $("syncConflictPanel").addEventListener("click",async event=>{
     const l=event.target.closest("[data-keep-local]"),c=event.target.closest("[data-keep-cloud]"),m=event.target.closest("[data-merge-conflict]"),confirmMerge=event.target.closest("[data-confirm-merge]");
     const exportOne=event.target.closest("[data-export-conflict-archive]"),exportAll=event.target.closest("[data-export-conflict-archives]");
+    const prepareRestore=event.target.closest("[data-prepare-archive-restore]"),confirmRestore=event.target.closest("[data-confirm-archive-restore]");
     if(exportOne){exportSyncConflictArchives(Number(exportOne.dataset.exportConflictArchive));return;}
     if(exportAll){exportSyncConflictArchives();return;}
     try{
+      if(prepareRestore)await prepareSyncArchiveRestore(Number(prepareRestore.dataset.prepareArchiveRestore),prepareRestore.dataset.restoreSource,prepareRestore);
+      if(confirmRestore)await confirmSyncArchiveRestore(Number(confirmRestore.dataset.confirmArchiveRestore),confirmRestore.dataset.restoreSource,confirmRestore);
       if(l)await resolveSyncConflict(l.dataset.keepLocal,"local");
       if(c)await resolveSyncConflict(c.dataset.keepCloud,"cloud");
       if(m)previewSyncConflictMerge(m.dataset.mergeConflict,collectConflictMergeChoices(m.dataset.mergeConflict));
       if(confirmMerge)await resolveSyncConflict(confirmMerge.dataset.confirmMerge,"merge",collectConflictMergeChoices(confirmMerge.dataset.confirmMerge),true);
-    }catch(error){setAuthStatus("تعذر حل التعارض: "+(error.message||"خطأ غير معروف"),true);}
+    }catch(error){setAuthStatus("تعذر تنفيذ العملية: "+(error.message||"خطأ غير معروف"),true);}
   });
   ["searchInput","categoryFilter","statusFilter"].forEach(id=>$(id).addEventListener(id==="searchInput"?"input":"change",render));
   document.querySelectorAll(".nav-item").forEach(button=>button.addEventListener("click",()=>{
