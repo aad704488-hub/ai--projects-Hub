@@ -941,6 +941,7 @@ await check("Sync root-cause assessment uses local evidence, gives safe guidance
   assert.ok(app.includes("لا تمسح التخزين المحلي"), "Recommendations must protect local user data");
   assert.ok(app.includes("لا تعتبر البطء وحده دليلاً على خلل قاعدة البيانات"), "Latency must not be misrepresented as database root cause");
   assert.ok(readme.includes("تقييم السبب المحتمل وإجراءات المعالجة الآمنة"));
+  assert.ok(readme.includes("لا ينفذ إصلاحاً تلقائياً"));
 });
 await check("Unified sync diagnostics export is admin-only, local and excludes project payloads", () => {
   const reportStart = app.indexOf("function buildAdminSyncDiagnosticsReport()");
