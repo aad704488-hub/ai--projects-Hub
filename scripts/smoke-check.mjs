@@ -933,6 +933,19 @@ await check("Per-user Auth audit feed calls a no-argument RPC and presents event
   assert.match(css, /\.security-auth-audit-list/);
 });
 
+await check("Conflict resolution aborts stale async work after account scope changes", () => {
+  const start=app.indexOf("async function resolveSyncConflict(");
+  const end=app.indexOf("function renderTrash()",start);
+  const fn=app.slice(start,end);
+  assert.ok(fn.includes("const owner=authUser,ownerId=owner.id,ownerEpoch=syncOwnerEpoch"));
+  assert.ok(fn.indexOf("await supabaseClient.from(\"projects\").select")<fn.indexOf("if(!isCurrentSyncOwner(owner,ownerEpoch))return;"));
+  assert.ok(fn.includes("if(!isCurrentSyncOwner(owner,ownerEpoch))return;\\n    if(error)throw error;"));
+  assert.ok(fn.includes("if(!isCurrentSyncOwner(owner,ownerEpoch))return;\\n      if(backupCountError)throw backupCountError;"));
+  assert.ok(fn.includes("if(!isCurrentSyncOwner(owner,ownerEpoch))return;\\n    try{archiveSyncConflict"));
+  assert.ok(fn.includes("if(!isCurrentSyncOwner(owner,ownerEpoch))return;\\n    if(updateError)throw updateError;"));
+  assert.ok(fn.includes("if(!isCurrentSyncOwner(owner,ownerEpoch))return;\\n      if(latest&&!latest.deleted_at)"));
+});
+
 await check("Archived restore failure paths and concurrency guards are covered by static regression checks", () => {
   const prepareStart=app.indexOf("async function prepareSyncArchiveRestore");
   const confirmStart=app.indexOf("async function confirmSyncArchiveRestore");
