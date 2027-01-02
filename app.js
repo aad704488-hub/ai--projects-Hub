@@ -203,16 +203,27 @@
     try{
       const {data:existingSession,error:sessionReadError}=await supabaseClient.from("sync_device_sessions").select("ended_at").eq("user_id",ownerId).eq("session_id",sessionId).maybeSingle();
       if(sessionReadError)throw sessionReadError;
-      if(existingSession?.ended_at){
-        $("syncDeviceSessionsSummary").textContent="تم إنهاء هذه الجلسة من متصفح آخر؛ جارٍ تسجيل الخروج.";
-        await supabaseClient.auth.signOut({scope:"local"});
-        return;
+      if(existingSession){
+        if(existingSession.ended_at){
+          $("syncDeviceSessionsSummary").textContent="تم إنهاء هذه الجلسة من متصفح آخر؛ جارٍ تسجيل الخروج.";
+          await supabaseClient.auth.signOut({scope:"local"});
+          return;
+        }
+        const {data:renewed,error:renewError}=await supabaseClient.from("sync_device_sessions").update({
+          device_label:getSyncDeviceLabel(),last_seen_at:new Date().toISOString()
+        }).eq("user_id",ownerId).eq("session_id",sessionId).is("ended_at",null).select("session_id").maybeSingle();
+        if(renewError)throw renewError;
+        if(!renewed){
+          $("syncDeviceSessionsSummary").textContent="تم إنهاء هذه الجلسة من متصفح آخر؛ جارٍ تسجيل الخروج.";
+          await supabaseClient.auth.signOut({scope:"local"});
+          return;
+        }
+      }else{
+        const {error:insertError}=await supabaseClient.from("sync_device_sessions").insert({
+          user_id:ownerId,session_id:sessionId,device_label:getSyncDeviceLabel()
+        });
+        if(insertError)throw insertError;
       }
-      const {error}=await supabaseClient.from("sync_device_sessions").upsert({
-        user_id:ownerId,session_id:sessionId,device_label:getSyncDeviceLabel(),
-        last_seen_at:new Date().toISOString(),ended_at:null
-      },{onConflict:"user_id,session_id"});
-      if(error)throw error;
       if(!authUser||authUser.id!==ownerId)return;
       const cutoff=new Date(Date.now()-30*24*60*60*1000).toISOString();
       await supabaseClient.from("sync_device_sessions").delete().eq("user_id",ownerId).lt("last_seen_at",cutoff);
