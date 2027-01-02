@@ -24,7 +24,7 @@ async function check(name, fn) {
   }
 }
 
-const [html, app, attachments, config, readme, css, repairAuditMigration, repairOperationAuditMigration, adminOperationAuditMigration, deviceFreshnessMigration, projectVersionMigration, projectBackupMigration, clientPrivilegeMigration, activeAdminNotificationMigration] = await Promise.all([
+const [html, app, attachments, config, readme, css, repairAuditMigration, repairOperationAuditMigration, adminOperationAuditMigration, deviceFreshnessMigration, projectVersionMigration, projectBackupMigration, clientPrivilegeMigration, activeAdminNotificationMigration, accountStatusHelperMigration] = await Promise.all([
   read("index.html"),
   read("app.js"),
   read("attachments.js"),
@@ -38,7 +38,8 @@ const [html, app, attachments, config, readme, css, repairAuditMigration, repair
   read("supabase/migrations/20270101234329_add_project_sync_versions.sql"),
   read("supabase/migrations/20270102010000_add_project_version_backups.sql"),
   read("supabase/migrations/20270102205858_revoke_unneeded_client_table_privileges.sql"),
-  read("supabase/migrations/20270102210227_require_active_admin_for_notifications.sql")
+  read("supabase/migrations/20270102210227_require_active_admin_for_notifications.sql"),
+  read("supabase/migrations/20270102210338_limit_account_status_helper_to_internal_calls.sql")
 ]);
 
 await check("JavaScript files parse without syntax errors", () => {
@@ -185,6 +186,18 @@ await check("Privileged notification RPC requires an active administrator", () =
     "The privileged implementation must keep its hardened search_path");
   assert.match(sql,/target account is unavailable or suspended/,
     "Notification delivery must continue to reject unavailable target accounts");
+});
+
+await check("Account status helper cannot be used to probe other users through the Data API", () => {
+  const sql=accountStatusHelperMigration.toLowerCase();
+  assert.match(sql,/create or replace function private\.current_account_is_active\(\)/);
+  assert.match(sql,/auth\.uid\(\) is not null[\s\S]*?private\.account_is_active\(auth\.uid\(\)\)/,
+    "The exposed RLS helper must be scoped to the caller identity");
+  assert.match(sql,/revoke all on function private\.account_is_active\(uuid\) from public, anon, authenticated/);
+  assert.match(sql,/grant execute on function private\.current_account_is_active\(\) to authenticated/);
+  assert.equal((sql.match(/alter policy /g)||[]).length,11,"All 11 account/project/notification RLS policies must use the caller-scoped helper");
+  assert.doesNotMatch(sql,/private\.account_is_active\(\(select auth\.uid\(\)\)\)/,
+    "RLS policies must not expose the parameterized helper");
 });
 
 await check("Project backup restoration is isolated from account switches and concurrent local edits", () => {
