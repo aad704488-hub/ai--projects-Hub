@@ -107,7 +107,12 @@
   function recordSyncConflict(localProject,row,reason){if(!localProject||!row?.data)return;const id=String(localProject.id),entry={id,local:{...localProject},cloud:{...row.data},cloudRowId:row.id,cloudVersion:Number(row.version),reason:String(reason||"تعارض إصدار")};const old=syncConflicts.find(x=>x.id===id);if(old)Object.assign(old,entry);else syncConflicts.push(entry);saveSyncConflicts();renderSyncConflicts();}
   function switchStorageScope(user){
     clearSyncRetryState();
-    storageKey = user ? KEY + ":user:" + user.id : KEY + ":guest";
+    const nextStorageKey = user ? KEY + ":user:" + user.id : KEY + ":guest";
+    if(storageKey!==nextStorageKey){
+      myAuthAuditRows=[];mySecuritySessionRows=[];notificationRows=[];
+      renderMyAuthAuditEvents();renderMySecurityRiskAssessment();
+    }
+    storageKey = nextStorageKey;
     window.AIHUB_STORAGE_KEY = storageKey;
     projects = loadProjects();
     deletedProjects = loadDeletedProjects();
@@ -1915,7 +1920,7 @@
     const host=$("myAuthAuditEvents");if(!authUser||!supabaseClient||!host)return;
     host.innerHTML='<p class="activity-empty">جارٍ تحميل سجل المصادقة...</p>';
     const {data,error}=await supabaseClient.rpc("list_my_auth_audit_events");
-    if(error){host.innerHTML='<p class="activity-empty">تعذر تحميل سجل المصادقة: '+escapeHTML(error.message)+'</p>';return;}
+    if(error){myAuthAuditRows=[];host.innerHTML='<p class="activity-empty">تعذر تحميل سجل المصادقة: '+escapeHTML(error.message)+'</p>';renderMySecurityRiskAssessment();return;}
     myAuthAuditRows=Array.isArray(data)?data:[];
     renderMyAuthAuditEvents();
     renderMySecurityRiskAssessment();
