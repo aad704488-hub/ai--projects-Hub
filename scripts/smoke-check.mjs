@@ -24,13 +24,14 @@ async function check(name, fn) {
   }
 }
 
-const [html, app, attachments, config, readme, css] = await Promise.all([
+const [html, app, attachments, config, readme, css, repairAuditMigration] = await Promise.all([
   read("index.html"),
   read("app.js"),
   read("attachments.js"),
   read("supabase-config.js"),
   read("README.md"),
-  read("styles.css")
+  read("styles.css"),
+  read("supabase/migrations/20270102130000_admin_sync_repair_decision_audit.sql")
 ]);
 
 await check("JavaScript files parse without syntax errors", () => {
@@ -1032,6 +1033,16 @@ await check("Sync repair decisions use a central append-only admin audit table w
   assert.ok(html.includes("السجل مركزي في Supabase"));
   for (const id of ["adminSyncRepairDecisionHistory","adminSyncRepairDecisionSummary","exportAdminSyncRepairDecisionHistoryBtn"]) assert.ok(html.includes('id="'+id+'"'));
   assert.ok(css.includes(".admin-sync-repair-decision-history"));
+  for (const expected of [
+    "create table public.admin_sync_repair_decisions",
+    "enable row level security",
+    "Active admins can read sync repair decisions",
+    "Active admins can record their own sync repair decisions",
+    "actor_user_id = (select auth.uid())",
+    "p.role = 'admin'",
+    "p.account_status = 'active'",
+    "revoke update, delete, truncate"
+  ]) assert.ok(repairAuditMigration.toLowerCase().includes(expected.toLowerCase()), "Missing secure audit migration clause: " + expected);
 });
 
 console.log("\n" + passed + " checks passed; " + failures.length + " failed.");
