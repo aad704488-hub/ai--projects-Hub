@@ -152,6 +152,8 @@
   let syncDeviceHeartbeatInProgress=false;
   let syncDeviceSessionId=null;
   const syncMonitorLastLogged={};
+  let syncMonitorKnownEventIds=new Set();
+  let syncMonitorKnownOwnerId=null;
   const syncMonitorLabels={sync_succeeded:"اكتملت المزامنة",sync_failed:"فشلت المزامنة",conflict_detected:"تم رصد تعارض",network_offline:"انقطع الاتصال",network_online:"عاد الاتصال"};
   let syncMonitorFilter="all";
   const syncMonitorFilterTypes={
@@ -330,13 +332,35 @@
     if(error)console.warn("Could not mark device session as ended:",error.message);
     stopSyncDeviceHeartbeat();
   }
+  async function notifyNewSyncMonitorEvents(rows,ownerId,previousIds){
+    if(!authUser||authUser.id!==ownerId||!supabaseClient)return;
+    const relevant=(Array.isArray(rows)?rows:[]).filter(item=>item?.id&&["conflict_detected","sync_failed"].includes(item.event_type)&&!previousIds.has(String(item.id)));
+    for(const item of relevant){
+      if(!authUser||authUser.id!==ownerId)return;
+      const conflict=item.event_type==="conflict_detected";
+      const {error}=await supabaseClient.from("user_notifications").insert({
+        user_id:ownerId,
+        category:"system",
+        title:conflict?"تعارض مزامنة يحتاج مراجعتك":"تعذر إكمال المزامنة",
+        body:conflict?"رُصد تعارض بين بيانات محلية وسحابية. افتح مراقبة المزامنة لمراجعة الحدث قبل اعتماد التغييرات.":"سُجل إخفاق في المزامنة. افتح مراقبة المزامنة للاطلاع على الحدث وإعادة المحاولة بعد معالجة السبب.",
+        metadata:{dedupe_key:"sync-monitor:"+String(item.id),event_id:String(item.id),event_type:item.event_type}
+      });
+      if(error&&error.code!=="23505")console.warn("Sync event notification could not be saved:",error.message);
+    }
+  }
   async function loadSyncMonitorEvents(){
     if(!authUser||!supabaseClient)return;
     const ownerId=authUser.id;
     const {data,error}=await supabaseClient.from("sync_monitor_events").select("id,event_type,message,created_at").eq("user_id",ownerId).order("created_at",{ascending:false}).limit(50);
     if(error)throw error;if(!authUser||authUser.id!==ownerId)return;
-    syncMonitorRows=Array.isArray(data)?data:[];
+    const rows=Array.isArray(data)?data:[];
+    const firstLoad=syncMonitorKnownOwnerId!==ownerId;
+    const previousIds=firstLoad?new Set(rows.map(item=>String(item.id))):new Set(syncMonitorKnownEventIds);
+    syncMonitorKnownOwnerId=ownerId;
+    syncMonitorKnownEventIds=new Set(rows.map(item=>String(item.id)));
+    syncMonitorRows=rows;
     renderSyncMonitorEvents();startSyncMonitorRealtime();
+    if(!firstLoad)await notifyNewSyncMonitorEvents(rows,ownerId,previousIds);
   }
   function syncMonitorQueueKey(ownerId){return KEY+":sync-monitor-queue:"+ownerId;}
   async function appendSyncMonitorEvent(eventType,message){
@@ -360,8 +384,7 @@
       if(!authUser||authUser.id!==ownerId){localStorage.setItem(queueKey,JSON.stringify(pending.slice(i+1)));return;}
     }
     localStorage.removeItem(queueKey);
-    const {data}=await supabaseClient.from("sync_monitor_events").select("id,event_type,message,created_at").eq("user_id",ownerId).order("created_at",{ascending:false}).limit(50);
-    if(authUser?.id===ownerId&&Array.isArray(data)){syncMonitorRows=data;renderSyncMonitorEvents();}
+    await loadSyncMonitorEvents();
     const {data:oldRows}=await supabaseClient.from("sync_monitor_events").select("id").eq("user_id",ownerId).order("created_at",{ascending:false}).range(100,500);
     if(oldRows?.length)await supabaseClient.from("sync_monitor_events").delete().eq("user_id",ownerId).in("id",oldRows.map(x=>x.id));
   }
@@ -383,7 +406,7 @@
   }
   function stopSyncMonitorRealtime(){
     if(syncMonitorChannel&&supabaseClient)supabaseClient.removeChannel(syncMonitorChannel).catch(()=>{});
-    syncMonitorChannel=null;syncMonitorChannelUserId=null;syncMonitorRows=[];syncDeviceSessions=[];renderSyncDeviceSessions();
+    syncMonitorChannel=null;syncMonitorChannelUserId=null;syncMonitorRows=[];syncMonitorKnownEventIds=new Set();syncMonitorKnownOwnerId=null;syncDeviceSessions=[];renderSyncDeviceSessions();
   }
   function setAuthStatus(message, isError=false){
     const el=$("authStatus"); if(el){el.textContent=message;el.classList.toggle("auth-error",Boolean(isError));}
