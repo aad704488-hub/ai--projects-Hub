@@ -602,7 +602,7 @@ await check("Project Realtime diagnostics and network recovery are wired", () =>
   assert.match(app, /async function runProjectReconciliation\(ownerId=authUser\?\.id\)/);
   assert.match(app, /projectReconcileInProgress\)return/);
   assert.match(app, /await refreshProjectsFromRealtime\(ownerId\)/);
-  assert.match(app, /function startProjectReconciliation\(ownerId=authUser\?\.id\)/);
+  assert.match(app, /function startProjectReconciliation\(ownerId=authUser\?\.id,options=\{\}\)/);
   assert.match(app, /setInterval\(\(\)=>\{[\s\S]*?\},60000\)/);
   assert.match(app, /function stopProjectReconciliation\(\)/);
   assert.match(app, /stopProjectReconciliation\(\);\s*if\(projectRealtimeTimer\)/);
