@@ -321,6 +321,13 @@ await check("Field-level conflict merge filters sensitive fields and requires ex
   assert.match(app, /تغيّر الإصدار السحابي/);
 });
 
+await check("Device sessions show only coarse platform and browser labels", () => {
+  assert.match(app, /function getSyncDeviceLabel\(\)/);
+  assert.match(app, /navigator\.userAgentData\?\.platform\|\|navigator\.platform/);
+  assert.match(app, /device_label:getSyncDeviceLabel\(\)/);
+  assert.match(app, /item\.device_label\|\|"متصفح ويب"/);
+});
+
 await check("Offline-first sync queue is durable, coalesced, and account-scoped", () => {
   assert.ok(html.includes('id="syncQueueCount"'));
   assert.ok(html.includes('id="syncQueueState"'));
