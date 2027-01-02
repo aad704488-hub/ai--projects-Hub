@@ -3874,7 +3874,8 @@
     }).join(""):'<div class="trash-empty">لا توجد تعارضات معلّقة.</div>';
     panel.innerHTML=conflictsHtml+renderSyncConflictArchives();
   }
-    async function appendSyncOperationAudit({owner,ownerEpoch=syncOwnerEpoch,projectId,eventType,source,previousVersion,newVersion,reasonCode}){
+    // Version-pair event keys make retries idempotent without storing project payloads.
+  async function appendSyncOperationAudit({owner,ownerEpoch=syncOwnerEpoch,projectId,eventType,source,previousVersion,newVersion,reasonCode}){
     if(!owner||!supabaseClient||!isCurrentSyncOwner(owner,ownerEpoch))return false;
     const projectKey=String(projectId||"").slice(0,100);
     if(!projectKey)return false;
