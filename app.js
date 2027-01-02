@@ -915,6 +915,26 @@
       setAuthStatus("وصل تحديث من جهاز آخر لمشروع عليه تعديلات محلية؛ احتُفظ بالنسختين للمراجعة.",true);
     }
   }
+  let networkRecoveryTimer=null;
+  let networkRecoveryToken=0;
+  function scheduleRealtimeRecoveryAfterNetworkOnline(){
+    if(!authUser||mfaAuthPending||!cloudReady||!navigator.onLine)return;
+    const owner=authUser,ownerEpoch=syncOwnerEpoch,token=++networkRecoveryToken;
+    if(networkRecoveryTimer)clearTimeout(networkRecoveryTimer);
+    networkRecoveryTimer=setTimeout(()=>{
+      networkRecoveryTimer=null;
+      if(token!==networkRecoveryToken||!isCurrentSyncOwner(owner,ownerEpoch)||!cloudReady||!navigator.onLine||mfaAuthPending)return;
+      const restoreActivity=Boolean(accountActivityChannel);
+      const restoreNotifications=Boolean(notificationChannel);
+      const restoreMonitor=Boolean(syncMonitorChannel);
+      stopProjectRealtime();
+      startProjectRealtime();
+      if(restoreActivity){stopAccountActivityRealtime();startAccountActivityRealtime();loadAccountActivity().catch(error=>{if(isCurrentSyncOwner(owner,ownerEpoch))setActivityFeedback("تعذر استعادة سجل النشاط بعد عودة الاتصال: "+error.message,true);});}
+      if(restoreNotifications){stopNotificationRealtime();startNotificationRealtime();loadNotifications().catch(error=>{if(isCurrentSyncOwner(owner,ownerEpoch))setNotificationFeedback("تعذر استعادة الإشعارات بعد عودة الاتصال: "+error.message,true);});}
+      if(restoreMonitor){stopSyncMonitorRealtime();startSyncMonitorRealtime();loadSyncMonitorEvents().catch(()=>{});loadSyncDeviceSessions().catch(()=>{});}
+      runProjectReconciliation(owner.id).catch(()=>{});
+    },300);
+  }
   function startProjectRealtime(){
     if(!authUser||!supabaseClient||!cloudReady)return;
     if(projectRealtimeChannel&&projectRealtimeUserId===authUser.id){startProjectRecoveryWatchdog(authUser.id);return;}
@@ -3754,12 +3774,7 @@
   window.addEventListener("online",()=>{
     if(authUser&&!mfaAuthPending)sendSyncDeviceHeartbeat().catch(()=>{});
     if(!authUser)return;
-    if(cloudReady){
-      if(projectRealtimeReconnectTimer){clearTimeout(projectRealtimeReconnectTimer);projectRealtimeReconnectTimer=null;}
-      const stale=projectRealtimeChannel;projectRealtimeChannel=null;projectRealtimeUserId=null;
-      if(stale&&supabaseClient)supabaseClient.removeChannel(stale).catch(()=>{});
-      startProjectRealtime();
-    }
+    if(cloudReady)scheduleRealtimeRecoveryAfterNetworkOnline();
     renderSyncQueue();
     setAuthStatus("عاد الاتصال بالإنترنت. جارٍ التحقق من المزامنة...");
     appendSyncMonitorEvent("network_online","عاد اتصال هذا المتصفح بالإنترنت.").catch(()=>{});
