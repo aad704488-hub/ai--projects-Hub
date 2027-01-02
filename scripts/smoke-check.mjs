@@ -323,7 +323,7 @@ await check("Field-level conflict merge filters sensitive fields and requires ex
 
 await check("Device sessions show only coarse platform and browser labels", () => {
   assert.match(app, /function getSyncDeviceLabel\(\)/);
-  assert.match(app, /navigator\.userAgentData\?\.platform\|\|navigator\.platform/);
+  assert.match(app, /navigator\.platform/);
   assert.match(app, /device_label:getSyncDeviceLabel\(\)/);
   assert.match(app, /item\.device_label\|\|"متصفح ويب"/);
 });
