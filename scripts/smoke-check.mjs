@@ -329,7 +329,7 @@ await check("Realtime reconciliation ignores stale snapshots before applying del
   const end = app.indexOf("let networkRecoveryTimer=null;", start);
   assert.ok(start >= 0 && end > start, "Realtime reconciliation function must exist");
   const reconcile = app.slice(start, end);
-  const guard = reconcile.indexOf("const knownVersion=Math.max(seenVersion,Number.isFinite(localVersion)?localVersion:0,Number.isFinite(tombVersion)?tombVersion:0)");
+  const guard = reconcile.indexOf("const knownVersion=Math.max(seenVersion,Number.isFinite(knownLocalVersion)?knownLocalVersion:0,Number.isFinite(tombVersion)?tombVersion:0)");
   const staleCheck = reconcile.indexOf("if(Number.isFinite(cloudVersion)&&cloudVersion<knownVersion)continue;");
   const deleteBranch = reconcile.indexOf("if(row.deleted_at){");
   assert.ok(guard >= 0 && staleCheck > guard && deleteBranch > staleCheck, "Stale version guard must run before deleted/restored state is applied");
