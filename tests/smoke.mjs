@@ -40,22 +40,22 @@ assert.match(schema, /'project-attachments',[\s\S]*?false,[\s\S]*?10485760/i);
 const authAuditMigration = read("../supabase/migrations/20270102150749_move_auth_audit_reader_private.sql");
 const backupRlsMigration = read("../supabase/migrations/20270102150823_optimize_account_backup_rls_initplans.sql");
 
-assert.match(app, /async function syncOneProject[\\s\\S]*?\\.eq\\("version",expected\\)[\\s\\S]*?SYNC_CONFLICT/);
-assert.match(app, /function startProjectRealtime[\\s\\S]*?table:"projects",filter:"user_id=eq\\."\\+ownerId/);
-assert.match(app, /async function refreshProjectsFromRealtime[\\s\\S]*?const queuedIds=new Set\\(readSyncQueue\\(ownerId\\)\\)/);
-assert.match(app, /function resolveSyncConflict[\\s\\S]*?if\\(Number\\(row\\.version\\)!==Number\\(conflict\\.cloudVersion\\)\\)/);
-assert.match(app, /async function sendSyncDeviceHeartbeat[\\s\\S]*?eq\\("session_id",sessionId\\)[\\s\\S]*?is\\("ended_at",null\\)/);
-assert.match(app, /if\\(existingSession\\.ended_at\\)[\\s\\S]*?auth\\.signOut\\(\\{scope:"local"\\}\\)/);
+assert.match(app, /async function syncOneProject[\s\S]*?\.eq\("version",expected\)[\s\S]*?SYNC_CONFLICT/);
+assert.match(app, /function startProjectRealtime[\s\S]*?table:"projects",filter:"user_id=eq\."\+ownerId/);
+assert.match(app, /async function refreshProjectsFromRealtime[\s\S]*?const queuedIds=new Set\(readSyncQueue\(ownerId\)\)/);
+assert.match(app, /function resolveSyncConflict[\s\S]*?if\(Number\(row\.version\)!==Number\(conflict\.cloudVersion\)\)/);
+assert.match(app, /async function sendSyncDeviceHeartbeat[\s\S]*?eq\("session_id",sessionId\)[\s\S]*?is\("ended_at",null\)/);
+assert.match(app, /if\(existingSession\.ended_at\)[\s\S]*?auth\.signOut\(\{scope:"local"\}\)/);
 
-assert.match(authAuditMigration, /alter function public\\.list_my_auth_audit_events\\(\\) set schema private/i);
+assert.match(authAuditMigration, /alter function public\.list_my_auth_audit_events\(\) set schema private/i);
 assert.match(authAuditMigration, /security invoker/i);
-assert.match(authAuditMigration, /grant execute on function public\\.list_my_auth_audit_events\\(\\) to authenticated, service_role/i);
-assert.match(authAuditMigration, /revoke all on function public\\.list_my_auth_audit_events\\(\\) from public, anon/i);
+assert.match(authAuditMigration, /grant execute on function public\.list_my_auth_audit_events\(\) to authenticated, service_role/i);
+assert.match(authAuditMigration, /revoke all on function public\.list_my_auth_audit_events\(\) from public, anon/i);
 
 for (const table of ["account_backup_events", "account_backup_settings", "account_backups", "project_backups"]) {
-  assert.match(backupRlsMigration, new RegExp("on public\\\\." + table + "\\b", "i"), "Missing RLS optimization for " + table);
+  assert.match(backupRlsMigration, new RegExp("on public\\." + table + "\\b", "i"), "Missing RLS optimization for " + table);
 }
-assert.match(backupRlsMigration, /\\(select auth\\.uid\\(\\)\\)/);
-assert.match(backupRlsMigration, /private\\.account_is_active/);
+assert.match(backupRlsMigration, /\(select auth\.uid\(\)\)/);
+assert.match(backupRlsMigration, /private\.account_is_active/);
 
 console.log("AI Projects Hub smoke checks passed: " + ids.length + " unique HTML ids, " + new Set(lookups).size + " DOM lookups, local scripts and security guards.");
