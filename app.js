@@ -3816,7 +3816,9 @@
         syncArchiveRestorePreviews.delete(key);
         render();renderSyncConflicts();renderSyncHealth();
       }
-      setAuthStatus("تمت استعادة النسخة المؤرشفة بنجاح. حُفظت الحالة السابقة في الأرشيف المحلي، كما أنشأ سجل النسخ السحابي نسخة من الإصدار السابق.");
+      const auditOwner=authUser?.id===ownerId&&storageKey===ownerStorageKey?authUser:{id:ownerId};
+      const auditSaved=await appendSyncOperationAudit({owner:auditOwner,projectId:preview.projectId,eventType:"archive_restore",source:"conflict_archive",previousVersion:row.version,newVersion:updated[0].version,reasonCode:"user_confirmed_archive_restore"});
+      setAuthStatus(auditSaved?"تمت استعادة النسخة المؤرشفة وتسجيل العملية. حُفظت الحالة السابقة في الأرشيف المحلي، كما أنشأ سجل النسخ السحابي نسخة من الإصدار السابق.":"تمت استعادة النسخة المؤرشفة، لكن تعذر حفظ سجل التدقيق؛ راجع السجل لاحقاً.");
     }catch(error){
       if(cloudUpdated){
         if(finalProjects&&authUser?.id===ownerId&&storageKey===ownerStorageKey){projects=finalProjects;syncArchiveRestorePreviews.delete(key);render();renderSyncConflicts();renderSyncHealth();}
@@ -3873,7 +3875,26 @@
     }).join(""):'<div class="trash-empty">لا توجد تعارضات معلّقة.</div>';
     panel.innerHTML=conflictsHtml+renderSyncConflictArchives();
   }
-    async function resolveSyncConflict(id,choice,mergeChoices={},previewConfirmed=false){
+    async function appendSyncOperationAudit({owner,projectId,eventType,source,previousVersion,newVersion,reasonCode}){
+    if(!owner||!supabaseClient||!isCurrentSyncOwner(owner,syncOwnerEpoch))return false;
+    const projectKey=String(projectId||"").slice(0,100);
+    if(!projectKey)return false;
+    const previous=Number.isFinite(Number(previousVersion))?Number(previousVersion):null;
+    const next=Number.isFinite(Number(newVersion))?Number(newVersion):null;
+    const eventKey=[eventType,projectKey,previous===null?"none":previous,next===null?"none":next].join(":").slice(0,180);
+    try{
+      const {error}=await supabaseClient.from("sync_operation_audit").upsert({
+        user_id:owner.id,event_key:eventKey,project_key:projectKey,event_type:eventType,source,
+        previous_version:previous,new_version:next,result:"success",reason_code:reasonCode
+      },{onConflict:"user_id,event_key",ignoreDuplicates:true});
+      if(error)throw error;
+      return true;
+    }catch(error){
+      console.warn("Sync operation audit could not be saved:",error?.message||error);
+      return false;
+    }
+  }
+  async function resolveSyncConflict(id,choice,mergeChoices={},previewConfirmed=false){
     const conflict=syncConflicts.find(x=>x.id===id);if(!conflict||!authUser||!supabaseClient)return;
     if(choice==="merge"&&!previewConfirmed){setAuthStatus("اعرض معاينة الدمج قبل الحفظ.",true);return;}
     const confirmationText=choice==="cloud"?"سيتم اعتماد النسخة السحابية على هذا الجهاز. ستُؤرشف النسخة المحلية والسحابية الحاليتان أولاً. هل تريد المتابعة؟":choice==="local"?"سيتم استبدال النسخة السحابية بالنسخة المحلية. ستُؤرشف النسختان أولاً. هل تريد المتابعة؟":"سيتم حفظ الدمج بعد المعاينة. ستُؤرشف النسختان أولاً، كما سيحفظ النظام النسخة السحابية السابقة تلقائياً. هل تريد المتابعة؟";
@@ -3908,7 +3929,9 @@
     try{archiveSyncConflict(conflict,choice);}catch(error){setAuthStatus(error.message||"تعذرت أرشفة النسخ؛ لم نعتمد التغيير.",true);return;}
       const p={...(row.data||{}),_cloudVersion:Number(row.version)};
       projects=projects.map(x=>x.id===id?p:x);if(!projects.some(x=>x.id===id))projects.unshift(p);
-      syncConflicts=syncConflicts.filter(x=>x.id!==id);localStorage.setItem(storageKey,JSON.stringify(projects));saveSyncConflicts();render();renderSyncConflicts();setAuthStatus("تم اعتماد النسخة السحابية.");return;
+      syncConflicts=syncConflicts.filter(x=>x.id!==id);localStorage.setItem(storageKey,JSON.stringify(projects));saveSyncConflicts();render();renderSyncConflicts();
+      const auditSaved=await appendSyncOperationAudit({owner,projectId:id,eventType:"conflict_cloud",source:"conflict_panel",previousVersion:row.version,newVersion:row.version,reasonCode:"user_selected_cloud"});
+      setAuthStatus(auditSaved?"تم اعتماد النسخة السحابية وتسجيل قرار المزامنة.":"تم اعتماد النسخة السحابية، لكن تعذر حفظ سجل التدقيق؛ أعد المحاولة لاحقاً.");return;
     }
     if(choice==="merge"||choice==="local"){
       const {count,error:backupCountError}=await supabaseClient.from("project_backups").select("id",{count:"exact",head:true}).eq("user_id",ownerId).eq("project_key",String(id));
@@ -3932,7 +3955,9 @@
     const p={...resolved,_cloudVersion:Number(updated[0].version)};
     projects=projects.map(x=>x.id===id?p:x);if(!projects.some(x=>x.id===id))projects.unshift(p);
     syncConflicts=syncConflicts.filter(x=>x.id!==id);localStorage.setItem(storageKey,JSON.stringify(projects));saveSyncConflicts();render();renderSyncConflicts();
-    setAuthStatus(choice==="merge"?"تم حفظ الدمج كإصدار سحابي جديد؛ النسخة السابقة حُفظت ضمن سجل النسخ (حده الحالي 20 نسخة).":"تم اعتماد النسخة المحلية وتحديث السحابة بإصدارها الحالي.");
+    const auditSaved=await appendSyncOperationAudit({owner,projectId:id,eventType:choice==="merge"?"conflict_merge":"conflict_local",source:"conflict_panel",previousVersion:row.version,newVersion:updated[0].version,reasonCode:choice==="merge"?"user_confirmed_merge":"user_selected_local"});
+    const actionLabel=choice==="merge"?"تم حفظ الدمج كإصدار سحابي جديد؛ النسخة السابقة حُفظت ضمن سجل النسخ (حده الحالي 20 نسخة).":"تم اعتماد النسخة المحلية وتحديث السحابة بإصدارها الحالي.";
+    setAuthStatus(auditSaved?actionLabel:actionLabel+" تعذر حفظ سجل التدقيق؛ أعد المحاولة لاحقاً.");
   }
   function renderTrash(){
     const panel=$("trashPanel");if(!panel)return;
