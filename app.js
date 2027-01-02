@@ -76,6 +76,12 @@
     const stalled=projectReconcileTimer&&navigator.onLine&&document.visibilityState==="visible"&&!projectReconcileInProgress&&projectReconcileLastAttemptAt&&(Date.now()-Date.parse(projectReconcileLastAttemptAt)>130000);
     const failures=projectReconcileFailureCount?" · إخفاقات الفحص المتتالية: "+projectReconcileFailureCount:"";
     const health=stalled?" · تنبيه: فحص الاتساق متأخر عن موعده":"";
+    const reconcileAlert=$("syncReconcileAlert");
+    if(reconcileAlert){
+      const persistentFailure=projectReconcileFailureCount>=3;
+      reconcileAlert.hidden=!persistentFailure;
+      if(persistentFailure)reconcileAlert.textContent="تنبيه: فشل فحص الاتساق السحابي "+projectReconcileFailureCount+" مرات متتالية. تحقّق من اتصال Supabase وجلسة الدخول. ستبقى التعديلات المحلية محفوظة، ولن تُستبدل بيانات السحابة تلقائياً.";
+    }
     el.textContent=(labels[projectRealtimeStatus]||labels.idle)+" · آخر حدث: "+last+" · آخر فحص اتساق ناجح: "+checked+(projectReconcileLastError?" · "+projectReconcileLastError:"")+failures+health;
     el.dataset.state=projectRealtimeStatus;
   }
@@ -697,7 +703,12 @@
     if(projectReconcileTimer&&projectReconcileOwnerId===ownerId)return;
     stopProjectReconciliation();
     projectReconcileOwnerId=ownerId;
+    projectReconcileFailureCount=0;
+    projectReconcileLastError="";
+    projectReconcileLastAttemptAt=null;
+    projectReconcileLastAt=null;
     projectReconcileLastLoggedState=null;
+    renderProjectRealtimeStatus();
     runProjectReconciliation(ownerId).catch(()=>{});
     projectReconcileTimer=setInterval(()=>{
       if(authUser?.id===ownerId)runProjectReconciliation(ownerId).catch(()=>{});
