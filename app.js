@@ -158,8 +158,12 @@
       const date=item.created_at?new Date(item.created_at).toLocaleString("ar-DZ",{dateStyle:"medium",timeStyle:"short"}):"—";
       return '<article class="sync-monitor-event" data-kind="'+escapeHTML(item.event_type)+'"><span class="sync-monitor-dot"></span><div><b>'+escapeHTML(syncMonitorLabels[item.event_type]||"حدث مزامنة")+'</b><p>'+escapeHTML(item.message||"")+'</p><time>'+escapeHTML(date)+'</time></div></article>';
     }).join(""):'<p class="activity-empty">لا توجد أحداث مزامنة مسجلة بعد.</p>';
-    const failures=syncMonitorRows.filter(x=>x.event_type==="sync_failed"||x.event_type==="conflict_detected").length;
-    $("syncMonitorSummary").textContent=failures?failures+" حالات فشل أو تعارض ضمن آخر "+syncMonitorRows.length+" حدثاً":"لا توجد حالات فشل أو تعارض ضمن السجل المعروض.";
+    const failures=syncMonitorRows.filter(x=>x.event_type==="sync_failed").length;
+    const conflicts=syncMonitorRows.filter(x=>x.event_type==="conflict_detected").length;
+    const networkEvents=syncMonitorRows.filter(x=>x.event_type==="network_offline"||x.event_type==="network_online").length;
+    const latest=syncMonitorRows[0];
+    const latestLabel=latest?(syncMonitorLabels[latest.event_type]||"حدث مزامنة"):"لا توجد أحداث";
+    $("syncMonitorSummary").textContent="آخر "+syncMonitorRows.length+" حدثاً · إخفاقات: "+failures+" · تعارضات: "+conflicts+" · تغيّرات الشبكة: "+networkEvents+" · أحدث حدث: "+latestLabel;
   }
   function createSyncDeviceSessionId(){
     return window.crypto?.randomUUID?.()||"xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g,c=>{
