@@ -1100,6 +1100,17 @@ await check("Network recovery restores active realtime channels with account-gen
   assert.ok(readme.includes("استعادة قنوات Realtime بعد عودة الاتصال"));
 });
 
+await check("Orphaned sync queue review compares owner-scoped cloud rows without mutating data", () => {
+  for (const expected of ["async function reviewOrphanedSyncQueue()","from(\"projects\").select(\"data,deleted_at\").eq(\"user_id\",owner.id)","activeCloud","archivedCloud","missingEverywhere","automaticChanges:0","token!==syncQueueReviewToken","isCurrentSyncOwner(owner,ownerEpoch)"]) assert.ok(app.includes(expected), "Missing safe orphan review behavior: "+expected);
+  const start=app.indexOf("async function reviewOrphanedSyncQueue()");
+  const end=app.indexOf("function enqueueSyncQueue(",start);
+  const review=app.slice(start,end);
+  assert.ok(!review.includes(".insert(")&&!review.includes(".update(")&&!review.includes(".delete("));
+  assert.ok(!review.includes("localStorage.setItem")&&!review.includes("localStorage.removeItem"));
+  assert.ok(html.includes('id="reviewSyncQueueBtn"')&&html.includes('id="syncQueueReviewResult"'));
+  assert.ok(readme.includes("مراجعة المراجع اليتيمة"));
+});
+
 await check("Sync repair decisions use a central append-only admin audit table with RLS", () => {
   for (const expected of [
     'from("admin_sync_repair_decisions")',
