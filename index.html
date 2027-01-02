@@ -131,6 +131,19 @@
           </div>
           <div class="admin-global-activity"><div class="admin-global-activity-head"><h3>أحدث أنشطة المنصة</h3><p id="adminDashboardFeedback" class="admin-feedback" role="status" aria-live="polite"></p></div><div id="adminActivityList" class="activity-list"><p class="activity-empty">اضغط تحديث الملخص لتحميل الأنشطة.</p></div></div>
         </div>
+        <section class="admin-requests-panel admin-sync-health" aria-label="مراقبة نشاط المزامنة السحابية">
+          <div class="admin-requests-heading"><div><h3>مراقبة المزامنة السحابية</h3><p>مؤشرات مجمّعة عن تحديثات المشاريع؛ لا تعرض محتوى المشاريع أو بياناتها الخاصة.</p></div><button class="btn btn-ghost" id="refreshAdminSyncHealthBtn" type="button">تحديث المؤشرات</button></div>
+          <div class="admin-stat-grid admin-sync-health-grid">
+            <article class="admin-stat"><span>الحسابات النشطة</span><strong id="adminSyncActiveUsers">—</strong></article>
+            <article class="admin-stat"><span>المشاريع السحابية النشطة</span><strong id="adminSyncActiveProjects">—</strong></article>
+            <article class="admin-stat"><span>المشاريع في سلة الحذف</span><strong id="adminSyncDeletedProjects">—</strong></article>
+            <article class="admin-stat"><span>مشاريع حُدّثت خلال 24 ساعة</span><strong id="adminSyncProjects24h">—</strong></article>
+            <article class="admin-stat"><span>حسابات حدّثت خلال 15 دقيقة</span><strong id="adminSyncAccounts15m">—</strong></article>
+            <article class="admin-stat"><span>حسابات بمشاريع دون تحديث 24 ساعة</span><strong id="adminSyncStaleAccounts">—</strong></article>
+          </div>
+          <p class="admin-feedback" id="adminSyncHealthFeedback" role="status" aria-live="polite">لم يتم تحميل مؤشرات المزامنة بعد.</p>
+          <p class="admin-sync-last-update">آخر تحديث سحابي مسجل: <strong id="adminSyncLastUpdate">—</strong></p>
+        </section>
         <section class="admin-requests-panel admin-activity-history" aria-label="سجل أنشطة المستخدمين">
           <div class="admin-requests-heading">
             <div><h3>سجل أنشطة المستخدمين</h3><p>استعراض أحدث عمليات إنشاء المشاريع وتعديلها وحذفها عبر جميع الحسابات.</p></div>
