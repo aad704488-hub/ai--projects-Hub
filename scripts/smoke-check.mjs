@@ -230,7 +230,10 @@ await check("Sync monitoring stores private per-account events and receives real
   assert.match(migration, /revoke all on public\.sync_monitor_events from anon, public/i);
 });
 await check("Device heartbeat is account-scoped, privacy-minimizing, and expires stale sessions", async () => {
-  assert.match(app, /from\("sync_device_sessions"\)\.upsert/);
+  assert.match(app, /from\("sync_device_sessions"\)\.update/);
+  assert.match(app, /\.is\("ended_at",null\)\.select\("session_id"\)/);
+  assert.match(app, /from\("sync_device_sessions"\)\.insert/);
+  assert.doesNotMatch(app, /from\("sync_device_sessions"\)\.upsert/);
   assert.match(app, /setInterval\(sendSyncDeviceHeartbeat,30000\)/);
   assert.match(app, /now-Date\.parse\(item\.last_seen_at\)<=90000/);
   assert.match(app, /endSyncDeviceSession\(\)/);
@@ -248,6 +251,9 @@ await check("Device heartbeat is account-scoped, privacy-minimizing, and expires
   assert.match(migration, /Users update own device sessions/i);
   assert.match(migration, /revoke all on public\.sync_device_sessions from anon, public/i);
   assert.match(migration, /alter publication supabase_realtime add table public\.sync_device_sessions/i);
+  const labels = await read("supabase/migrations/20270102071000_allow_coarse_device_labels.sql");
+  assert.match(labels, /drop constraint if exists sync_device_sessions_device_label_check/i);
+  assert.match(labels, /char_length\(device_label\) between 1 and 48/i);
 });
 await check("Personal activity history uses user-scoped Realtime and cleans up on sign-out", () => {
   assert.match(app, /table:"activity_logs",filter:"user_id=eq\."\+ownerId/);
@@ -281,7 +287,8 @@ await check("Security and cloud-recovery migrations are present", async () => {
     "20270102065000_remove_scheduler_project_table_lock.sql",
     "20270102066000_account_backup_integrity_and_audit.sql",
     "20270102067000_account_backup_single_project_restore.sql",
-    "20270102068000_secure_single_project_backup_restore_rpc.sql"
+    "20270102068000_secure_single_project_backup_restore_rpc.sql",
+    "20270102071000_allow_coarse_device_labels.sql"
   ]) {
     assert.ok(files.includes(prefix), "Missing migration: " + prefix);
   }
