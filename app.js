@@ -45,6 +45,7 @@
   let notificationRows = [];
   let notificationFilter = "all";
   let securityTimelineFilter = "all";
+  let mySecuritySessionRows = [];
   let notificationChannel = null;
   let notificationChannelUserId = null;
   let projectRealtimeChannel = null;
@@ -581,6 +582,25 @@
       return '<article class="security-timeline-item '+(ended?"is-ended":"is-new")+'"><div><b>'+escapeHTML(labels[type]||"حدث أمني")+'</b><p>'+escapeHTML(item.body||item.title||"")+'</p><time>'+escapeHTML(date)+'</time></div><small>'+ (sessionId?"جلسة …"+escapeHTML(sessionId.slice(-8)):"") +'</small></article>';
     }).join(""):'<p class="activity-empty">'+(events.length?"لا توجد أحداث تطابق عامل التصفية.":"لا توجد أحداث جلسات مسجلة بعد.")+'</p>';
     const summary=$("mySecurityTimelineSummary");if(summary)summary.textContent="أحداث الجلسات المسجلة: "+events.length+" · يعرض السجل آخر الإشعارات الأمنية المحفوظة في حسابك.";
+  }
+  function renderMySecurityRiskAssessment(){
+    const host=$("mySecurityRiskAssessment");if(!host)return;
+    const now=Date.now(),day=24*60*60*1000;
+    const recentSessions=mySecuritySessionRows.filter(s=>{
+      const stamp=Date.parse(s.refreshed_at||s.updated_at||"");
+      return Number.isFinite(stamp)&&now-stamp<=day;
+    });
+    const recentNewEvents=notificationRows.filter(item=>item.metadata?.event_type==="session_started"&&Number.isFinite(Date.parse(item.created_at||""))&&now-Date.parse(item.created_at)<=day);
+    const signals=[];
+    if(recentSessions.length>=8)signals.push({level:"high",title:"عدد كبير من الجلسات الحديثة",detail:"رُصدت "+recentSessions.length+" جلسة بتحديث خلال آخر 24 ساعة. راجع الأجهزة وأنهِ ما لا تتعرف عليه."});
+    else if(recentSessions.length>=5)signals.push({level:"medium",title:"جلسات حديثة متعددة",detail:"رُصدت "+recentSessions.length+" جلسات بتحديث خلال آخر 24 ساعة. تحقق من أنها تخص أجهزتك."});
+    if(recentNewEvents.length>=4)signals.push({level:"high",title:"تسجيل عدة جلسات جديدة",detail:"وصلت "+recentNewEvents.length+" إشعارات جلسات جديدة خلال آخر 24 ساعة. راجع سجل الأجهزة."});
+    else if(recentNewEvents.length>=2)signals.push({level:"medium",title:"تسجيل أكثر من جلسة جديدة",detail:"وصلت "+recentNewEvents.length+" إشعارات جلسات جديدة خلال آخر 24 ساعة."});
+    const level=signals.some(s=>s.level==="high")?"high":signals.length?"medium":"normal";
+    const labels={high:"مؤشر يستحق المراجعة",medium:"مراجعة موصى بها",normal:"لا توجد مؤشرات مرتفعة وفق البيانات المتاحة"};
+    host.dataset.level=level;
+    host.innerHTML='<div class="security-risk-summary"><b>'+escapeHTML(labels[level])+'</b><span>تقييم استدلالي محدود — ليس دليلاً على اختراق الحساب</span></div>'+(signals.length?signals.map(s=>'<article class="security-risk-signal '+s.level+'"><b>'+escapeHTML(s.title)+'</b><p>'+escapeHTML(s.detail)+'</p></article>').join(""):'<p class="activity-empty">لم تتجاوز أعداد الجلسات الحديثة حدود التنبيه الحالية.</p>');
+    const note=$("mySecurityRiskNote");if(note)note.textContent="يعتمد التقييم على الجلسات التي حدّثت بياناتها وإشعارات الجلسات الجديدة خلال 24 ساعة. سجل محاولات تسجيل الدخول Auth فارغ حالياً؛ لذلك لا يمكن تقييم محاولات الدخول الفاشلة أو عناوين IP غير المعتادة.";
   }
   async function loadNotifications(){
     if(!authUser||!supabaseClient)return;
