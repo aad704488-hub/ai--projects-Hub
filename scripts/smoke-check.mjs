@@ -477,7 +477,7 @@ await check("Users can upload a new version without overwriting the previous obj
   assert.match(attachments, /data-new-version/);
   assert.match(attachments, /nextVersion:Math\.max/);
   assert.match(attachments, /crypto\.randomUUID\(\)\+"-"\+safeName\(file\.name\)/);
-  assert.match(attachments, /إصدار جديد —/);
+  assert.match(attachments, /إصدار جديد رقم/);
   assert.match(attachments, /versionGroupId:job\.versionGroupId/);
 });
 
