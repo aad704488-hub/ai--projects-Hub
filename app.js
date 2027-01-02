@@ -764,8 +764,9 @@
   }
   function startProjectRecoveryWatchdog(ownerId=authUser?.id){
     if(!ownerId||!authUser||authUser.id!==ownerId||!cloudReady||projectRecoveryWatchdogTimer)return;
+    const ownerEpoch=syncOwnerEpoch;
     projectRecoveryWatchdogTimer=setInterval(()=>{
-      if(!authUser||authUser.id!==ownerId){stopProjectRecoveryWatchdog();return;}
+      if(!authUser||authUser.id!==ownerId||syncOwnerEpoch!==ownerEpoch){stopProjectRecoveryWatchdog();return;}
       renderProjectRealtimeStatus();
       if(!cloudReady||!navigator.onLine||document.visibilityState!=="visible"||syncArchiveRestoreInProgress)return;
       let action="";
@@ -777,7 +778,7 @@
         action="stale_reconciliation_retried";
       }
       if(!projectRealtimeChannel&&!projectRealtimeReconnectTimer){
-        scheduleProjectRealtimeReconnect(ownerId);
+        scheduleProjectRealtimeReconnect(ownerId,ownerEpoch);
         if(!action)action="realtime_reconnect_scheduled";
       }
       if(action&&action!==projectRecoveryLastLoggedState){
@@ -791,15 +792,15 @@
     projectRecoveryWatchdogTimer=null;
     projectRecoveryLastLoggedState="";
   }
-  function scheduleProjectRealtimeReconnect(ownerId){
-    if(projectRealtimeReconnectTimer||!ownerId)return;
+  function scheduleProjectRealtimeReconnect(ownerId,ownerEpoch=syncOwnerEpoch){
+    if(projectRealtimeReconnectTimer||!ownerId||!authUser||authUser.id!==ownerId||syncOwnerEpoch!==ownerEpoch)return;
     projectRealtimeReconnectCount++;
     setProjectRealtimeStatus(navigator.onLine?"reconnecting":"offline");
     const delay=Math.min(30000,1000*Math.pow(2,projectRealtimeReconnectAttempt));
     projectRealtimeReconnectAttempt=Math.min(projectRealtimeReconnectAttempt+1,5);
     projectRealtimeReconnectTimer=setTimeout(()=>{
       projectRealtimeReconnectTimer=null;
-      if(!authUser||authUser.id!==ownerId||!supabaseClient||!cloudReady)return;
+      if(!authUser||authUser.id!==ownerId||syncOwnerEpoch!==ownerEpoch||!supabaseClient||!cloudReady)return;
       if(!navigator.onLine){setProjectRealtimeStatus("offline");return;}
       const stale=projectRealtimeChannel;
       projectRealtimeChannel=null;projectRealtimeUserId=null;
@@ -915,7 +916,7 @@
         }else if(status==="CHANNEL_ERROR"||status==="TIMED_OUT"||status==="CLOSED"){
           setProjectRealtimeStatus(navigator.onLine?"reconnecting":"offline");
           setAuthStatus("انقطع اتصال التحديث الفوري؛ ستتم إعادة المحاولة تلقائياً مع استمرار الحفظ المحلي.",true);
-          scheduleProjectRealtimeReconnect(ownerId);
+          scheduleProjectRealtimeReconnect(ownerId,ownerEpoch);
         }
       });
   }
