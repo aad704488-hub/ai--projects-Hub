@@ -3785,7 +3785,7 @@
     if(!snapshot||String(snapshot.id)!==preview.projectId||!target||backupProjectFingerprint(target)!==backupProjectFingerprint(preview.target)){syncArchiveRestorePreviews.delete(key);renderSyncConflicts();setAuthStatus("تغيّر سجل الأرشيف بعد المعاينة؛ أعد المعاينة.",true);return;}
     if(!window.confirm("سيتم استبدال النسخة الحالية بالنسخة المؤرشفة المختارة على السحابة وهذا الجهاز. ستُحفظ الحالة الحالية أولاً، ولن يُنفذ التغيير إذا تغيّر إصدار السحابة. هل تريد المتابعة؟"))return;
     button.disabled=true;syncArchiveRestoreInProgress=true;
-    const ownerId=preview.ownerId,ownerStorageKey=preview.ownerStorageKey;
+    const restoreOwner=authUser,restoreOwnerEpoch=syncOwnerEpoch,ownerId=preview.ownerId,ownerStorageKey=preview.ownerStorageKey;
     let previousLocalRaw=null,localPrewritten=false,cloudUpdated=false,finalProjects=null;
     try{
       const {data:row,error}=await supabaseClient.from("projects").select("id,data,version,deleted_at").eq("id",preview.projectId).eq("user_id",ownerId).maybeSingle();
@@ -3816,8 +3816,7 @@
         syncArchiveRestorePreviews.delete(key);
         render();renderSyncConflicts();renderSyncHealth();
       }
-      const auditOwner=authUser?.id===ownerId&&storageKey===ownerStorageKey?authUser:{id:ownerId};
-      const auditSaved=await appendSyncOperationAudit({owner:auditOwner,projectId:preview.projectId,eventType:"archive_restore",source:"conflict_archive",previousVersion:row.version,newVersion:updated[0].version,reasonCode:"user_confirmed_archive_restore"});
+      const auditSaved=await appendSyncOperationAudit({owner:restoreOwner,ownerEpoch:restoreOwnerEpoch,projectId:preview.projectId,eventType:"archive_restore",source:"conflict_archive",previousVersion:row.version,newVersion:updated[0].version,reasonCode:"user_confirmed_archive_restore"});
       setAuthStatus(auditSaved?"تمت استعادة النسخة المؤرشفة وتسجيل العملية. حُفظت الحالة السابقة في الأرشيف المحلي، كما أنشأ سجل النسخ السحابي نسخة من الإصدار السابق.":"تمت استعادة النسخة المؤرشفة، لكن تعذر حفظ سجل التدقيق؛ راجع السجل لاحقاً.");
     }catch(error){
       if(cloudUpdated){
@@ -3875,8 +3874,8 @@
     }).join(""):'<div class="trash-empty">لا توجد تعارضات معلّقة.</div>';
     panel.innerHTML=conflictsHtml+renderSyncConflictArchives();
   }
-    async function appendSyncOperationAudit({owner,projectId,eventType,source,previousVersion,newVersion,reasonCode}){
-    if(!owner||!supabaseClient||!isCurrentSyncOwner(owner,syncOwnerEpoch))return false;
+    async function appendSyncOperationAudit({owner,ownerEpoch=syncOwnerEpoch,projectId,eventType,source,previousVersion,newVersion,reasonCode}){
+    if(!owner||!supabaseClient||!isCurrentSyncOwner(owner,ownerEpoch))return false;
     const projectKey=String(projectId||"").slice(0,100);
     if(!projectKey)return false;
     const previous=Number.isFinite(Number(previousVersion))?Number(previousVersion):null;
