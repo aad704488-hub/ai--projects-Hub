@@ -462,3 +462,8 @@ input,select,textarea{max-width:100%}
 #accountBackupsDialog .dialog-actions{justify-content:flex-start;flex-wrap:wrap;margin:12px 0}
 #accountBackupsList{max-height:min(52vh,520px);overflow:auto}
 @media(max-width:760px){#accountBackupBtn span{display:inline}#accountBackupBtn{font-size:11px;padding-inline:9px}}
+
+.account-backup-schedule{border:1px solid var(--border,#d9deea);border-radius:12px;padding:14px;margin:12px 0}
+.account-backup-schedule h3{margin:0 0 8px;font-size:15px}
+.backup-schedule-option{display:flex;align-items:center;gap:9px;margin:10px 0;font-size:14px}
+.backup-schedule-option input{width:18px;height:18px;accent-color:var(--primary,#3157a4)}
