@@ -39,6 +39,9 @@
   let mfaGateFactors = [];
   let lastProcessedAccessToken = null;
   let mfaFlowInProgress = false;
+  let selectedAccountBackupId = null;
+  let selectedBackupProjectId = null;
+  let selectedBackupProjectStateToken = null;
 
   function loadProjects(){
     try { const data = JSON.parse(localStorage.getItem(storageKey) || "[]"); return Array.isArray(data) ? data : []; }
@@ -764,6 +767,73 @@
     }catch(error){setAccountBackupFeedback("تعذر فحص النسخة: "+(error.message||"خطأ غير معروف"),true);}
     finally{button.disabled=false;}
   }
+
+  async function openAccountBackupProjectRestore(backupId,button){
+    if(!authUser||!supabaseClient||!backupId)return;
+    if(syncInProgress||syncConflicts.length){setAccountBackupFeedback("أوقف الاستعادة الجزئية حتى تنتهي المزامنة وتُحل التعارضات المفتوحة.",true);return;}
+    const ownerId=authUser.id;button.disabled=true;
+    try{
+      await syncAllProjects();
+      if(!authUser||authUser.id!==ownerId)return;
+      if(syncConflicts.length)throw new Error("توجد تعارضات مزامنة مفتوحة. حلّها ثم أعد المحاولة.");
+      const {data,error}=await supabaseClient.rpc("list_account_backup_projects",{p_backup_id:backupId});
+      if(error)throw error;
+      if(!authUser||authUser.id!==ownerId)return;
+      selectedAccountBackupId=backupId;selectedBackupProjectId=null;selectedBackupProjectStateToken=null;
+      $("accountBackupProjectList").innerHTML=(data?.projects||[]).map(item=>'<button type="button" class="backup-project-choice" data-backup-project-id="'+escapeHTML(item.id)+'"><span><b>'+escapeHTML(item.name||"مشروع بدون اسم")+'</b><small>'+ (item.deleted?"كان في سلة المحذوفات":"كان نشطاً")+'</small></span><span>معاينة ←</span></button>').join("")||'<p class="activity-empty">لا تحتوي هذه النسخة على مشاريع.</p>';
+      $("accountBackupProjectPreview").hidden=true;
+      $("accountBackupProjectFeedback").textContent="";
+      $("accountBackupProjectList").querySelectorAll("[data-backup-project-id]").forEach(el=>el.addEventListener("click",()=>previewAccountBackupProject(el.dataset.backupProjectId,el)));
+      $("accountBackupProjectRestoreDialog").showModal();
+    }catch(error){setAccountBackupFeedback("تعذر تحميل مشاريع النسخة: "+(error.message||"خطأ غير معروف"),true);}
+    finally{button.disabled=false;}
+  }
+  async function previewAccountBackupProject(projectId,button){
+    if(!authUser||!supabaseClient||!selectedAccountBackupId||!projectId)return;
+    const ownerId=authUser.id;
+    $("accountBackupProjectList").querySelectorAll("button").forEach(el=>el.disabled=true);
+    try{
+      const {data,error}=await supabaseClient.rpc("preview_account_backup_project",{p_backup_id:selectedAccountBackupId,p_project_id:projectId});
+      if(error)throw error;
+      if(!authUser||authUser.id!==ownerId)return;
+      selectedBackupProjectId=projectId;selectedBackupProjectStateToken=data.state_token;
+      const project=data.project||{};
+      $("accountBackupProjectPreviewTitle").textContent=project.title||project.name||project.projectName||"معاينة المشروع";
+      $("accountBackupProjectPreviewMeta").textContent="نسخة بتاريخ "+new Date(data.created_at).toLocaleString("ar-DZ")+" · ستتم استعادة هذا المشروع فقط.";
+      $("accountBackupProjectPreviewBody").textContent=JSON.stringify(project,null,2);
+      $("accountBackupProjectPreview").hidden=false;
+      $("accountBackupProjectFeedback").textContent="تم تحميل المعاينة. بقية مشاريع الحساب لن تتغير.";
+    }catch(error){$("accountBackupProjectFeedback").textContent="تعذرت المعاينة: "+(error.message||"خطأ غير معروف");}
+    finally{$("accountBackupProjectList").querySelectorAll("button").forEach(el=>el.disabled=false);}
+  }
+  async function restoreAccountBackupProject(){
+    if(!authUser||!supabaseClient||!selectedAccountBackupId||!selectedBackupProjectId||!selectedBackupProjectStateToken)return;
+    if(syncInProgress||syncPending||syncConflicts.length){$("accountBackupProjectFeedback").textContent="توجد تغييرات محلية أو مزامنة معلقة. حدّث المزامنة وأعد معاينة المشروع قبل الاستعادة.";return;}
+    if(!confirm("سيتم استبدال بيانات هذا المشروع وحده بالنسخة المحددة. لن تتغير بقية المشاريع. هل تريد المتابعة؟"))return;
+    const ownerId=authUser.id,button=$("restoreAccountBackupProjectBtn");button.disabled=true;
+    try{
+      const {data,error}=await supabaseClient.rpc("restore_account_backup_project",{p_backup_id:selectedAccountBackupId,p_project_id:selectedBackupProjectId,p_expected_state_token:selectedBackupProjectStateToken});
+      if(error)throw error;
+      if(!authUser||authUser.id!==ownerId)throw new Error("تغير الحساب بعد تنفيذ الاستعادة.");
+      const {data:row,error:rowError}=await supabaseClient.from("projects").select("data,version,deleted_at").eq("user_id",ownerId).eq("id",selectedBackupProjectId).single();
+      if(rowError)throw rowError;
+      if(!authUser||authUser.id!==ownerId)return;
+      const restored={...row.data,_cloudVersion:Number(row.version)};
+      projects=projects.filter(p=>p.id!==restored.id);
+      deletedProjects=deletedProjects.filter(p=>p.id!==restored.id);
+      projects.push(restored);
+      localStorage.setItem(storageKey,JSON.stringify(projects));saveDeletedProjects();
+      syncHealthState="success";syncLastSuccessAt=new Date().toISOString();localStorage.setItem(storageKey+":last-sync-success",syncLastSuccessAt);
+      render();renderTrash();renderSyncHealth();
+      $("accountBackupProjectFeedback").textContent="تمت استعادة المشروع المحدد فقط بنجاح.";
+      await loadAccountBackupEvents();
+      $("accountBackupProjectPreview").hidden=true;
+      setAccountBackupFeedback("تمت استعادة مشروع واحد دون استبدال بقية مشاريع الحساب.");
+    }catch(error){
+      const message=String(error.message||"");
+      $("accountBackupProjectFeedback").textContent=message.includes("ACCOUNT_BACKUP_CONFLICT")?"تغيرت بيانات السحابة بعد المعاينة. أعد فتح النسخة وعاين المشروع مجدداً.":message.includes("PROJECT_QUOTA_EXCEEDED")?"لا توجد مساحة متاحة ضمن حصة المشاريع الحالية.": "تعذرت استعادة المشروع: "+message;
+    }finally{button.disabled=false;}
+  }
   async function loadAccountBackups(){
     if(!authUser||!supabaseClient)return;
     const ownerId=authUser.id;
@@ -774,10 +844,11 @@
     if(!data?.length){$("accountBackupsList").innerHTML='<p class="activity-empty">لا توجد نسخ كاملة بعد. أنشئ أول نسخة لحماية مشاريع حسابك.</p>';return;}
     $("accountBackupsList").innerHTML=data.map(row=>{
       const date=row.created_at?new Date(row.created_at).toLocaleString("ar-DZ",{dateStyle:"medium",timeStyle:"short"}):"—";
-      return '<article class="backup-row"><div class="backup-row-main"><b>'+({manual:"نسخة يدوية",daily:"نسخة يومية تلقائية",weekly:"نسخة أسبوعية تلقائية"}[row.backup_type]||"نسخة حساب كاملة")+'</b><small>'+escapeHTML(date)+'</small><small>'+escapeHTML(String(row.active_project_count))+' مشروعاً نشطاً · '+escapeHTML(String(row.project_count-row.active_project_count))+' في سلة المحذوفات</small></div><div class="backup-row-actions"><button class="btn btn-ghost" type="button" data-account-backup-verify="'+escapeHTML(row.id)+'">فحص السلامة</button><button class="btn btn-ghost" type="button" data-account-backup-restore="'+escapeHTML(row.id)+'">استعادة الحساب</button></div></article>';
+      return '<article class="backup-row"><div class="backup-row-main"><b>'+({manual:"نسخة يدوية",daily:"نسخة يومية تلقائية",weekly:"نسخة أسبوعية تلقائية"}[row.backup_type]||"نسخة حساب كاملة")+'</b><small>'+escapeHTML(date)+'</small><small>'+escapeHTML(String(row.active_project_count))+' مشروعاً نشطاً · '+escapeHTML(String(row.project_count-row.active_project_count))+' في سلة المحذوفات</small></div><div class="backup-row-actions"><button class="btn btn-ghost" type="button" data-account-backup-projects="'+escapeHTML(row.id)+'">استعادة مشروع</button><button class="btn btn-ghost" type="button" data-account-backup-verify="'+escapeHTML(row.id)+'">فحص السلامة</button><button class="btn btn-ghost" type="button" data-account-backup-restore="'+escapeHTML(row.id)+'">استعادة الحساب</button></div></article>';
     }).join("");
     $("accountBackupsList").querySelectorAll("[data-account-backup-restore]").forEach(button=>button.addEventListener("click",()=>restoreAccountBackup(button.dataset.accountBackupRestore,button)));
     $("accountBackupsList").querySelectorAll("[data-account-backup-verify]").forEach(button=>button.addEventListener("click",()=>verifyAccountBackup(button.dataset.accountBackupVerify,button)));
+    $("accountBackupsList").querySelectorAll("[data-account-backup-projects]").forEach(button=>button.addEventListener("click",()=>openAccountBackupProjectRestore(button.dataset.accountBackupProjects,button)));
   }
   async function createAccountBackup(){
     if(!authUser||!supabaseClient){setAccountBackupFeedback("سجّل الدخول أولاً.",true);return;}
@@ -827,6 +898,7 @@
       setAccountBackupFeedback(message.includes("ACCOUNT_BACKUP_CONFLICT")?"توقفت الاستعادة لأن بيانات السحابة تغيرت بعد بدء العملية. حدّث القائمة وابدأ من جديد.":"تعذرت استعادة النسخة: "+message,true);
     }finally{button.disabled=false;}
   }
+  $("restoreAccountBackupProjectBtn").addEventListener("click",restoreAccountBackupProject);
   $("accountBackupBtn").addEventListener("click",()=>{
     if(!authUser||!supabaseClient){setAuthStatus("سجّل الدخول لإدارة النسخ السحابية.",true);return;}
     $("accountBackupsDialog").showModal();setAccountBackupFeedback("");$("backupScheduleFeedback").textContent="";Promise.all([loadAccountBackups(),loadAccountBackupSettings(),loadAccountBackupEvents()]).catch(error=>setAccountBackupFeedback(error.message,true));
