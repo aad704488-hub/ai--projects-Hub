@@ -1648,9 +1648,25 @@
   }
   const ADMIN_SYNC_DEGRADATION_HISTORY_KEY="aiProjectsHub.adminSyncDegradationAlertHistory.v1";
   const ADMIN_SYNC_DEGRADATION_STATE_KEY="aiProjectsHub.adminSyncDegradationAlertState.v1";
-  function getAdminSyncDegradationAlert(rows=readAdminSyncTrendHistory()){
-    if(!Array.isArray(rows)||rows.length<5)return {state:"insufficient",severity:"info",sampleCount:Array.isArray(rows)?rows.length:0,reasons:[],baseline:null,current:null};
-    const baselineRows=rows.slice(-5,-3),recentRows=rows.slice(-3);
+  function getAdminSyncDegradationAlert(rows=readAdminSyncTrendHistory(),now=Date.now()){
+    const samples=Array.isArray(rows)?rows.slice(-5):[];
+    const base={state:"insufficient",severity:"info",sampleCount:Array.isArray(rows)?rows.length:0,reasons:[],baseline:null,current:null,quality:{spanMs:0,latestAgeMs:null,minSpanMs:600000,maxAgeMs:86400000}};
+    if(samples.length<5){base.reasons.push("تحتاج المقارنة إلى خمس عينات على الأقل.");return base;}
+    if(samples.some(row=>!row||!Number.isFinite(row.at)||!["events","failures","conflicts","staleAccounts"].every(key=>Number.isFinite(row[key])&&row[key]>=0))){
+      base.reasons.push("تحتوي العينة على طوابع زمنية أو قيم غير صالحة.");return base;
+    }
+    const firstAt=samples[0].at,lastAt=samples[4].at,spanMs=lastAt-firstAt,latestAgeMs=now-lastAt;
+    base.quality={spanMs,latestAgeMs,minSpanMs:600000,maxAgeMs:86400000};
+    if(samples.some((row,index)=>index>0&&row.at<=samples[index-1].at)){
+      base.reasons.push("ترتيب العينات الزمنية غير متسق؛ أُوقف الاستنتاج لتجنب إنذار مضلل.");return base;
+    }
+    if(spanMs<base.quality.minSpanMs){
+      base.reasons.push("العينات متقاربة زمنياً؛ يلزم امتداد المراقبة لعشر دقائق على الأقل.");return base;
+    }
+    if(latestAgeMs<0||latestAgeMs>base.quality.maxAgeMs){
+      base.reasons.push("أحدث عينة قديمة أو أن ساعة الجهاز غير متسقة؛ يلزم تحديث المؤشرات.");return base;
+    }
+    const baselineRows=samples.slice(0,2),recentRows=samples.slice(2);
     const average=(items,key)=>items.reduce((sum,row)=>sum+row[key],0)/items.length;
     const baseline={failures:average(baselineRows,"failures"),conflicts:average(baselineRows,"conflicts"),staleAccounts:average(baselineRows,"staleAccounts"),failureRate:average(baselineRows.map(row=>({rate:row.events>0?row.failures/row.events:0})),"rate")};
     const current={failures:average(recentRows,"failures"),conflicts:average(recentRows,"conflicts"),staleAccounts:average(recentRows,"staleAccounts"),failureRate:average(recentRows.map(row=>({rate:row.events>0?row.failures/row.events:0})),"rate")};
@@ -1660,7 +1676,7 @@
     if(sustained("conflicts",Math.max(2,baseline.conflicts*.5)))reasons.push("ارتفاع مستمر في عدد تعارضات المزامنة مقارنة بخط الأساس.");
     if(sustained("staleAccounts",Math.max(2,baseline.staleAccounts*.25)))reasons.push("زيادة مستمرة في الحسابات ذات المشاريع القديمة.");
     if(recentRows.every(row=>row.events>0&&row.failures/row.events>=baseline.failureRate+.05&&row.failures/row.events>=Math.max(.05,baseline.failureRate*1.5)))reasons.push("ارتفاع مستمر في نسبة الإخفاق بما لا يقل عن 5 نقاط مئوية و1.5 مرة من خط الأساس.");
-    return {state:reasons.length?"degrading":"normal",severity:reasons.length?"warning":"normal",sampleCount:rows.length,baseline,current,reasons};
+    return {state:reasons.length?"degrading":"normal",severity:reasons.length?"warning":"normal",sampleCount:Array.isArray(rows)?rows.length:0,baseline,current,quality:base.quality,reasons};
   }
   function readAdminSyncDegradationAlertHistory(){
     try{const rows=JSON.parse(localStorage.getItem(ADMIN_SYNC_DEGRADATION_HISTORY_KEY)||"[]");return Array.isArray(rows)?rows.filter(row=>row&&Number.isFinite(row.at)&&["degrading","normal"].includes(row.state)).slice(-30):[];}catch{return [];}
@@ -1683,7 +1699,7 @@
     recordAdminSyncDegradationTransition(alert);
     if(alertEl){
       alertEl.dataset.state=alert.state;
-      if(alert.state==="insufficient")alertEl.textContent="كشف التدهور التدريجي ينتظر 5 عينات على الأقل؛ لا يصدر إنذاراً اعتماداً على عينة منفردة.";
+      if(alert.state==="insufficient")alertEl.textContent="لا يمكن إصدار حكم موثوق حالياً: "+(alert.reasons||[]).join(" ")+" لا يُفسر نقص جودة العينة على أنه سلامة أو عطل.";
       else if(alert.state==="degrading")alertEl.textContent="تحذير: ظهرت مؤشرات تدهور متكررة عبر آخر 3 عينات. "+alert.reasons.join(" ");
       else alertEl.textContent="لا يظهر تدهور مستمر وفق العتبات الحالية؛ تتم مقارنة آخر 3 عينات بخط أساس من العينتين السابقتين.";
       const history=readAdminSyncDegradationAlertHistory(),latestTransition=history[history.length-1];
