@@ -1699,6 +1699,56 @@
     list.innerHTML=metrics.map(([label,value])=>'<div class="admin-sync-trend-metric"><span>'+label+'</span><strong data-direction="'+(value>0?"up":value<0?"down":"flat")+'">'+signed(value)+'</strong><small>مقارنة بالعينة السابقة</small></div>').join("")+'<div class="admin-sync-trend-rate"><span>نسبة الإخفاق من الأحداث</span><strong>'+rate.toLocaleString("ar-DZ")+'٪</strong><small>العينة السابقة: '+oldRate.toLocaleString("ar-DZ")+'٪ · الفرق '+signed(rate-oldRate)+' نقطة مئوية</small></div>';
   }
 
+  function renderAdminOperationsOverview(){
+    const target=$("adminOperationsOverview");
+    if(!target)return;
+    target.replaceChildren();
+    if(!authUser||$("accountRole")?.textContent!=="مدير"){
+      target.textContent="هذا الملخص متاح للمدير النشط فقط.";
+      return;
+    }
+    const health=adminSyncHealthSummary,alertSummary=adminSyncAlertSummary;
+    if(!health&&!alertSummary){
+      target.textContent="لم تُحمّل مؤشرات التشغيل بعد. استخدم زر تحديث المركز لجمع البيانات.";
+      return;
+    }
+    const alerts=Array.isArray(alertSummary?.alerts)?alertSummary.alerts:[];
+    const critical=alerts.filter(item=>item.severity==="critical").length;
+    const warning=alerts.filter(item=>item.severity!=="critical").length;
+    const failures=Math.max(0,Number(health?.sync_failures_24h)||0);
+    const conflicts=Math.max(0,Number(health?.sync_conflicts_24h)||0);
+    const affected=Math.max(0,Number(alertSummary?.total_affected_accounts)||0);
+    const stale=Math.max(0,Number(health?.accounts_with_stale_projects_24h)||0);
+    const state=!health||!alertSummary?"partial":critical?"critical":warning||failures||conflicts?"warning":"normal";
+    const stateLabels={partial:"بيانات جزئية — يلزم استكمال التحديث",critical:"توجد تنبيهات حرجة",warning:"توجد مؤشرات تحتاج مراجعة",normal:"لا توجد مؤشرات حرجة في البيانات الحالية"};
+    const status=document.createElement("p");status.className="admin-operations-status";status.dataset.state=state;status.textContent=stateLabels[state];target.append(status);
+    const metrics=[
+      ["إخفاقات المزامنة · 24 ساعة",failures],
+      ["تعارضات المزامنة · 24 ساعة",conflicts],
+      ["حسابات ذات نشاط قديم",stale],
+      ["حسابات متأثرة بالتنبيهات",affected],
+      ["أنواع التنبيه النشطة",alerts.length],
+      ["أحداث المزامنة · 24 ساعة",Math.max(0,Number(health?.sync_events_24h)||0)]
+    ];
+    const grid=document.createElement("div");grid.className="admin-operations-grid";
+    for(const [label,value] of metrics){
+      const card=document.createElement("article");card.className="admin-operations-metric";
+      const caption=document.createElement("span");caption.textContent=label;
+      const strong=document.createElement("strong");strong.textContent=value.toLocaleString("ar-DZ");
+      card.append(caption,strong);grid.append(card);
+    }
+    target.append(grid);
+    const meta=document.createElement("p");meta.className="admin-operations-meta";
+    const generated=health?.generated_at||alertSummary?.generated_at;
+    meta.textContent="مصادر البيانات: مؤشرات الصحة والتنبيهات المجمّعة. "+(generated?"آخر إنشاء للتقرير: "+new Date(generated).toLocaleString("ar-DZ",{dateStyle:"medium",timeStyle:"short"})+".":"وقت إنشاء التقرير غير متاح.")+" · لا يعرض هذا الملخص هويات الحسابات أو محتوى المشاريع.";
+    target.append(meta);
+    const actions=document.createElement("div");actions.className="admin-operations-actions";
+    const refresh=document.createElement("button");refresh.type="button";refresh.className="btn btn-primary";refresh.textContent="تحديث المركز";
+    refresh.addEventListener("click",()=>runAdminSyncDiagnostics());
+    const details=document.createElement("button");details.type="button";details.className="btn btn-ghost";details.textContent="عرض التنبيهات والتشخيص";
+    details.addEventListener("click",()=> $("adminSyncDiagnosticsList")?.scrollIntoView({behavior:"smooth",block:"start"}));
+    actions.append(refresh,details);target.append(actions);
+  }
   async function loadAdminSyncHealth(){
     if(!authUser||!supabaseClient||$("accountRole").textContent!=="مدير")return;
     const feedback=$("adminSyncHealthFeedback");
@@ -1714,6 +1764,7 @@
     const summary=data||{};
     adminSyncHealthSummary=summary;
     recordAdminSyncTrendSnapshot(summary);
+    renderAdminOperationsOverview();
     const values={
       adminSyncActiveUsers:summary.active_users,
       adminSyncActiveProjects:summary.active_projects,
@@ -1746,6 +1797,7 @@
     if(error)throw error;
     const summary=data||{};
     adminSyncAlertSummary=summary;
+    renderAdminOperationsOverview();
     const alerts=Array.isArray(summary.alerts)?summary.alerts:[];
     const labels={
       repeated_failures:{title:"تكرار فشل المزامنة",description:"ثلاث محاولات فاشلة أو أكثر للحساب خلال 30 دقيقة."},
@@ -2226,6 +2278,7 @@
     const results=await Promise.allSettled([loadAdminSyncHealth(),loadAdminSyncAlerts()]);
     const errors=results.filter(result=>result.status==="rejected");
     renderAdminSyncDiagnostics();
+    renderAdminOperationsOverview();
     if(errors.length&&feedback){feedback.textContent="اكتمل التشخيص جزئياً؛ تعذر تحميل "+errors.length.toLocaleString("ar-DZ")+" مصدر. "+errors.map(result=>result.reason?.message||"خطأ اتصال").join("؛ ");feedback.classList.add("auth-error");}
     else if(feedback)feedback.classList.remove("auth-error");
   }
