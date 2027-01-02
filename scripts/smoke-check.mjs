@@ -92,6 +92,27 @@ await check("Admin cloud activity monitor is aggregate-only and role-protected",
   assert.doesNotMatch(migration, /project_data|entity_name|\x27email\x27|\x27user_id\x27/i, "Aggregate health RPC must not expose project payloads or per-user identifiers");
 });
 
+await check("Account-wide cloud backups use guarded RPCs and optimistic restore checks", async () => {
+  for (const id of ["accountBackupBtn", "accountBackupsDialog", "createAccountBackupBtn", "accountBackupsList", "accountBackupsFeedback"]) {
+    assert.ok(html.includes('id="' + id + '"'), "Missing account backup control: " + id);
+  }
+  assert.match(app, /rpc\("create_account_backup"\)/);
+  assert.match(app, /rpc\("account_backup_state_token"\)/);
+  assert.match(app, /rpc\("restore_account_backup"/);
+  assert.match(app, /ACCOUNT_BACKUP_CONFLICT/);
+  const migration = await read("supabase/migrations/20270102060000_account_wide_cloud_backups.sql");
+  assert.match(migration, /auth\.uid\(\)/);
+  assert.match(migration, /private\.account_is_active/);
+  assert.match(migration, /pg_advisory_xact_lock/);
+  assert.match(migration, /p_expected_state_token/);
+  assert.match(migration, /version=public\.projects\.version\+1/);
+  assert.match(migration, /offset 10/i);
+  assert.match(migration, /revoke all privileges on table public\.account_backups from public, anon, authenticated/i);
+  assert.match(migration, /grant select on table public\.account_backups to authenticated/i);
+  const grants = await read("supabase/migrations/20270102061000_grant_account_backup_rpc_execution.sql");
+  assert.match(grants, /to authenticated/i);
+});
+
 await check("Personal activity history uses user-scoped Realtime and cleans up on sign-out", () => {
   assert.match(app, /table:"activity_logs",filter:"user_id=eq\."\+ownerId/);
   assert.match(app, /function startAccountActivityRealtime\(\)/);
@@ -115,7 +136,9 @@ await check("Security and cloud-recovery migrations are present", async () => {
     "20270102020000_add_project_attachment_trash.sql",
     "20270102030000_secure_admin_account_events_rls.sql",
     "20270102040000_enable_account_activity_realtime.sql",
-    "20270102050000_admin_sync_health_overview.sql"
+    "20270102050000_admin_sync_health_overview.sql",
+    "20270102060000_account_wide_cloud_backups.sql",
+    "20270102061000_grant_account_backup_rpc_execution.sql"
   ]) {
     assert.ok(files.includes(prefix), "Missing migration: " + prefix);
   }
