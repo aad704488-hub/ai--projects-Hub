@@ -57,6 +57,11 @@ assert.ok(app.includes("تغيّرت البيانات المحلية أثناء 
 
 assert.match(app, /function startProjectRealtime[\s\S]*?table:"projects",filter:"user_id=eq\."\+ownerId/);
 assert.match(app, /async function refreshProjectsFromRealtime[\s\S]*?const queuedIds=new Set\(readSyncQueue\(ownerId\)\)/);
+assert.match(app, /if\(row\.deleted_at\)\{[\s\S]*?if\(hasPendingLocal&&local\)\{[\s\S]*?recordSyncConflict\(local,row/);
+assert.match(app, /if\(tomb\.restoreRequested\)\{[\s\S]*?expected!==Number\(row\.version\)[\s\S]*?\.eq\("version",expected\)[\s\S]*?\.not\("deleted_at","is",null\)/);
+assert.match(app, /const expected=Number\(tomb\._cloudVersion\)[\s\S]*?expected!==Number\(row\.version\)[\s\S]*?\.update\(\{deleted_at:deletedAt\}\)[\s\S]*?\.eq\("version",expected\)[\s\S]*?\.is\("deleted_at",null\)/);
+assert.match(app, /async function syncOneProject[\s\S]*?if\(row\.deleted_at\)\{const e=new Error\("SYNC_CONFLICT: المشروع موجود في سلة المحذوفات السحابية\."/);
+
 assert.match(app, /function resolveSyncConflict[\s\S]*?if\(Number\(row\.version\)!==Number\(conflict\.cloudVersion\)\)/);
 assert.match(app, /async function sendSyncDeviceHeartbeat[\s\S]*?eq\("session_id",sessionId\)[\s\S]*?is\("ended_at",null\)/);
 assert.match(app, /if\(existingSession\.ended_at\)[\s\S]*?auth\.signOut\(\{scope:"local"\}\)/);
