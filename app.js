@@ -152,12 +152,25 @@
   let syncDeviceSessionId=null;
   const syncMonitorLastLogged={};
   const syncMonitorLabels={sync_succeeded:"اكتملت المزامنة",sync_failed:"فشلت المزامنة",conflict_detected:"تم رصد تعارض",network_offline:"انقطع الاتصال",network_online:"عاد الاتصال"};
+  let syncMonitorFilter="all";
+  const syncMonitorFilterTypes={
+    all:null,
+    failures:["sync_failed"],
+    conflicts:["conflict_detected"],
+    network:["network_offline","network_online"],
+    success:["sync_succeeded"]
+  };
   function renderSyncMonitorEvents(){
     const list=$("syncMonitorEventsList");if(!list)return;
-    list.innerHTML=syncMonitorRows.length?syncMonitorRows.map(item=>{
+    const allowed=syncMonitorFilterTypes[syncMonitorFilter];
+    const visibleRows=allowed?syncMonitorRows.filter(item=>allowed.includes(item.event_type)):syncMonitorRows;
+    list.innerHTML=visibleRows.length?visibleRows.map(item=>{
       const date=item.created_at?new Date(item.created_at).toLocaleString("ar-DZ",{dateStyle:"medium",timeStyle:"short"}):"—";
       return '<article class="sync-monitor-event" data-kind="'+escapeHTML(item.event_type)+'"><span class="sync-monitor-dot"></span><div><b>'+escapeHTML(syncMonitorLabels[item.event_type]||"حدث مزامنة")+'</b><p>'+escapeHTML(item.message||"")+'</p><time>'+escapeHTML(date)+'</time></div></article>';
-    }).join(""):'<p class="activity-empty">لا توجد أحداث مزامنة مسجلة بعد.</p>';
+    }).join(""):'<p class="activity-empty">'+(syncMonitorRows.length?"لا توجد أحداث تطابق عامل التصفية المحدد.":"لا توجد أحداث مزامنة مسجلة بعد.")+'</p>';
+    document.querySelectorAll("[data-sync-monitor-filter]").forEach(button=>{
+      button.setAttribute("aria-pressed",String(button.dataset.syncMonitorFilter===syncMonitorFilter));
+    });
     const failures=syncMonitorRows.filter(x=>x.event_type==="sync_failed").length;
     const conflicts=syncMonitorRows.filter(x=>x.event_type==="conflict_detected").length;
     const networkEvents=syncMonitorRows.filter(x=>x.event_type==="network_offline"||x.event_type==="network_online").length;
@@ -2402,6 +2415,12 @@
   $("changePasswordBtn").addEventListener("click",()=>changeAccountPassword().catch(e=>setAccountFeedback(e.message,true)));
   $("resetPasswordBtn").addEventListener("click",()=>sendPasswordReset().catch(e=>setAccountFeedback(e.message,true)));
   $("refreshSyncMonitorBtn").addEventListener("click",()=>loadSyncMonitorEvents().catch(e=>{$("syncMonitorRealtimeStatus").textContent="تعذر تحديث السجل: "+e.message;}));
+  $("syncMonitorFilters").addEventListener("click",event=>{
+    const button=event.target.closest("[data-sync-monitor-filter]");
+    if(!button||!Object.hasOwn(syncMonitorFilterTypes,button.dataset.syncMonitorFilter))return;
+    syncMonitorFilter=button.dataset.syncMonitorFilter;
+    renderSyncMonitorEvents();
+  });
   $("syncNowBtn").addEventListener("click",async()=>{
     const button=$("syncNowBtn");
     if(!authUser||!supabaseClient){setAuthStatus("سجّل الدخول أولاً لتفعيل المزامنة.",true);return;}
