@@ -137,6 +137,7 @@
     if(isAdmin){
       loadAdminUsers().catch(e=>setAdminFeedback("تعذر تحميل المستخدمين: "+e.message,true));
       loadAdminDashboard().catch(e=>setAdminDashboardFeedback("تعذر تحميل الملخص: "+e.message,true));
+      loadAdminSyncHealth().catch(e=>{$("adminSyncHealthFeedback").textContent="تعذر تحميل مؤشرات المزامنة: "+e.message;$("adminSyncHealthFeedback").classList.add("auth-error");});
       loadAdminActivityHistory().catch(e=>setAdminActivityFeedback("تعذر تحميل سجل الأنشطة: "+e.message,true));
       loadAdminPlanRequests().catch(e=>setPlanRequestsFeedback("تعذر تحميل الطلبات: "+e.message,true));
       loadAdminPlanPricing().catch(e=>setPlanPricingFeedback("تعذر تحميل الأسعار: "+e.message,true));
@@ -393,6 +394,26 @@
   function setAdminDashboardFeedback(message,isError=false){
     const el=$("adminDashboardFeedback");
     if(el){el.textContent=message;el.classList.toggle("auth-error",Boolean(isError));}
+  }
+  async function loadAdminSyncHealth(){
+    if(!authUser||!supabaseClient||$("accountRole").textContent!=="مدير")return;
+    const feedback=$("adminSyncHealthFeedback");
+    if(feedback){feedback.textContent="جارٍ تحديث مؤشرات النشاط السحابي...";feedback.classList.remove("auth-error");}
+    const {data,error}=await supabaseClient.rpc("admin_sync_health_overview");
+    if(error)throw error;
+    const summary=data||{};
+    const values={
+      adminSyncActiveUsers:summary.active_users,
+      adminSyncActiveProjects:summary.active_projects,
+      adminSyncDeletedProjects:summary.deleted_projects,
+      adminSyncProjects24h:summary.projects_updated_24h,
+      adminSyncAccounts15m:summary.accounts_updated_15m,
+      adminSyncStaleAccounts:summary.accounts_with_stale_projects_24h
+    };
+    Object.entries(values).forEach(([id,value])=>{const el=$(id);if(el)el.textContent=Number(value||0).toLocaleString("ar-DZ");});
+    const last=$("adminSyncLastUpdate");
+    if(last)last.textContent=summary.last_cloud_update_at?new Date(summary.last_cloud_update_at).toLocaleString("ar-DZ",{dateStyle:"medium",timeStyle:"short"}):"لا توجد تحديثات مسجلة";
+    if(feedback)feedback.textContent="تم تحديث المؤشرات المجمّعة. وقت إنشاء التقرير: "+(summary.generated_at?new Date(summary.generated_at).toLocaleString("ar-DZ",{dateStyle:"medium",timeStyle:"short"}):"الآن")+".";
   }
   async function loadAdminDashboard(){
     if(!authUser||!supabaseClient)return;
@@ -1553,6 +1574,7 @@
   $("exportActivityBtn").addEventListener("click",exportAccountActivity);
   $("refreshUsersBtn").addEventListener("click",()=>loadAdminUsers().catch(e=>setAdminFeedback(e.message,true)));
   $("refreshAdminDashboardBtn").addEventListener("click",()=>loadAdminDashboard().catch(e=>setAdminDashboardFeedback(e.message,true)));
+  $("refreshAdminSyncHealthBtn").addEventListener("click",()=>loadAdminSyncHealth().catch(e=>{$("adminSyncHealthFeedback").textContent="تعذر تحديث المؤشرات: "+e.message;$("adminSyncHealthFeedback").classList.add("auth-error");}));
   $("refreshAdminActivityBtn").addEventListener("click",()=>loadAdminActivityHistory().catch(e=>setAdminActivityFeedback(e.message,true)));
   $("refreshAdminAccountEventsBtn").addEventListener("click",()=>loadAdminAccountEvents().catch(e=>setAdminFeedback("تعذر تحديث سجل القرارات: "+e.message,true)));
   $("refreshNotificationsBtn").addEventListener("click",()=>loadNotifications().catch(e=>setNotificationFeedback("تعذر تحديث الإشعارات: "+e.message,true)));
