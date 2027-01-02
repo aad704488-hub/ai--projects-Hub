@@ -467,3 +467,10 @@ input,select,textarea{max-width:100%}
 .account-backup-schedule h3{margin:0 0 8px;font-size:15px}
 .backup-schedule-option{display:flex;align-items:center;gap:9px;margin:10px 0;font-size:14px}
 .backup-schedule-option input{width:18px;height:18px;accent-color:var(--primary,#3157a4)}
+
+.account-backup-audit{border-top:1px solid var(--border,#d9deea);margin-top:16px;padding-top:12px}
+.account-backup-audit h3{font-size:15px;margin:0 0 8px}
+.backup-row-actions{display:flex;gap:6px;flex-wrap:wrap}
+.backup-event-row{display:flex;justify-content:space-between;gap:12px;padding:9px 2px;border-bottom:1px solid var(--border,#d9deea)}
+.backup-event-row span{display:grid;gap:3px}
+.backup-event-row small{color:var(--muted,#718096);font-size:12px}
