@@ -836,11 +836,11 @@
   }
   function startProjectRealtime(){
     if(!authUser||!supabaseClient||!cloudReady)return;
-    startProjectRecoveryWatchdog(authUser.id);
-    if(projectRealtimeChannel&&projectRealtimeUserId===authUser.id)return;
+    if(projectRealtimeChannel&&projectRealtimeUserId===authUser.id){startProjectRecoveryWatchdog(authUser.id);return;}
     if(projectRealtimeReconnectTimer){clearTimeout(projectRealtimeReconnectTimer);projectRealtimeReconnectTimer=null;}
     if(projectRealtimeChannel&&projectRealtimeUserId!==authUser.id)stopProjectRealtime();
     const ownerId=authUser.id;
+    startProjectRecoveryWatchdog(ownerId);
     projectRealtimeUserId=ownerId;
     startProjectReconciliation(ownerId);
     setProjectRealtimeStatus(navigator.onLine?"connecting":"offline");
