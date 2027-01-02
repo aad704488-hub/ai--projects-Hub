@@ -545,6 +545,11 @@ await check("Project Realtime diagnostics and network recovery are wired", () =>
   assert.match(app, /let projectReconcileFailureCount = 0/);
   assert.match(app, /projectReconcileFailureCount\+\+/);
   assert.match(app, /projectReconcileFailureCount=0/);
+  assert.match(app, /projectReconcileLastLoggedState/);
+  assert.match(app, /نجح فحص الاتساق السحابي/);
+  assert.match(app, /فشل فحص الاتساق السحابي/);
+  assert.match(app, /appendSyncMonitorEvent\("sync_succeeded"/);
+  assert.match(app, /appendSyncMonitorEvent\("sync_failed"/);
   assert.match(app, /فحص الاتساق متأخر عن موعده/);
   assert.match(app, /آخر فحص اتساق ناجح/);
   const realtimeStart=app.indexOf("function startProjectRealtime()");
