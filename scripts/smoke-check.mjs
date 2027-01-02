@@ -347,12 +347,24 @@ await check("Device heartbeat is account-scoped, privacy-minimizing, and expires
   assert.match(labels, /drop constraint if exists sync_device_sessions_device_label_check/i);
   assert.match(labels, /char_length\(device_label\) between 1 and 48/i);
 });
-await check("Personal activity history uses user-scoped Realtime and cleans up on sign-out", () => {
-  assert.match(app, /table:"activity_logs",filter:"user_id=eq\."\+ownerId/);
-  assert.match(app, /function startAccountActivityRealtime\(\)/);
-  assert.match(app, /function stopAccountActivityRealtime\(\)/);
-  assert.match(app, /stopAccountActivityRealtime\(\);\s*accountActivityRows=\[\];/);
-  assert.match(readme, /20270102040000_enable_account_activity_realtime\.sql/);
+await check("Personal activity history Realtime rejects stale account generations and loads", () => {
+  assert.match(app, /table:"activity_logs",filter:"user_id=eq\."\\+ownerId/);
+  assert.match(app, /function startAccountActivityRealtime\\(\\)/);
+  assert.match(app, /function stopAccountActivityRealtime\\(\\)/);
+  assert.match(app, /let accountActivityLoadToken = 0/);
+  assert.match(app, /owner=authUser,ownerId=owner\\.id,ownerEpoch=syncOwnerEpoch,loadToken=\\+\\+accountActivityLoadToken/);
+  assert.match(app, /!isCurrentSyncOwner\\(owner,ownerEpoch\\)\\|\\|loadToken!==accountActivityLoadToken/);
+  assert.match(app, /if\\(isCurrentSyncOwner\\(owner,ownerEpoch\\)\\)loadAccountActivity\\(\\)/);
+  assert.match(app, /stopAccountActivityRealtime\\(\\);\\s*accountActivityRows=\\[\\];/);
+  assert.match(readme, /20270102040000_enable_account_activity_realtime\\.sql/);
+});
+await check("Notification Realtime and mutations reject stale account generations", () => {
+  assert.match(app, /let notificationLoadToken = 0/);
+  assert.match(app, /owner=authUser,ownerId=owner\\.id,ownerEpoch=syncOwnerEpoch,loadToken=\\+\\+notificationLoadToken/);
+  assert.match(app, /!isCurrentSyncOwner\\(owner,ownerEpoch\\)\\|\\|loadToken!==notificationLoadToken/);
+  assert.match(app, /if\\(isCurrentSyncOwner\\(owner,ownerEpoch\\)\\)setNotificationFeedback/);
+  assert.match(app, /notificationLoadToken\\+\\+;[\\s\\S]*?notificationRows=\\[\\]/);
+  assert.match(app, /const owner=authUser,ownerEpoch=syncOwnerEpoch;[\\s\\S]*?if\\(!isCurrentSyncOwner\\(owner,ownerEpoch\\)\\)return;[\\s\\S]*?await loadNotifications\\(\\)/);
 });
 
 await check("Account quota UI matches the effective database-enforced per-user quota", () => {
