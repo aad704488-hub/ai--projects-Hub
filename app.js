@@ -1530,6 +1530,91 @@
       diagnosis
     };
   }
+  function buildAdminSyncTimelineReport(){
+    if(!authUser||$("accountRole").textContent!=="مدير")return null;
+    const generatedAt=new Date().toISOString(),events=[],metricSnapshots=[],limitations=[];
+    const toIso=value=>{
+      if(typeof value!=="number"&&typeof value!=="string")return null;
+      const parsed=typeof value==="number"?new Date(value):new Date(value);
+      return Number.isFinite(parsed.getTime())?parsed.toISOString():null;
+    };
+    const pushEvent=(row)=>{
+      if(!row||typeof row!=="object")return;
+      const at=toIso(row.at);
+      events.push({at,source:String(row.source||"local"),type:String(row.type||"observation"),level:String(row.level||"info"),title:String(row.title||"مؤشر مزامنة"),priorityScore:Number.isFinite(row.priorityScore)?Math.max(0,Math.min(100,row.priorityScore)):0,confidence:String(row.confidence||"غير محددة"),evidence:String(row.evidence||"لا يتوفر دليل إضافي.")});
+    };
+    const latencyRows=readAdminSyncLatencyHistory();
+    latencyRows.forEach(row=>{
+      const at=toIso(row?.at);
+      if(!at||!Number.isFinite(row?.ms)||row.ms<0){limitations.push("تم تجاهل قياس latency غير صالح أو بلا وقت موثوق.");return;}
+      const snapshot={at,source:"local-performance",latencyMs:Math.round(row.ms)};
+      metricSnapshots.push(snapshot);
+      pushEvent({at,source:"local-performance",type:"latency_sample",level:"info",title:"قياس زمن الاستجابة",evidence:"زمن الاستجابة المسجل: "+Math.round(row.ms)+" ms."});
+    });
+    readAdminSyncLatencyAlertHistory().forEach(row=>{
+      if(!toIso(row?.at)){limitations.push("يوجد انتقال لتنبيه latency بلا طابع زمني صالح وتم استبعاده.");return;}
+      pushEvent({at:row.at,source:"local-performance",type:"latency_alert_"+row.type,level:row.type==="started"?"warning":"info",title:row.type==="started"?"بدء تنبيه البطء":"انتهاء تنبيه البطء",evidence:"خط الأساس "+(Number.isFinite(row.baseline)?Math.round(row.baseline):"غير متاح")+" ms؛ القياس الحديث "+(Number.isFinite(row.recent)?Math.round(row.recent):"غير متاح")+" ms."});
+    });
+    readAdminSyncTrendHistory().forEach(row=>{
+      const at=toIso(row?.at);
+      if(!at||!["events","failures","conflicts","staleAccounts"].every(key=>Number.isFinite(row?.[key])&&row[key]>=0)){limitations.push("تم استبعاد لقطة اتجاه مجمّع غير صالحة.");return;}
+      const snapshot={at,source:"local-aggregate-trend",events:row.events,failures:row.failures,conflicts:row.conflicts,staleAccounts:row.staleAccounts};
+      metricSnapshots.push(snapshot);
+      pushEvent({at,source:"local-aggregate-trend",type:"aggregate_snapshot",level:"info",title:"لقطة مؤشرات مجمعة",evidence:"أحداث: "+row.events+"؛ إخفاقات: "+row.failures+"؛ تعارضات: "+row.conflicts+"؛ حسابات ذات نشاط قديم: "+row.staleAccounts+"."});
+    });
+    readAdminSyncDegradationAlertHistory().forEach(row=>{
+      if(!toIso(row?.at)){limitations.push("يوجد انتقال تدهور بلا طابع زمني صالح وتم استبعاده.");return;}
+      pushEvent({at:row.at,source:"local-aggregate-trend",type:"degradation_"+row.state,level:row.state==="degrading"?"warning":"info",title:row.state==="degrading"?"رصد انتقال إلى التدهور":"رصد انتقال إلى الحالة الطبيعية",evidence:Array.isArray(row.reasons)?row.reasons.filter(x=>typeof x==="string").slice(0,4).join(" "):"لا تتوفر أسباب محفوظة."});
+    });
+    const reconciliation=[
+      {value:projectReconcileLastAttemptAt,type:"reconciliation_attempt",title:"آخر محاولة لفحص الاتساق"},
+      {value:projectReconcileLastAt,type:"reconciliation_success",title:"آخر فحص اتساق ناجح"}
+    ];
+    reconciliation.forEach(item=>{
+      const at=toIso(item.value);
+      if(item.value&&!at)limitations.push("وقت "+item.title+" غير صالح وتم استبعاده.");
+      if(at)pushEvent({at,source:"local-reconciliation",type:item.type,level:item.type==="reconciliation_success"?"info":"warning",title:item.title,evidence:"وقت محفوظ ضمن حالة فحص الاتساق لهذا المتصفح."});
+    });
+    const rootCauseAssessment=buildAdminSyncRootCauseAssessment().map(item=>({
+      level:String(item.level||"info"),title:String(item.title||"مؤشر"),source:String(item.source||"local"),
+      confidence:String(item.confidence||"غير محددة"),priorityScore:Number.isFinite(item.priorityScore)?Math.max(0,Math.min(100,item.priorityScore)):0,
+      evidence:String(item.evidence||"لا يتوفر دليل إضافي."),timestampAvailable:false
+    }));
+    rootCauseAssessment.forEach(item=>pushEvent({at:null,source:item.source,type:"current_finding",level:item.level,title:item.title,priorityScore:item.priorityScore,confidence:item.confidence,evidence:item.evidence}));
+    if(rootCauseAssessment.length)limitations.push("النتائج الحالية لتقييم السبب لا تحمل وقت حدوث مستقلاً؛ عُرضت كحالة حالية دون اختلاق تاريخ.");
+    if(!events.some(item=>item.at))limitations.push("لا تتوفر أحداث مؤرخة صالحة في المصادر الحالية؛ الترتيب الزمني محدود.");
+    events.sort((a,b)=>a.at&&b.at?Date.parse(b.at)-Date.parse(a.at):a.at?-1:b.at?1:0);
+    metricSnapshots.sort((a,b)=>Date.parse(b.at)-Date.parse(a.at));
+    return {schemaVersion:1,reportType:"admin-sync-timeline",generatedAt,scope:"admin-only; local browser observations and aggregate metrics only",readOnly:true,privacy:{containsUserIds:false,containsEmails:false,containsProjectIds:false,containsProjectPayloads:false},events,metricSnapshots,rootCauseAssessment,limitations:[...new Set(limitations)]};
+  }
+  function renderAdminSyncTimelineReport(){
+    const list=$("adminSyncTimelineList"),summary=$("adminSyncTimelineSummary");
+    if(!list||!summary)return;
+    if(!authUser||$("accountRole").textContent!=="مدير"){list.textContent="هذا التسلسل متاح للمدير النشط فقط.";summary.textContent="";return;}
+    const report=buildAdminSyncTimelineReport();
+    if(!report){list.textContent="تعذر بناء التقرير.";return;}
+    list.replaceChildren();
+    if(!report.events.length){const empty=document.createElement("p");empty.className="admin-sync-diagnostic-empty";empty.textContent="لا توجد أحداث أو مؤشرات تاريخية صالحة بعد.";list.append(empty);}
+    report.events.slice(0,30).forEach(event=>{
+      const item=document.createElement("article");item.className="admin-sync-timeline-item";
+      const heading=document.createElement("strong");heading.textContent=event.title;
+      const meta=document.createElement("small");meta.textContent=(event.at?new Date(event.at).toLocaleString("ar-DZ",{dateStyle:"medium",timeStyle:"short"}):"وقت الحدث غير متاح")+" · "+event.source+" · "+event.level;
+      const evidence=document.createElement("p");evidence.textContent=event.evidence+" · قوة الرصد: "+event.confidence+" · أولوية الفحص: "+event.priorityScore+"/100";
+      item.append(heading,meta,evidence);list.append(item);
+    });
+    summary.textContent=report.events.length+" أحداث/مؤشرات، "+report.metricSnapshots.length+" لقطات مؤشرات، "+report.limitations.length+" ملاحظات حدود البيانات. أحدث العناصر أولاً؛ الأحداث بلا وقت تأتي أخيراً.";
+  }
+  function exportAdminSyncTimelineReport(){
+    const report=buildAdminSyncTimelineReport();
+    if(!report)return;
+    const blob=new Blob([JSON.stringify(report,null,2)],{type:"application/json;charset=utf-8"});
+    const url=URL.createObjectURL(blob),link=document.createElement("a");
+    link.href=url;link.download="ai-projects-hub-sync-timeline.json";
+    document.body.appendChild(link);link.click();link.remove();URL.revokeObjectURL(url);
+    const summary=$("adminSyncTimelineSummary");
+    if(summary)summary.textContent="تم إنشاء تقرير التسلسل الزمني محلياً؛ لم يتضمن هويات المستخدمين أو معرّفات/محتويات المشاريع ولم يُرفع إلى الخادم.";
+  }
+
   function exportAdminSyncDiagnosticsReport(){
     const report=buildAdminSyncDiagnosticsReport();
     if(!report)return;
