@@ -24,7 +24,7 @@ async function check(name, fn) {
   }
 }
 
-const [html, app, attachments, config, readme, css, repairAuditMigration, repairOperationAuditMigration, adminOperationAuditMigration, deviceFreshnessMigration] = await Promise.all([
+const [html, app, attachments, config, readme, css, repairAuditMigration, repairOperationAuditMigration, adminOperationAuditMigration, deviceFreshnessMigration, projectVersionMigration, projectBackupMigration] = await Promise.all([
   read("index.html"),
   read("app.js"),
   read("attachments.js"),
@@ -34,7 +34,9 @@ const [html, app, attachments, config, readme, css, repairAuditMigration, repair
   read("supabase/migrations/20270102140214_admin_sync_repair_decision_audit.sql"),
   read("supabase/migrations/20270102162000_sync_operation_audit.sql"),
   read("supabase/migrations/20270102213000_admin_sync_operation_audit_overview.sql"),
-  read("supabase/migrations/20270102220000_admin_sync_device_freshness_metrics.sql")
+  read("supabase/migrations/20270102220000_admin_sync_device_freshness_metrics.sql"),
+  read("supabase/migrations/20270101234329_add_project_sync_versions.sql"),
+  read("supabase/migrations/20270102010000_add_project_version_backups.sql")
 ]);
 
 await check("JavaScript files parse without syntax errors", () => {
@@ -142,6 +144,23 @@ await check("Realtime reconciliation rejects replayed events and stale cloud sna
     "A newer tombstone must advance the stored cloud version");
   assert.match(app, /const previous=projectRealtimeSeenVersions\.get\(String\(projectId\)\)\|\|0;\s*if\(version<=previous\)return;/,
     "Duplicate or out-of-order Realtime events must not schedule redundant reconciliation");
+});
+
+await check("Database project versions and automatic backups preserve the pre-change state", () => {
+  assert.match(projectVersionMigration,/new\.user_id is distinct from old\.user_id[\s\S]*?PROJECT_OWNER_IMMUTABLE/,
+    "Project owner must remain immutable");
+  assert.match(projectVersionMigration,/new\.version := old\.version \+ 1/);
+  assert.match(projectVersionMigration,/new\.updated_at := pg_catalog\.clock_timestamp\(\)/);
+  assert.match(projectVersionMigration,/before update on public\.projects[\s\S]*?execute function public\.projects_guard_version\(\)/i);
+  assert.match(projectBackupMigration,/create table if not exists public\.project_backups/);
+  assert.match(projectBackupMigration,/source_version bigint not null default 1/);
+  assert.match(projectBackupMigration,/backup_reason in \('project_updated','project_deleted','project_restored','project_removed'\)/);
+  assert.match(projectBackupMigration,/after update of data, deleted_at or delete on public\.projects/i);
+  assert.match(projectBackupMigration,/old\.data is distinct from new\.data[\s\S]*?old\.deleted_at is distinct from new\.deleted_at/);
+  assert.match(projectBackupMigration,/greatest\(coalesce\(old\.version, 1\), 1\)/);
+  assert.match(projectBackupMigration,/order by created_at desc, id desc[\s\S]*?offset 20/i);
+  assert.match(projectBackupMigration,/revoke insert, update, delete, truncate, references, trigger on public\.project_backups from anon, authenticated/i);
+  assert.match(projectBackupMigration,/grant select on public\.project_backups to authenticated/i);
 });
 
 await check("Sync conflict resolution revalidates the cloud version before applying a user choice", () => {
