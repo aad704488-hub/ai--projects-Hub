@@ -1216,6 +1216,17 @@ await check("Sync review decision center is owner-scoped, advisory-only and read
   assert.ok(readme.includes("مركز قرارات المزامنة"));
 });
 
+await check("Sync review priority scoring is bounded, explainable and read-only", () => {
+  const start=app.indexOf("function buildSyncReviewPriorityAssessment(history)");
+  const end=app.indexOf("function renderSyncQueueReviewAnalytics()",start);
+  const scorer=app.slice(start,end);
+  for(const expected of ["samples.slice(0,5)","Math.min(100,score)","score>=70?\"critical\":score>=50?\"high\":score>=25?\"medium\":\"low\"","factors.push","missingPersistence"]) assert.ok(scorer.includes(expected),"Missing scoring rule: "+expected);
+  assert.ok(!scorer.includes("supabaseClient")&&!scorer.includes("localStorage")&&!scorer.includes(".from("));
+  const rs=app.indexOf("function renderSyncQueueReviewAnalytics()"),re=app.indexOf("function renderSyncQueueReviewHistory()",rs),render=app.slice(rs,re);
+  assert.ok(render.includes("buildSyncReviewPriorityAssessment(history)")&&render.includes("sync-review-priority-card"));
+  assert.ok(css.includes(".sync-review-priority-card.is-critical")&&readme.includes("تقييم أولوية المخاطر"));
+});
+
 await check("Sync repair decisions use a central append-only admin audit table with RLS", () => {
   for (const expected of [
     'from("admin_sync_repair_decisions")',
