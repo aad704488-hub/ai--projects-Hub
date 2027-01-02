@@ -1049,3 +1049,13 @@ console.log("\n" + passed + " checks passed; " + failures.length + " failed.");
 if (failures.length) process.exitCode = 1;
 
 
+
+await check("Admin sync repair audit review filters and CSV export remain admin-only and local", () => {
+  for (const id of ["adminSyncDecisionFilter","adminSyncRiskFilter","adminSyncDecisionSearch","adminSyncDecisionActorFilter","adminSyncDecisionDateFrom","adminSyncDecisionDateTo","resetAdminSyncDecisionFiltersBtn","exportFilteredAdminSyncRepairDecisionsCsvBtn"]) assert.ok(html.includes('id="'+id+'"'), "Missing audit review control: "+id);
+  for (const expected of ["function getFilteredAdminSyncRepairDecisions()","function exportFilteredAdminSyncRepairDecisionsCsv()","adminSyncRepairDecisionRows.filter","ai-projects-hub-sync-repair-decisions-filtered.csv","مدير • ","آخر "+ "50"]) assert.ok(app.includes(expected), "Missing audit review behavior: "+expected);
+  const exporter=app.slice(app.indexOf("function exportFilteredAdminSyncRepairDecisionsCsv()"),app.indexOf("async function recordAdminSyncRepairDecision("));
+  assert.ok(exporter.includes('if(!authUser||$("accountRole").textContent!=="مدير")return'));
+  assert.ok(!exporter.includes("supabaseClient"));
+  assert.ok(css.includes(".admin-sync-decision-filters"));
+  assert.ok(readme.includes("مركز مراجعة سجل التدقيق"));
+});
