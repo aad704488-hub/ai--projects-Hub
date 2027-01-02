@@ -86,6 +86,10 @@ await check("Admin cloud activity monitor is aggregate-only and role-protected",
   }
   assert.match(app, /async function loadAdminSyncHealth\(\)/);
   assert.match(app, /rpc\("admin_sync_health_overview"\)/);
+  assert.match(app, /function startAdminSyncHealthAutoRefresh\(\)/);
+  assert.match(app, /adminSyncHealthRefreshTimer=setInterval\([\s\S]*?\},60000\)/, "Admin health metrics should refresh every 60 seconds");
+  assert.match(app, /document\.visibilityState!=="visible"\|\|!navigator\.onLine/, "Background tabs and offline clients must skip refreshes");
+  assert.match(app, /if\(!authenticatedReady\)stopAdminSyncHealthAutoRefresh\(\)/, "Auto refresh must stop when authentication is unavailable");
   const migration = await read("supabase/migrations/20270102050000_admin_sync_health_overview.sql");
   assert.match(migration, /p\.role = 'admin'/);
   assert.match(migration, /p\.account_status = 'active'/);
