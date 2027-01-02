@@ -2440,6 +2440,13 @@
     syncMonitorFilter=button.dataset.syncMonitorFilter;
     renderSyncMonitorEvents();
   });
+  $("syncSmartAlerts").addEventListener("click",event=>{
+    const button=event.target.closest("[data-smart-alert-filter]");
+    if(!button||!Object.hasOwn(syncMonitorFilterTypes,button.dataset.smartAlertFilter))return;
+    syncMonitorFilter=button.dataset.smartAlertFilter;
+    renderSyncMonitorEvents();
+    $("syncMonitorEventsList").scrollIntoView({behavior:"smooth",block:"nearest"});
+  });
   $("syncMonitorEventsList").addEventListener("click",event=>{
     const button=event.target.closest("[data-open-sync-event]");
     if(!button)return;
