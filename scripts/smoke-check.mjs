@@ -604,5 +604,17 @@ await check("Smart sync alerts classify conflicts and repeated failures, summari
   assert.match(css, /\.sync-smart-alert-action:focus-visible/);
 });
 
+await check("Smart sync alert review state is persisted per account and resets for a new latest event", () => {
+  assert.match(app, /function syncSmartAlertStorageKey\(ownerId=authUser\?\.id\)/);
+  assert.match(app, /function readSyncSmartAlertStates\(\)/);
+  assert.match(app, /function setSyncSmartAlertReviewed\(key,latestId,reviewed\)/);
+  assert.match(app, /state\.latestId===latestId&&state\.reviewed/);
+  assert.match(app, /data-smart-alert-review=/);
+  assert.match(app, /إعادة فتح التنبيه/);
+  assert.match(app, /تمت المراجعة/);
+  assert.match(css, /\.sync-smart-alert\.is-reviewed/);
+  assert.match(html, /حالة المراجعة تحفظ على هذا الجهاز/);
+});
+
 console.log("\\n" + passed + " checks passed; " + failures.length + " failed.");
 if (failures.length) process.exitCode = 1;
