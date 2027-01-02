@@ -1440,7 +1440,8 @@
   let adminSyncRepairDecisionOffset=0;
   let adminSyncRepairDecisionHasMore=false;
   let adminSyncRepairDecisionLoading=false;
-  async function loadAdminSyncRepairDecisionHistory({append=false}={}){
+  async function loadAdminSyncRepairDecisionHistory(){
+    const append=arguments[0]?.append===true;
     const list=$("adminSyncRepairDecisionHistory"),summary=$("adminSyncRepairDecisionSummary");
     const moreButton=$("loadMoreAdminSyncRepairDecisionsBtn");
     if(!list||!summary||adminSyncRepairDecisionLoading)return;
