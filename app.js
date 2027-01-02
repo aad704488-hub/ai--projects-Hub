@@ -1934,6 +1934,18 @@
     const {data:row,error}=await supabaseClient.from("projects").select("id,data,version,deleted_at").eq("id",conflict.cloudRowId).eq("user_id",ownerId).maybeSingle();
     if(error)throw error;
     if(!authUser||authUser.id!==ownerId)return;
+    if(choice!=="cloud"){
+      const currentLocal=projects.find(project=>String(project.id)===String(id));
+      if(!currentLocal||backupProjectFingerprint(currentLocal)!==backupProjectFingerprint(conflict.local||{})){
+        if(currentLocal)recordSyncConflict(currentLocal,row,"تغيّرت النسخة المحلية بعد فتح مقارنة التعارض؛ تم تحديثها ويلزم اختيار الحقول مجدداً.");
+        else{
+          conflict.reason="لم تعد النسخة المحلية موجودة؛ لم يُحفظ الدمج حفاظاً على البيانات.";
+          saveSyncConflicts();renderSyncConflicts();
+        }
+        setAuthStatus("تغيّرت البيانات المحلية بعد فتح المقارنة. لم نحفظ الدمج؛ راجع النسخة المحلية المحدّثة وأعد اختيار الحقول.",true);
+        return;
+      }
+    }
     if(!row||row.deleted_at){
       conflict.cloudDeleted=Boolean(row?.deleted_at);
       conflict.reason=row?.deleted_at?"المشروع محذوف سحابياً؛ الدمج متوقف لحماية علامة الحذف.":"النسخة السحابية غير موجودة؛ لم نغيّر أي نسخة.";
