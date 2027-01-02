@@ -773,3 +773,10 @@ input,select,textarea{max-width:100%}
 .admin-sync-unified-alert-history{margin:8px 0 0;padding-inline-start:22px;max-height:260px;overflow:auto}
 .admin-sync-unified-alert-history li{padding:8px 4px;border-bottom:1px solid var(--line)}.admin-sync-unified-alert-history li span,.admin-sync-unified-alert-history li small{display:block;color:var(--muted,#7b8494);font-size:11px;margin-top:3px}
 @media(max-width:600px){.admin-sync-unified-alerts>header{align-items:stretch}.admin-sync-unified-alerts>header button{width:100%}}
+
+
+/* Unified alert history review filters */
+.admin-sync-unified-alert-filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:9px;margin:10px 0}
+.admin-sync-unified-alert-filters label{display:flex;flex-direction:column;gap:5px;color:var(--muted,#7b8494);font-size:12px}
+.admin-sync-unified-alert-filters input,.admin-sync-unified-alert-filters select{width:100%;min-width:0;padding:8px;border:1px solid var(--line);border-radius:7px;background:var(--surface,#fff);color:inherit}
+.admin-sync-unified-alert-filters button{align-self:end;min-height:36px}
