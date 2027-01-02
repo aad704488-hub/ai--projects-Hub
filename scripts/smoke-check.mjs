@@ -839,7 +839,7 @@ await check("Personal security timeline combines account-scoped session notifica
 
 await check("Per-user Auth audit feed calls a no-argument RPC and presents events without guessing login outcomes", () => {
   assert.match(app, /async function loadMyAuthAuditEvents\(\)/);
-  assert.match(app, /if\(storageKey!==nextStorageKey\)\{\s*myAuthAuditRows=\[\];mySecuritySessionRows=\[\];notificationRows=\[\]/, "Security data must clear when account scope changes");
+  assert.match(app, /if\(storageKey!==nextStorageKey\)\{\s*syncOwnerEpoch\+\+;\s*myAuthAuditRows=\[\];mySecuritySessionRows=\[\];notificationRows=\[\]/, "Sync generation and security data must reset when account scope changes");
   assert.match(app, /rpc\("list_my_auth_audit_events"\)/);
   assert.match(app, /event_action/);
   assert.match(app, /event_user_agent/);
