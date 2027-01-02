@@ -1065,6 +1065,24 @@ await check("Safe sync repair plan is dry-run only, admin guarded and non-destru
   assert.ok(readme.includes("backupVerified:false"));
 });
 
+await check("Network recovery restores active realtime channels with account-generation guards", () => {
+  for (const expected of [
+    "function scheduleRealtimeRecoveryAfterNetworkOnline()",
+    "const owner=authUser,ownerEpoch=syncOwnerEpoch,token=++networkRecoveryToken",
+    "token!==networkRecoveryToken||!isCurrentSyncOwner(owner,ownerEpoch)",
+    "const restoreActivity=Boolean(accountActivityChannel)",
+    "const restoreNotifications=Boolean(notificationChannel)",
+    "const restoreMonitor=Boolean(syncMonitorChannel)",
+    "stopProjectRealtime();",
+    "startProjectRealtime();",
+    "startAccountActivityRealtime();",
+    "startNotificationRealtime();",
+    "startSyncMonitorRealtime();",
+    'if(cloudReady)scheduleRealtimeRecoveryAfterNetworkOnline();'
+  ]) assert.ok(app.includes(expected), "Missing network recovery behavior: " + expected);
+  assert.ok(readme.includes("استعادة قنوات Realtime بعد عودة الاتصال"));
+});
+
 await check("Sync repair decisions use a central append-only admin audit table with RLS", () => {
   for (const expected of [
     'from("admin_sync_repair_decisions")',
