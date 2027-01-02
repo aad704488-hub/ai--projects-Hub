@@ -243,10 +243,10 @@
             <p class="admin-sync-diagnostic-note">لا يتحقق النظام من النسخ الاحتياطية تلقائياً. قبل أي إجراء مؤثر، يجب التحقق يدوياً من وجود نسخة حديثة وسلامتها والحصول على موافقة المدير. لا تغيّر هذه الخطة بيانات Supabase أو RLS أو المشاريع.</p>
           </section>
           <section class="admin-sync-repair-decisions" aria-label="سجل موافقات وقرارات الإصلاح">
-            <div class="admin-sync-subheading"><div><h4>سجل قرارات المدير</h4><span>توثيق الموافقة أو الرفض والسبب — محلي على هذا المتصفح</span></div><button class="btn btn-ghost" id="exportAdminSyncRepairDecisionHistoryBtn" type="button">تصدير سجل القرارات JSON</button></div>
-            <p id="adminSyncRepairDecisionSummary" class="admin-sync-latency-summary" role="status" aria-live="polite">لم تسجل قرارات بعد.</p>
+            <div class="admin-sync-subheading"><div><h4>سجل قرارات المدير</h4><span>توثيق مركزي للموافقة أو الرفض والسبب — متاح للمديرين النشطين</span></div><button class="btn btn-ghost" id="exportAdminSyncRepairDecisionHistoryBtn" type="button">تصدير سجل القرارات JSON</button></div>
+            <p id="adminSyncRepairDecisionSummary" class="admin-sync-latency-summary" role="status" aria-live="polite">سيتم تحميل سجل القرارات من Supabase.</p>
             <div id="adminSyncRepairDecisionHistory" class="admin-sync-repair-decision-history" aria-live="polite"><p class="admin-sync-diagnostic-empty">سيظهر هنا سجل القرارات التي يسجلها المدير.</p></div>
-            <p class="admin-sync-diagnostic-note">الموافقة هنا توثيق إداري فقط ولا تسمح للتطبيق بتنفيذ الخطة. السجل محلي في هذا المتصفح، ويحتفظ بآخر 50 قراراً، وقد يختفي عند مسح بيانات الموقع أو تغيير الجهاز.</p>
+            <p class="admin-sync-diagnostic-note">الموافقة توثيق إداري فقط ولا تنفذ الخطة. السجل مركزي في Supabase، ولا يسمح RLS إلا للمدير النشط بالقراءة، ويُسمح له بإضافة قراره فقط؛ لا توجد صلاحية تحديث أو حذف من حسابات التطبيق.</p>
           </section>
           <p class="admin-sync-diagnostic-note">ملاحظة: المؤشرات تعتمد على الأحداث المسجلة فقط. غياب الحدث لا يثبت سلامة جميع الأجهزة، وقد تعكس الحسابات ذات النشاط القديم عدم الاستخدام لا وجود عطل.</p>
         </section>
