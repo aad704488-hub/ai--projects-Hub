@@ -49,6 +49,7 @@ await check("Core account, sync, activity, and attachment controls exist", () =>
     "authEmail", "authPassword", "signInBtn", "signUpBtn", "syncNowBtn",
     "activityFilter", "activitySearch", "exportActivityBtn",
     "cloudStoragePanel", "openAttachmentTrashBtn", "attachmentTrashDialog",
+    "syncMonitorPanel", "syncMonitorEventsList", "refreshSyncMonitorBtn",
     "projectBackupsDialog", "backupPreviewDialog"
   ];
   const missing = required.filter(id => !html.includes('id="' + id + '"') && !html.includes("id='" + id + "'"));
@@ -165,6 +166,18 @@ await check("Single-project backup restore is isolated, previewed, and quota gua
   const permissions = await read("supabase/migrations/20270102068000_secure_single_project_backup_restore_rpc.sql");
   assert.match(permissions, /revoke all on function public\.restore_account_backup_project/);
   assert.match(permissions, /grant execute on function public\.restore_account_backup_project\(uuid,uuid,text\) to authenticated/);
+});
+await check("Sync monitoring stores private per-account events and receives realtime updates", async () => {
+  assert.match(app, /from\("sync_monitor_events"\)/);
+  assert.match(app, /function startSyncMonitorRealtime\(\)/);
+  assert.match(app, /appendSyncMonitorEvent\("sync_succeeded"/);
+  assert.match(app, /appendSyncMonitorEvent\("network_offline"/);
+  const migration = await read("supabase/migrations/20270102069000_sync_monitor_event_history.sql");
+  assert.match(migration, /enable row level security/i);
+  assert.match(migration, /Users read own sync monitor events/i);
+  assert.match(migration, /Users insert own sync monitor events/i);
+  assert.match(migration, /alter publication supabase_realtime add table public\.sync_monitor_events/i);
+  assert.match(migration, /revoke all on public\.sync_monitor_events from anon, public/i);
 });
 await check("Personal activity history uses user-scoped Realtime and cleans up on sign-out", () => {
   assert.match(app, /table:"activity_logs",filter:"user_id=eq\."\+ownerId/);
