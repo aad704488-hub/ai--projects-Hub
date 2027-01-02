@@ -166,7 +166,7 @@
     const visibleRows=allowed?syncMonitorRows.filter(item=>allowed.includes(item.event_type)):syncMonitorRows;
     list.innerHTML=visibleRows.length?visibleRows.map(item=>{
       const date=item.created_at?new Date(item.created_at).toLocaleString("ar-DZ",{dateStyle:"medium",timeStyle:"short"}):"—";
-      return '<article class="sync-monitor-event" data-kind="'+escapeHTML(item.event_type)+'"><span class="sync-monitor-dot"></span><div><b>'+escapeHTML(syncMonitorLabels[item.event_type]||"حدث مزامنة")+'</b><p>'+escapeHTML(item.message||"")+'</p><time>'+escapeHTML(date)+'</time></div></article>';
+      return '<article class="sync-monitor-event" data-kind="'+escapeHTML(item.event_type)+'"><span class="sync-monitor-dot"></span><div><b>'+escapeHTML(syncMonitorLabels[item.event_type]||"حدث مزامنة")+'</b><p>'+escapeHTML(item.message||"")+'</p><time>'+escapeHTML(date)+'</time><button type="button" class="sync-monitor-detail-btn" data-open-sync-event="'+escapeHTML(String(item.id||""))+'" '+(!item.id?'disabled':'')+'>عرض التفاصيل</button></div></article>';
     }).join(""):'<p class="activity-empty">'+(syncMonitorRows.length?"لا توجد أحداث تطابق عامل التصفية المحدد.":"لا توجد أحداث مزامنة مسجلة بعد.")+'</p>';
     document.querySelectorAll("[data-sync-monitor-filter]").forEach(button=>{
       button.setAttribute("aria-pressed",String(button.dataset.syncMonitorFilter===syncMonitorFilter));
@@ -2421,6 +2421,22 @@
     syncMonitorFilter=button.dataset.syncMonitorFilter;
     renderSyncMonitorEvents();
   });
+  $("syncMonitorEventsList").addEventListener("click",event=>{
+    const button=event.target.closest("[data-open-sync-event]");
+    if(!button)return;
+    const row=syncMonitorRows.find(item=>String(item.id)===button.dataset.openSyncEvent);
+    if(!row)return;
+    $("syncEventDetailType").textContent=syncMonitorLabels[row.event_type]||"حدث مزامنة";
+    $("syncEventDetailId").textContent=String(row.id);
+    $("syncEventDetailTime").textContent=row.created_at?new Date(row.created_at).toLocaleString("ar-DZ",{dateStyle:"full",timeStyle:"medium"}):"غير محدد";
+    $("syncEventDetailMessage").textContent=row.message||"لا توجد رسالة إضافية.";
+    const guidance={sync_failed:"تحقق من اتصال الإنترنت ثم أعد المحاولة. إذا استمر الإخفاق، راجع رسالة الحدث.",conflict_detected:"افتح قسم التعارضات وقارن النسخة المحلية بالسحابية قبل اعتماد أي تغيير.",network_offline:"استمر في العمل؛ تحفظ التعديلات محلياً وتُرسل عند عودة الاتصال.",network_online:"عاد الاتصال. تحقق من حالة طابور التغييرات المعلّقة.",sync_succeeded:"اكتملت عملية المزامنة المسجلة."};
+    $("syncEventDetailGuidance").textContent=guidance[row.event_type]||"راجع حالة المزامنة الحالية.";
+    $("syncEventDetailDialog").showModal();
+  });
+  const closeSyncEventDetails=()=> $("syncEventDetailDialog").close();
+  $("syncEventDetailClose").addEventListener("click",closeSyncEventDetails);
+  $("syncEventDetailCloseBottom").addEventListener("click",closeSyncEventDetails);
   $("syncNowBtn").addEventListener("click",async()=>{
     const button=$("syncNowBtn");
     if(!authUser||!supabaseClient){setAuthStatus("سجّل الدخول أولاً لتفعيل المزامنة.",true);return;}
