@@ -236,6 +236,12 @@
           </div>
           <div id="adminSyncDiagnosticsList" class="admin-sync-diagnostic-list" aria-live="polite"><p class="admin-sync-diagnostic-empty">شغّل التشخيص لتحميل مؤشرات الصحة والتنبيهات.</p></div>
           <p class="admin-feedback" id="adminSyncDiagnosticsFeedback" role="status" aria-live="polite">لم يبدأ التشخيص بعد.</p>
+          <section class="admin-sync-repair-plan" aria-label="خطة الإصلاح الذكي الآمن">
+            <div class="admin-sync-subheading"><div><h4>خطة الإصلاح الذكي الآمن</h4><span>وضع Dry-run — لا توجد عمليات تنفيذ تلقائي</span></div><button class="btn btn-primary" id="exportAdminSyncRepairPlanBtn" type="button">تصدير خطة الإصلاح JSON</button></div>
+            <p id="adminSyncRepairPlanSummary" class="admin-sync-latency-summary" role="status" aria-live="polite">ستُبنى الخطة من نتائج التشخيص الحالية.</p>
+            <div id="adminSyncRepairPlanList" class="admin-sync-repair-list" aria-live="polite"><p class="admin-sync-diagnostic-empty">شغّل التشخيص لبناء خطة إصلاح إرشادية.</p></div>
+            <p class="admin-sync-diagnostic-note">لا يتحقق النظام من النسخ الاحتياطية تلقائياً. قبل أي إجراء مؤثر، يجب التحقق يدوياً من وجود نسخة حديثة وسلامتها والحصول على موافقة المدير. لا تغيّر هذه الخطة بيانات Supabase أو RLS أو المشاريع.</p>
+          </section>
           <p class="admin-sync-diagnostic-note">ملاحظة: المؤشرات تعتمد على الأحداث المسجلة فقط. غياب الحدث لا يثبت سلامة جميع الأجهزة، وقد تعكس الحسابات ذات النشاط القديم عدم الاستخدام لا وجود عطل.</p>
         </section>
         <section class="admin-requests-panel admin-activity-history" aria-label="سجل أنشطة المستخدمين">
