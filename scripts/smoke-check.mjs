@@ -263,6 +263,16 @@ await check("Personal activity history uses user-scoped Realtime and cleans up o
   assert.match(readme, /20270102040000_enable_account_activity_realtime\.sql/);
 });
 
+await check("Account quota UI matches the effective database-enforced per-user quota", () => {
+  assert.match(app, /async function loadAccountQuota\\(\\)[\\s\\S]*?from\\("user_project_quotas"\\)/);
+  assert.match(app, /await loadAccountQuota\\(\\);/);
+  assert.doesNotMatch(app, /accountProjectLimit=Number\\(isCurrent\\?plan\\?\\.max_projects/);
+  assert.match(app, /rpc\\("admin_set_project_quota"/);
+  assert.match(app, /value<1\\|\\|value>500/);
+  assert.ok(html.includes('id="adminUsersBody"'), "Admin user quota controls must remain available");
+  assert.match(app, /data-admin-quota-save/);
+});
+
 await check("Supabase browser configuration contains no privileged key", () => {
   assert.match(config, /publishableKey\s*:/);
   assert.doesNotMatch(config, /["'](?:service_role|sb_secret_)[^"']+["']/i, "A privileged key value appears in browser config");
