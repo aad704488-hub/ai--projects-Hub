@@ -124,6 +124,39 @@ assert.match(app, /const ownerId=authUser\.id,ownerEpoch=syncOwnerEpoch;syncQueu
   assert.match(app, /syncOwnerEpoch!==ownerEpoch/);
 });
 
+await check("Realtime reconciliation rejects replayed events and stale cloud snapshots", () => {
+  const refreshStart = app.indexOf("async function refreshProjectsFromRealtime(ownerId)");
+  const refreshEnd = app.indexOf("let networkRecoveryTimer", refreshStart);
+  assert.ok(refreshStart >= 0 && refreshEnd > refreshStart, "Realtime reconciliation function must be present");
+  const refresh = app.slice(refreshStart, refreshEnd);
+  assert.match(refresh, /const knownVersion=Math\.max\(seenVersion,[\s\S]*?tombVersion\)/,
+    "Reconciliation must compare cloud versions against both active and tombstoned local versions");
+  assert.match(refresh, /cloudVersion<knownVersion\)continue/,
+    "An older delayed snapshot must be ignored before it can mutate local state");
+  assert.match(refresh, /const hasPendingLocal=queuedIds\.has\(id\)/);
+  assert.match(refresh, /if\(hasPendingLocal\)[\s\S]*?recordSyncConflict\(local,row/,
+    "A newer cloud snapshot must not overwrite a locally queued edit");
+  assert.match(refresh, /if\(row\.deleted_at\)[\s\S]*?if\(hasPendingLocal&&local\)[\s\S]*?recordSyncConflict\(local,row/,
+    "A cloud tombstone must preserve local edits as a conflict instead of silently deleting them");
+  assert.match(refresh, /if\(tomb\)[\s\S]*?tomb\.deletedAt=row\.deleted_at[\s\S]*?tomb\._cloudVersion=cloudVersion/,
+    "A newer tombstone must advance the stored cloud version");
+  assert.match(app, /const previous=projectRealtimeSeenVersions\.get\(String\(projectId\)\)\|\|0;\s*if\(version<=previous\)return;/,
+    "Duplicate or out-of-order Realtime events must not schedule redundant reconciliation");
+});
+
+await check("Sync conflict resolution revalidates the cloud version before applying a user choice", () => {
+  const start = app.indexOf("function resolveSyncConflict");
+  const end = app.indexOf("\\n  function ", start + 10);
+  const resolver = app.slice(start, end > start ? end : start + 10000);
+  assert.ok(start >= 0, "Conflict resolver must be present");
+  assert.match(resolver, /Number\(row\.version\)!==Number\(conflict\.cloudVersion\)/,
+    "Conflict choices must be rejected if the cloud row changed after the conflict was recorded");
+  assert.match(resolver, /\.eq\("version",Number\(row\.version\)\)/,
+    "A local-wins resolution must use a conditional version update");
+  assert.match(resolver, /recordSyncConflict/,
+    "A failed conditional update must preserve the competing versions for review");
+});
+
 await check("Admin cloud activity monitor is aggregate-only and role-protected", async () => {
   for (const id of ["adminSyncActiveUsers", "adminSyncActiveProjects", "adminSyncDeletedProjects", "adminSyncProjects24h", "adminSyncAccounts15m", "adminSyncStaleAccounts", "adminSyncActiveDevices", "adminSyncUsersWithDevices", "adminSyncUnreadNotifications", "adminSyncNotifications24h", "adminSyncEvents24h", "adminSyncFailures24h", "adminSyncConflicts24h", "adminSyncLastUpdate", "refreshAdminSyncHealthBtn"]) {
     assert.ok(html.includes('id="' + id + '"'), "Missing admin sync monitor element: " + id);
