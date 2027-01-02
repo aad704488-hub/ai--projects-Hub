@@ -306,6 +306,9 @@ if (failures.length) process.exitCode = 1;
 await check("Field-level conflict merge filters sensitive fields and requires explicit confirmation", () => {
   assert.match(app, /function conflictMergeableKeys\(local,cloud\)/);
   assert.match(app, /CONFLICT_SENSITIVE_KEY/);
+  assert.match(app, /function containsSensitiveConflictData\(value\)/);
+  assert.match(app, /function sanitizeConflictData\(value\)/);
+  assert.match(app, /!containsSensitiveConflictData\(local\?\.\[key\]\)/);
   assert.match(app, /data-merge-choice/);
   assert.match(app, /data-merge-conflict/);
   assert.match(app, /choice==="merge"&&!window\.confirm/);
