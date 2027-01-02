@@ -484,6 +484,10 @@ input,select,textarea{max-width:100%}
 .admin-sync-latency-summary{margin:8px 0 0;line-height:1.6}
 @media(max-width:620px){.admin-sync-latency-history .admin-sync-subheading{align-items:flex-start;flex-direction:column}.admin-sync-latency-chart{height:62px}}
  
+/* Conservative latency alert: only persistent, repeated slow samples trigger warning. */
+.admin-sync-latency-alert{margin:8px 0 0;padding:9px 10px;border-radius:8px;background:var(--surface-soft,#f4f6fa);color:var(--muted,#687386);font-size:11px;line-height:1.65}
+.admin-sync-latency-alert[data-state="slow"]{background:rgba(190,120,35,.12);color:var(--text,#75420b);border:1px solid rgba(190,120,35,.3)}
+.admin-sync-latency-alert[data-state="normal"]{border:1px solid var(--line)}
 /* Account-wide backup controls */
 #accountBackupBtn{white-space:nowrap}
 #accountBackupsDialog{width:min(680px,calc(100vw - 28px))}
