@@ -97,6 +97,11 @@
   let syncMonitorRows=[];
   let syncMonitorChannel=null;
   let syncMonitorChannelUserId=null;
+  let syncDeviceSessions=[];
+  let syncDeviceHeartbeatTimer=null;
+  let syncDeviceHeartbeatOwnerId=null;
+  let syncDeviceHeartbeatInProgress=false;
+  let syncDeviceSessionId=null;
   const syncMonitorLastLogged={};
   const syncMonitorLabels={sync_succeeded:"اكتملت المزامنة",sync_failed:"فشلت المزامنة",conflict_detected:"تم رصد تعارض",network_offline:"انقطع الاتصال",network_online:"عاد الاتصال"};
   function renderSyncMonitorEvents(){
@@ -107,6 +112,78 @@
     }).join(""):'<p class="activity-empty">لا توجد أحداث مزامنة مسجلة بعد.</p>';
     const failures=syncMonitorRows.filter(x=>x.event_type==="sync_failed"||x.event_type==="conflict_detected").length;
     $("syncMonitorSummary").textContent=failures?failures+" حالات فشل أو تعارض ضمن آخر "+syncMonitorRows.length+" حدثاً":"لا توجد حالات فشل أو تعارض ضمن السجل المعروض.";
+  }
+  function createSyncDeviceSessionId(){
+    return window.crypto?.randomUUID?.()||"xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g,c=>{
+      const r=Math.random()*16|0;return(c==="x"?r:(r&3|8)).toString(16);
+    });
+  }
+  function getSyncDeviceSessionId(ownerId){
+    if(syncDeviceSessionId)return syncDeviceSessionId;
+    const key=KEY+":device-session:"+ownerId;
+    try{
+      syncDeviceSessionId=sessionStorage.getItem(key);
+      if(!syncDeviceSessionId){syncDeviceSessionId=createSyncDeviceSessionId();sessionStorage.setItem(key,syncDeviceSessionId);}
+    }catch{syncDeviceSessionId=createSyncDeviceSessionId();}
+    return syncDeviceSessionId;
+  }
+  function renderSyncDeviceSessions(){
+    const list=$("syncDeviceSessionsList");if(!list)return;
+    const now=Date.now();
+    const active=syncDeviceSessions.filter(item=>!item.ended_at&&now-Date.parse(item.last_seen_at)<=90000);
+    $("syncDeviceSessionsSummary").textContent=active.length+" جلسة نشطة خلال آخر 90 ثانية من أصل "+syncDeviceSessions.length+" جلسة معروضة.";
+    list.innerHTML=syncDeviceSessions.length?syncDeviceSessions.map(item=>{
+      const isCurrent=item.session_id===syncDeviceSessionId;
+      const online=!item.ended_at&&now-Date.parse(item.last_seen_at)<=90000;
+      const date=item.last_seen_at?new Date(item.last_seen_at).toLocaleString("ar-DZ",{dateStyle:"medium",timeStyle:"short"}):"—";
+      return '<article class="sync-device-session"><span class="sync-device-indicator '+(online?"is-online":"is-offline")+'"></span><div><b>'+escapeHTML(isCurrent?"هذا المتصفح":"جلسة متصفح أخرى")+'</b><p>'+escapeHTML(online?"نشطة":"غير نشطة — آخر نبض منذ أكثر من 90 ثانية أو تم تسجيل الخروج")+'</p><time>آخر اتصال: '+escapeHTML(date)+'</time></div></article>';
+    }).join(""):'<p class="activity-empty">لم تُسجّل جلسات متصفح بعد.</p>';
+  }
+  async function loadSyncDeviceSessions(){
+    if(!authUser||!supabaseClient)return;
+    const ownerId=authUser.id;
+    const {data,error}=await supabaseClient.from("sync_device_sessions").select("session_id,device_label,first_seen_at,last_seen_at,ended_at").eq("user_id",ownerId).order("last_seen_at",{ascending:false}).limit(20);
+    if(error)throw error;
+    if(!authUser||authUser.id!==ownerId)return;
+    syncDeviceSessions=Array.isArray(data)?data:[];
+    renderSyncDeviceSessions();
+  }
+  async function sendSyncDeviceHeartbeat(){
+    if(!authUser||!supabaseClient||!navigator.onLine||document.visibilityState==="hidden"||syncDeviceHeartbeatInProgress)return;
+    const ownerId=authUser.id,sessionId=getSyncDeviceSessionId(ownerId);
+    syncDeviceHeartbeatInProgress=true;
+    try{
+      const {error}=await supabaseClient.from("sync_device_sessions").upsert({
+        user_id:ownerId,session_id:sessionId,device_label:"متصفح الويب",
+        last_seen_at:new Date().toISOString(),ended_at:null
+      },{onConflict:"user_id,session_id"});
+      if(error)throw error;
+      if(!authUser||authUser.id!==ownerId)return;
+      const cutoff=new Date(Date.now()-30*24*60*60*1000).toISOString();
+      await supabaseClient.from("sync_device_sessions").delete().eq("user_id",ownerId).lt("last_seen_at",cutoff);
+      await loadSyncDeviceSessions();
+    }catch(error){$("syncDeviceSessionsSummary").textContent="تعذر تحديث نبض الجلسة: "+(error.message||"خطأ اتصال");}
+    finally{syncDeviceHeartbeatInProgress=false;}
+  }
+  function stopSyncDeviceHeartbeat(){
+    if(syncDeviceHeartbeatTimer)clearInterval(syncDeviceHeartbeatTimer);
+    syncDeviceHeartbeatTimer=null;syncDeviceHeartbeatOwnerId=null;syncDeviceHeartbeatInProgress=false;
+    syncDeviceSessionId=null;syncDeviceSessions=[];renderSyncDeviceSessions();
+  }
+  function startSyncDeviceHeartbeat(){
+    if(!authUser||!supabaseClient||mfaAuthPending)return;
+    if(syncDeviceHeartbeatTimer&&syncDeviceHeartbeatOwnerId===authUser.id)return;
+    stopSyncDeviceHeartbeat();
+    syncDeviceHeartbeatOwnerId=authUser.id;
+    sendSyncDeviceHeartbeat().catch(()=>{});
+    syncDeviceHeartbeatTimer=setInterval(sendSyncDeviceHeartbeat,30000);
+  }
+  async function endSyncDeviceSession(){
+    if(!authUser||!supabaseClient||!syncDeviceSessionId)return;
+    const ownerId=authUser.id,sessionId=syncDeviceSessionId;
+    const {error}=await supabaseClient.from("sync_device_sessions").update({ended_at:new Date().toISOString()}).eq("user_id",ownerId).eq("session_id",sessionId);
+    if(error)console.warn("Could not mark device session as ended:",error.message);
+    stopSyncDeviceHeartbeat();
   }
   async function loadSyncMonitorEvents(){
     if(!authUser||!supabaseClient)return;
@@ -150,6 +227,7 @@
     const ownerId=authUser.id;syncMonitorChannelUserId=ownerId;
     syncMonitorChannel=supabaseClient.channel("sync-monitor-"+ownerId)
       .on("postgres_changes",{event:"INSERT",schema:"public",table:"sync_monitor_events",filter:"user_id=eq."+ownerId},()=>loadSyncMonitorEvents().catch(()=>{}))
+      .on("postgres_changes",{event:"*",schema:"public",table:"sync_device_sessions",filter:"user_id=eq."+ownerId},()=>loadSyncDeviceSessions().catch(()=>{}))
       .subscribe(status=>{
         if((status==="CHANNEL_ERROR"||status==="TIMED_OUT")&&authUser?.id===ownerId){
           $("syncMonitorRealtimeStatus").textContent="التحديث الفوري غير متاح؛ استخدم زر التحديث.";
@@ -160,7 +238,7 @@
   }
   function stopSyncMonitorRealtime(){
     if(syncMonitorChannel&&supabaseClient)supabaseClient.removeChannel(syncMonitorChannel).catch(()=>{});
-    syncMonitorChannel=null;syncMonitorChannelUserId=null;syncMonitorRows=[];
+    syncMonitorChannel=null;syncMonitorChannelUserId=null;syncMonitorRows=[];syncDeviceSessions=[];renderSyncDeviceSessions();
   }
   function setAuthStatus(message, isError=false){
     const el=$("authStatus"); if(el){el.textContent=message;el.classList.toggle("auth-error",Boolean(isError));}
@@ -172,6 +250,7 @@
     $("syncMonitorPanel").hidden=!authenticatedReady;
     if(!authenticatedReady&&notificationChannel)stopNotificationRealtime();
     if(!authenticatedReady&&syncMonitorChannel)stopSyncMonitorRealtime();
+    if(!authenticatedReady&&syncDeviceHeartbeatTimer)stopSyncDeviceHeartbeat();
     $("authTitle").textContent=authUser ? (mfaAuthPending?"يلزم تحقق إضافي":"الحساب متصل") : "المزامنة السحابية";
     $("authControls").hidden=Boolean(authUser);
     $("signOutBtn").hidden=!authUser;
@@ -198,6 +277,8 @@
     $("profileName").value=data?.full_name||authUser.user_metadata?.full_name||"";
     startNotificationRealtime();
     loadSyncMonitorEvents().catch(e=>{$("syncMonitorRealtimeStatus").textContent="تعذر تحميل سجل المزامنة: "+e.message;});
+    loadSyncDeviceSessions().catch(e=>{$("syncDeviceSessionsSummary").textContent="تعذر تحميل الجلسات: "+e.message;});
+    startSyncDeviceHeartbeat();
     loadNotifications().catch(e=>setNotificationFeedback("تعذر تحميل الإشعارات: "+e.message,true));
     loadAccountQuota().catch(e=>setAccountFeedback("تعذر تحميل حصة المشاريع: "+e.message,true));
     loadAccountPlan().catch(e=>setAccountFeedback("تعذر تحميل الخطة: "+e.message,true));
@@ -1480,6 +1561,7 @@
         } else if(event==="SIGNED_OUT"){
           stopProjectRealtime();
           stopAccountActivityRealtime();
+          stopSyncDeviceHeartbeat();
           accountActivityRows=[];
           mfaAuthPending=false;lastProcessedAccessToken=null;mfaGateFactors=[];
           $("mfaLoginGate").hidden=true;
@@ -1941,7 +2023,11 @@
     syncHealthState="offline";renderSyncHealth();
     appendSyncMonitorEvent("network_offline","انقطع اتصال هذا المتصفح بالإنترنت؛ يستمر الحفظ المحلي.").catch(()=>{});
   });
+  document.addEventListener("visibilitychange",()=>{
+    if(document.visibilityState==="visible"&&authUser&&!mfaAuthPending)sendSyncDeviceHeartbeat().catch(()=>{});
+  });
   window.addEventListener("online",()=>{
+    if(authUser&&!mfaAuthPending)sendSyncDeviceHeartbeat().catch(()=>{});
     if(!authUser)return;
     setAuthStatus("عاد الاتصال بالإنترنت. جارٍ التحقق من المزامنة...");
     appendSyncMonitorEvent("network_online","عاد اتصال هذا المتصفح بالإنترنت.").catch(()=>{});
@@ -1949,7 +2035,7 @@
     renderSyncHealth();
     if(cloudReady&&!syncInProgress)syncAllProjects().catch(error=>setAuthStatus("تعذرت المزامنة التلقائية: "+(error.message||"خطأ اتصال"),true));
   });
-  $("signOutBtn").addEventListener("click",async()=>{const {error}=await supabaseClient.auth.signOut();if(error)setAuthStatus(error.message,true);});
+  $("signOutBtn").addEventListener("click",async()=>{await endSyncDeviceSession();const {error}=await supabaseClient.auth.signOut();if(error)setAuthStatus(error.message,true);});
   window.addEventListener("aihub:projects-updated",()=>{projects=loadProjects();render();renderSyncHealth();});
   render();
   initializeCloud().catch(e=>setAuthStatus("تعذر الاتصال بـ Supabase: "+(e.message||"خطأ غير متوقع"),true));
