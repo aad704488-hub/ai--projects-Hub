@@ -125,6 +125,17 @@ await check("Admin cloud activity monitor is aggregate-only and role-protected",
   assert.match(app, /repeated_conflicts/);
   assert.match(app, /unresolved_offline/);
   assert.match(app, /loadAdminSyncAlerts\(\)\.catch/);
+  for (const id of ["runAdminSyncDiagnosticsBtn", "adminSyncDiagnosticsList", "adminSyncDiagnosticsFeedback"]) {
+    assert.ok(html.includes('id="' + id + '"'), "Missing sync diagnostics control: " + id);
+  }
+  assert.match(app, /function renderAdminSyncDiagnostics\(\)/);
+  assert.match(app, /async function runAdminSyncDiagnostics\(\)/);
+  assert.match(app, /Promise\.allSettled\(\[loadAdminSyncHealth\(\),loadAdminSyncAlerts\(\)\]\)/);
+  assert.match(app, /repeated_failures|sync_failures_24h/);
+  assert.match(app, /تعارضات بيانات تحتاج مراجعة/);
+  assert.match(app, /لا تفرض الكتابة فوق النسخة الأخرى تلقائياً/);
+  assert.match(app, /لا ينفذ إصلاحات تلقائية/);
+  assert.doesNotMatch(app.slice(app.indexOf("function renderAdminSyncDiagnostics"), app.indexOf("async function loadAdminDashboard")), /\.from\(["'](?:profiles|projects|sync_device_sessions|user_notifications)["']\)/, "Diagnostics must use aggregate RPC summaries only");
   const smartAlertsMigration = await read("supabase/migrations/20270102012000_admin_sync_smart_alerts.sql");
   assert.match(smartAlertsMigration, /p\.role = 'admin'/);
   assert.match(smartAlertsMigration, /p\.account_status = 'active'/);
