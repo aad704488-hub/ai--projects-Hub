@@ -575,6 +575,26 @@ input,select,textarea{max-width:100%}
 @media(max-width:620px){.sync-monitor-filters{gap:6px}.sync-monitor-filter{flex:1 1 auto}}
 
 
+/* User-facing smart synchronization alerts */
+.sync-smart-alerts{margin:14px 0 10px;padding:12px;border:1px solid var(--line);border-radius:11px;background:var(--surface,#fbfcff)}
+.sync-smart-alert-heading{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.sync-smart-alert-heading h3{margin:0;font-size:12px;color:var(--text,#26334a)}
+.sync-smart-alert-heading span{font-size:10px;color:var(--muted,#7b8494)}
+.sync-smart-alert-list{display:grid;gap:8px;margin-top:9px}
+.sync-smart-alert{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px;border:1px solid var(--line);border-inline-start:4px solid #bd963d;border-radius:9px;background:#fff}
+.sync-smart-alert.is-critical{border-inline-start-color:#c84c4c}
+.sync-smart-alert.is-info{border-inline-start-color:#5285b8}
+.sync-smart-alert-main{min-width:0}
+.sync-smart-alert-main b{font-size:11px;color:var(--text,#26334a)}
+.sync-smart-alert-main p{margin:4px 0;font-size:10px;line-height:1.6;color:var(--muted,#7b8494)}
+.sync-smart-alert-main small{font-size:9px;color:var(--muted,#7b8494)}
+.sync-smart-alert-side{display:grid;justify-items:end;gap:5px;flex:0 0 auto}
+.sync-smart-alert-side strong{font-size:12px;font-variant-numeric:tabular-nums;color:var(--text,#26334a)}
+.sync-smart-alert-action{padding:3px 0;border:0;background:transparent;color:#5364a8;font:inherit;font-size:10px;text-decoration:underline;cursor:pointer}
+.sync-smart-alert-action:focus-visible{outline:2px solid #7187d8;outline-offset:3px}
+.sync-smart-alert-empty{padding:11px;margin:0;border:1px dashed var(--line);border-radius:8px;color:var(--muted,#7b8494);font-size:10px;text-align:center}
+@media(max-width:560px){.sync-smart-alert-heading{align-items:flex-start;flex-direction:column}.sync-smart-alert{align-items:flex-start}.sync-smart-alert-side{align-items:end}}
+
 /* Safe, accessible sync event details */
 .sync-monitor-detail-btn{justify-self:start;margin-top:3px;padding:3px 0;border:0;background:transparent;color:#5364a8;font:inherit;font-size:10px;text-decoration:underline;cursor:pointer}
 .sync-monitor-detail-btn:focus-visible{outline:2px solid #7187d8;outline-offset:3px;border-radius:3px}
