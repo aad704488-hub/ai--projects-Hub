@@ -323,17 +323,19 @@
     const target=syncDeviceSessions.find(item=>item.session_id===targetSessionId);
     if(!target||target.ended_at)return;
     if(!window.confirm("هل تريد إنهاء جلسة المتصفح الأخرى؟ عند عودتها للاتصال ستسجل خروجها تلقائياً. لن تتأثر هذه الجلسة."))return;
-    const ownerId=authUser.id;
+    const owner=authUser,ownerId=owner.id,ownerEpoch=syncOwnerEpoch;
     button.disabled=true;button.textContent="جارٍ الإنهاء...";
     try{
       const {data,error}=await supabaseClient.from("sync_device_sessions").update({ended_at:new Date().toISOString()}).eq("user_id",ownerId).eq("session_id",targetSessionId).is("ended_at",null).select("session_id").maybeSingle();
+      if(!isCurrentSyncOwner(owner,ownerEpoch))return;
       if(error)throw error;
-      if(!authUser||authUser.id!==ownerId)return;
-      if(!data){await loadSyncDeviceSessions();$("syncDeviceSessionsSummary").textContent="لم تعد الجلسة متاحة أو أنها منتهية بالفعل.";return;}
+      if(!data){await loadSyncDeviceSessions();if(isCurrentSyncOwner(owner,ownerEpoch))$("syncDeviceSessionsSummary").textContent="لم تعد الجلسة متاحة أو أنها منتهية بالفعل.";return;}
       await createDeviceSessionNotification(ownerId,targetSessionId,"session_ended",target.device_label);
+      if(!isCurrentSyncOwner(owner,ownerEpoch))return;
       await loadSyncDeviceSessions();
-      $("syncDeviceSessionsSummary").textContent="تم طلب إنهاء الجلسة المحددة. ستسجل خروجها محلياً عند اتصالها مجدداً.";
+      if(isCurrentSyncOwner(owner,ownerEpoch))$("syncDeviceSessionsSummary").textContent="تم طلب إنهاء الجلسة المحددة. ستسجل خروجها محلياً عند اتصالها مجدداً.";
     }catch(error){
+      if(!isCurrentSyncOwner(owner,ownerEpoch))return;
       button.disabled=false;button.textContent="إنهاء الجلسة";
       $("syncDeviceSessionsSummary").textContent="تعذر إنهاء الجلسة: "+(error.message||"خطأ غير معروف");
     }
@@ -349,10 +351,11 @@
   }
   async function sendSyncDeviceHeartbeat(){
     if(!authUser||!supabaseClient||!navigator.onLine||document.visibilityState==="hidden"||syncDeviceHeartbeatInProgress)return;
-    const ownerId=authUser.id,sessionId=getSyncDeviceSessionId(ownerId);
+    const owner=authUser,ownerId=owner.id,ownerEpoch=syncOwnerEpoch,sessionId=getSyncDeviceSessionId(ownerId);
     syncDeviceHeartbeatInProgress=true;
     try{
       const {data:existingSession,error:sessionReadError}=await supabaseClient.from("sync_device_sessions").select("ended_at").eq("user_id",ownerId).eq("session_id",sessionId).maybeSingle();
+      if(!isCurrentSyncOwner(owner,ownerEpoch))return;
       if(sessionReadError)throw sessionReadError;
       if(existingSession){
         if(existingSession.ended_at){
@@ -363,6 +366,7 @@
         const {data:renewed,error:renewError}=await supabaseClient.from("sync_device_sessions").update({
           device_label:getSyncDeviceLabel(),last_seen_at:new Date().toISOString()
         }).eq("user_id",ownerId).eq("session_id",sessionId).is("ended_at",null).select("session_id").maybeSingle();
+        if(!isCurrentSyncOwner(owner,ownerEpoch))return;
         if(renewError)throw renewError;
         if(!renewed){
           $("syncDeviceSessionsSummary").textContent="تم إنهاء هذه الجلسة من متصفح آخر؛ جارٍ تسجيل الخروج.";
@@ -373,15 +377,18 @@
         const {error:insertError}=await supabaseClient.from("sync_device_sessions").insert({
           user_id:ownerId,session_id:sessionId,device_label:getSyncDeviceLabel()
         });
+        if(!isCurrentSyncOwner(owner,ownerEpoch))return;
         if(insertError)throw insertError;
         await createDeviceSessionNotification(ownerId,sessionId,"session_started",getSyncDeviceLabel());
+        if(!isCurrentSyncOwner(owner,ownerEpoch))return;
       }
-      if(!authUser||authUser.id!==ownerId)return;
+      if(!isCurrentSyncOwner(owner,ownerEpoch))return;
       const cutoff=new Date(Date.now()-30*24*60*60*1000).toISOString();
       await supabaseClient.from("sync_device_sessions").delete().eq("user_id",ownerId).lt("last_seen_at",cutoff);
+      if(!isCurrentSyncOwner(owner,ownerEpoch))return;
       await loadSyncDeviceSessions();
-    }catch(error){$("syncDeviceSessionsSummary").textContent="تعذر تحديث نبض الجلسة: "+(error.message||"خطأ اتصال");}
-    finally{syncDeviceHeartbeatInProgress=false;}
+    }catch(error){if(isCurrentSyncOwner(owner,ownerEpoch))$("syncDeviceSessionsSummary").textContent="تعذر تحديث نبض الجلسة: "+(error.message||"خطأ اتصال");}
+    finally{if(isCurrentSyncOwner(owner,ownerEpoch))syncDeviceHeartbeatInProgress=false;}
   }
   function stopSyncDeviceHeartbeat(){
     if(syncDeviceHeartbeatTimer)clearInterval(syncDeviceHeartbeatTimer);
