@@ -1063,6 +1063,14 @@ await check("Admin sync decision period report compares bounded periods and expo
   assert.ok(readme.includes("التقرير الدوري ومقارنة الفترات"));
 });
 
+await check("Admin sync decision risk alert is sample-gated, threshold-based and included in export", () => {
+  assert.ok(html.includes('id="adminSyncDecisionRiskAlert"'));
+  for (const expected of ["function getAdminSyncDecisionRiskAlert(report)","minimumSample:10","rejectionRate:40","highRiskRate:20","rejectionRate:60","highRiskRate:35","report.riskAlert=getAdminSyncDecisionRiskAlert(report)"]) assert.ok(app.includes(expected), "Missing risk alert behavior: "+expected);
+  assert.ok(app.includes('alertTarget.dataset.state=state'));
+  assert.ok(css.includes(".admin-sync-decision-risk-alert"));
+  assert.ok(readme.includes("إنذار مخاطر قرارات التدقيق"));
+});
+
 console.log("\n" + passed + " checks passed; " + failures.length + " failed.");
 if (failures.length) process.exitCode = 1;
 
