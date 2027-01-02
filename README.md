@@ -538,5 +538,5 @@ HTML5 · CSS3 · Vanilla JavaScript · Local Storage · Supabase JS v2
 - أُزيلت صلاحيات `TRUNCATE` و`REFERENCES` و`TRIGGER` من الأدوار `PUBLIC` و`anon` و`authenticated` على جداول `account_backup_settings` و`project_attachment_trash` و`sync_device_sessions` و`sync_monitor_events`.
 - إزالة `TRUNCATE` مهمة لأن هذه العملية لا تخضع لسياسات RLS بالطريقة التي تخضع لها عمليات الصفوف؛ ولا يحتاج التطبيق إلى تنفيذها من المتصفح.
 - بقيت صلاحيات القراءة والعمليات اليومية خاضعة لمنحها وسياسات RLS الحالية، ولم تُوسّع صلاحيات المستخدمين.
-- Migration: `supabase/migrations/20270102231000_revoke_unneeded_client_table_privileges.sql`.
+- Migration: `supabase/migrations/20270102205858_revoke_unneeded_client_table_privileges.sql`.
 - أضيف اختبار انحدار يمنع إعادة منح هذه الصلاحيات الواسعة في migrations لاحقة. وتم التحقق مباشرة من قاعدة البيانات بأن الأدوار لا تملك الصلاحيات الثلاث على الجداول الأربعة.
