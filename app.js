@@ -48,6 +48,16 @@
   let projectRealtimeTimer = null;
   let projectRealtimeReconnectTimer = null;
   let projectRealtimeReconnectAttempt = 0;
+  let projectRealtimeStatus = "idle";
+  let projectRealtimeLastEventAt = null;
+  function renderProjectRealtimeStatus(){
+    const el=$("projectRealtimeStatus");if(!el)return;
+    const labels={idle:"بانتظار تهيئة القناة",connecting:"جارٍ الاتصال بقناة المشاريع",connected:"متصل — استقبال التحديثات الفورية",reconnecting:"انقطع الاتصال — إعادة المحاولة تلقائياً",offline:"غير متصل — ستُستأنف المزامنة عند عودة الشبكة"};
+    const last=projectRealtimeLastEventAt?new Date(projectRealtimeLastEventAt).toLocaleTimeString("ar-DZ",{hour:"2-digit",minute:"2-digit",second:"2-digit"}):"لم يصل تحديث بعد";
+    el.textContent=(labels[projectRealtimeStatus]||labels.idle)+" · آخر حدث: "+last;
+    el.dataset.state=projectRealtimeStatus;
+  }
+  function setProjectRealtimeStatus(state){projectRealtimeStatus=state;renderProjectRealtimeStatus();}
   const projectRealtimeSeenVersions = new Map();
   let accountProjectLimit = 10;
   let mfaFactors = [];
