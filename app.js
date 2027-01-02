@@ -488,6 +488,8 @@
     const nextStorageKey = user ? KEY + ":user:" + user.id : KEY + ":guest";
     if(storageKey!==nextStorageKey){
       syncOwnerEpoch++;
+      stopSyncDeviceHeartbeat();
+      syncDeviceSessionsLoadToken++;
       stopQueuedSync();
       if(projectRealtimeTimer){clearTimeout(projectRealtimeTimer);projectRealtimeTimer=null;}
       stopProjectRealtime();
