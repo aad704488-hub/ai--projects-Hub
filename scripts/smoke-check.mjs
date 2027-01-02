@@ -24,14 +24,15 @@ async function check(name, fn) {
   }
 }
 
-const [html, app, attachments, config, readme, css, repairAuditMigration] = await Promise.all([
+const [html, app, attachments, config, readme, css, repairAuditMigration, repairOperationAuditMigration] = await Promise.all([
   read("index.html"),
   read("app.js"),
   read("attachments.js"),
   read("supabase-config.js"),
   read("README.md"),
   read("styles.css"),
-  read("supabase/migrations/20270102140214_admin_sync_repair_decision_audit.sql")
+  read("supabase/migrations/20270102140214_admin_sync_repair_decision_audit.sql"),
+  read("supabase/migrations/20270102162000_sync_operation_audit.sql")
 ]);
 
 await check("JavaScript files parse without syntax errors", () => {
@@ -931,6 +932,23 @@ await check("Per-user Auth audit feed calls a no-argument RPC and presents event
   assert.match(html, /في باقة Free لا تتوفر Password Verification Hook/);
   assert.match(html, /id="refreshMyAuthAuditBtn"/);
   assert.match(css, /\.security-auth-audit-list/);
+});
+
+await check("Sync recovery operations write payload-free, owner-scoped, idempotent audit events", () => {
+  assert.match(app,/async function appendSyncOperationAudit\(\{owner,projectId,eventType,source,previousVersion,newVersion,reasonCode\}\)/);
+  assert.match(app,/from\("sync_operation_audit"\)\.upsert/);
+  assert.match(app,/onConflict:"user_id,event_key",ignoreDuplicates:true/);
+  assert.match(app,/event_key:eventKey,project_key:projectKey,event_type:eventType,source/);
+  assert.match(app,/result:"success",reason_code:reasonCode/);
+  assert.match(app,/eventType:"conflict_cloud"/);
+  assert.match(app,/eventType:choice==="merge"\?"conflict_merge":"conflict_local"/);
+  assert.match(app,/eventType:"archive_restore"/);
+  assert.match(app,/previousVersion:row\.version,newVersion:updated\[0\]\.version/);
+  const migration=repairOperationAuditMigration.toLowerCase();
+  for(const clause of ["create table public.sync_operation_audit","unique (user_id,event_key)","enable row level security","user_id = (select auth.uid())","before update or delete","raise exception 'sync_operation_audit is append-only'","revoke all on table public.sync_operation_audit from public, anon, authenticated"]) {
+    assert.ok(migration.includes(clause.toLowerCase()),"Missing sync operation audit protection: "+clause);
+  }
+  assert.doesNotMatch(migration,/project_data|description|payload jsonb/i,"Audit records must not store project content or payloads");
 });
 
 await check("Conflict archive records carry stable identifiers and verified source fingerprints while preserving legacy entries", () => {
