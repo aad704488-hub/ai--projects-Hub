@@ -162,6 +162,9 @@ await check("Single-project backup restore is isolated, previewed, and quota gua
   assert.match(migration, /snapshot_checksum/);
   assert.match(migration, /project_restore_succeeded/);
   assert.match(migration, /where p\.user_id=auth\.uid\(\)/);
+  const permissions = await read("supabase/migrations/20270102068000_secure_single_project_backup_restore_rpc.sql");
+  assert.match(permissions, /revoke all on function public\.restore_account_backup_project/);
+  assert.match(permissions, /grant execute on function public\.restore_account_backup_project\(uuid,uuid,text\) to authenticated/);
 });
 await check("Personal activity history uses user-scoped Realtime and cleans up on sign-out", () => {
   assert.match(app, /table:"activity_logs",filter:"user_id=eq\."\+ownerId/);
@@ -194,7 +197,8 @@ await check("Security and cloud-recovery migrations are present", async () => {
     "20270102064000_account_backup_schedules.sql",
     "20270102065000_remove_scheduler_project_table_lock.sql",
     "20270102066000_account_backup_integrity_and_audit.sql",
-    "20270102067000_account_backup_single_project_restore.sql"
+    "20270102067000_account_backup_single_project_restore.sql",
+    "20270102068000_secure_single_project_backup_restore_rpc.sql"
   ]) {
     assert.ok(files.includes(prefix), "Missing migration: " + prefix);
   }
