@@ -175,6 +175,8 @@ await check("Project backup restoration is isolated from account switches and co
   assert.match(restore, /\.eq\("version",Number\(row\.version\)\)/, "Restore must use an optimistic version guard");
   assert.match(restore, /localStorage\.setItem\(KEY\+":user:"\+ownerId/);
   assert.match(restore, /finally\{syncArchiveRestoreInProgress=false;button\.disabled=false;\}/);
+  const postWrite = restore.slice(restore.indexOf("const localNow="));
+  assert.match(postWrite, /syncInProgress\\|\\|syncPending\\|\\|syncQueueTimer\\|\\|readSyncQueue\\(ownerId\\)\\.length/, "Changes queued while the cloud update is in flight must be retained as a conflict");
 });
 
 await check("Sync conflict resolution revalidates the cloud version before applying a user choice", () => {
