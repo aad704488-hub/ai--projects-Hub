@@ -111,6 +111,9 @@ await check("Account-wide cloud backups use guarded RPCs and optimistic restore 
   assert.match(migration, /grant select on table public\.account_backups to authenticated/i);
   const grants = await read("supabase/migrations/20270102061000_grant_account_backup_rpc_execution.sql");
   assert.match(grants, /to authenticated/i);
+  const locking = await read("supabase/migrations/20270102062000_lock_account_backup_restore_state.sql");
+  assert.match(locking, /lock table public\\.projects in share mode/i);
+  assert.match(locking, /lock table public\\.projects in share row exclusive mode/i);
 });
 
 await check("Personal activity history uses user-scoped Realtime and cleans up on sign-out", () => {
@@ -138,7 +141,8 @@ await check("Security and cloud-recovery migrations are present", async () => {
     "20270102040000_enable_account_activity_realtime.sql",
     "20270102050000_admin_sync_health_overview.sql",
     "20270102060000_account_wide_cloud_backups.sql",
-    "20270102061000_grant_account_backup_rpc_execution.sql"
+    "20270102061000_grant_account_backup_rpc_execution.sql",
+    "20270102062000_lock_account_backup_restore_state.sql"
   ]) {
     assert.ok(files.includes(prefix), "Missing migration: " + prefix);
   }
