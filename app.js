@@ -32,6 +32,8 @@
   function scheduleQueuedSync(){if(!authUser||!cloudReady||!navigator.onLine)return;if(syncQueueTimer)clearTimeout(syncQueueTimer);syncQueueTimer=setTimeout(()=>{syncQueueTimer=null;if(authUser&&cloudReady&&navigator.onLine)syncAllProjects().catch(()=>{});},SYNC_QUEUE_DEBOUNCE_MS);}
   function stopQueuedSync(){if(syncQueueTimer)clearTimeout(syncQueueTimer);syncQueueTimer=null;}
   let syncLastSuccessAt = null;
+  let syncLastFailureAt = null;
+  let syncLastFailureMessage = "";
   let cloudReady = false;
   let adminUsersCache = [];
   let adminSyncHealthRefreshTimer = null;
@@ -95,6 +97,7 @@
     deletedProjects = loadDeletedProjects();
     syncConflicts = loadSyncConflicts();
     syncLastSuccessAt=localStorage.getItem(storageKey+":last-sync-success");
+    try{const failure=JSON.parse(localStorage.getItem(storageKey+":last-sync-failure")||"null");syncLastFailureAt=typeof failure?.at==="string"?failure.at:null;syncLastFailureMessage=typeof failure?.message==="string"?failure.message:"";}catch{syncLastFailureAt=null;syncLastFailureMessage="";}
     render();
     renderSyncHealth();
   }
@@ -125,6 +128,7 @@
     const stored=localStorage.getItem(storageKey+":last-sync-success");
     const last=syncLastSuccessAt||stored;
     $("syncLastSuccess").textContent=last?new Date(last).toLocaleString("ar-DZ",{dateStyle:"medium",timeStyle:"short"}):"لم تتم بعد";
+    $("syncLastFailure").textContent=syncLastFailureAt?new Date(syncLastFailureAt).toLocaleString("ar-DZ",{dateStyle:"medium",timeStyle:"short"})+" — "+syncLastFailureMessage:"لا يوجد فشل مسجل";
   }
   let syncMonitorRows=[];
   let syncMonitorChannel=null;
@@ -1464,7 +1468,11 @@
         syncHealthState="error";
         const conflict=error.code==="SYNC_CONFLICT"||String(error.message||"").includes("SYNC_CONFLICT");
         const quota=String(error.message||"").includes("PROJECT_QUOTA_EXCEEDED");
-        appendSyncMonitorEvent(conflict?"conflict_detected":"sync_failed",conflict?"توقفت المزامنة لحماية نسخة أحدث من الاستبدال.":quota?"تجاوز عدد المشاريع الحصة السحابية المسموح بها.":"تعذرت المزامنة؛ بقيت البيانات المحلية محفوظة.").catch(()=>{});
+        syncLastFailureAt=new Date().toISOString();
+        syncLastFailureMessage=conflict?"تعارض إصدار — لم تُستبدل البيانات المحلية.":quota?"تجاوزت المشاريع الحصة السحابية.":!navigator.onLine?"انقطع الاتصال أثناء المزامنة.":"تعذر إكمال المزامنة السحابية؛ البيانات المحلية محفوظة.";
+        try{localStorage.setItem(storageKey+":last-sync-failure",JSON.stringify({at:syncLastFailureAt,message:syncLastFailureMessage}));}catch{}
+        renderSyncHealth();
+        appendSyncMonitorEvent(conflict?"conflict_detected":"sync_failed",syncLastFailureMessage).catch(()=>{});
         scheduleSyncRetry(owner,error);
       }
       throw error;
