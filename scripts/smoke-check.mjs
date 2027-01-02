@@ -24,7 +24,7 @@ async function check(name, fn) {
   }
 }
 
-const [html, app, attachments, config, readme, css, repairAuditMigration, repairOperationAuditMigration, adminOperationAuditMigration, deviceFreshnessMigration, projectVersionMigration, projectBackupMigration, clientPrivilegeMigration] = await Promise.all([
+const [html, app, attachments, config, readme, css, repairAuditMigration, repairOperationAuditMigration, adminOperationAuditMigration, deviceFreshnessMigration, projectVersionMigration, projectBackupMigration, clientPrivilegeMigration, activeAdminNotificationMigration] = await Promise.all([
   read("index.html"),
   read("app.js"),
   read("attachments.js"),
@@ -37,7 +37,8 @@ const [html, app, attachments, config, readme, css, repairAuditMigration, repair
   read("supabase/migrations/20270102220000_admin_sync_device_freshness_metrics.sql"),
   read("supabase/migrations/20270101234329_add_project_sync_versions.sql"),
   read("supabase/migrations/20270102010000_add_project_version_backups.sql"),
-  read("supabase/migrations/20270102205858_revoke_unneeded_client_table_privileges.sql")
+  read("supabase/migrations/20270102205858_revoke_unneeded_client_table_privileges.sql"),
+  read("supabase/migrations/20270102210227_require_active_admin_for_notifications.sql")
 ]);
 
 await check("JavaScript files parse without syntax errors", () => {
@@ -173,6 +174,17 @@ await check("Browser roles cannot TRUNCATE protected user tables or create trigg
     "The migration must revoke RLS-bypassing and unnecessary table privileges from every browser role");
   assert.doesNotMatch(sql,/grant\s+(?:all|truncate|references|trigger)/i,
     "The migration must not re-grant broad browser privileges");
+});
+
+await check("Privileged notification RPC requires an active administrator", () => {
+  const sql=activeAdminNotificationMigration.toLowerCase();
+  assert.match(sql,/create or replace function private\.admin_send_notification_impl/);
+  assert.match(sql,/where p\.id\s*=\s*auth\.uid\(\)[\s\S]*?p\.role\s*=\s*'admin'[\s\S]*?p\.account_status\s*=\s*'active'/,
+    "The actor must be both an administrator and an active account");
+  assert.match(sql,/security definer[\s\S]*?set search_path to ''/,
+    "The privileged implementation must keep its hardened search_path");
+  assert.match(sql,/target account is unavailable or suspended/,
+    "Notification delivery must continue to reject unavailable target accounts");
 });
 
 await check("Project backup restoration is isolated from account switches and concurrent local edits", () => {
