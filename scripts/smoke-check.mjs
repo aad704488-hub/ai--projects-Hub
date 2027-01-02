@@ -1121,6 +1121,28 @@ await check("Orphaned sync queue review exports an owner-bound read-only JSON re
   assert.ok(readme.includes("تصدير تقرير مراجعة المراجع اليتيمة"));
 });
 
+await check("Orphaned sync review history is owner-scoped, capped, and compares status snapshots", () => {
+  for (const expected of [
+    'function syncQueueReviewHistoryStorageKey(){return storageKey+":sync-queue-review-history";}',
+    "function readSyncQueueReviewHistory(ownerId=authUser?.id)",
+    "item.ownerId===ownerId",
+    ".slice(0,20)",
+    "function saveSyncQueueReviewHistory(report)",
+    "changes.statusChanged++",
+    "changes.appeared++",
+    "changes.disappeared++",
+    "localStorage.setItem(syncQueueReviewHistoryStorageKey(),JSON.stringify(history))",
+    "saveSyncQueueReviewHistory(report)"
+  ]) assert.ok(app.includes(expected), "Missing review history behavior: "+expected);
+  const start=app.indexOf("function saveSyncQueueReviewHistory(report)");
+  const end=app.indexOf("async function reviewOrphanedSyncQueue()",start);
+  const recorder=app.slice(start,end);
+  assert.ok(recorder.indexOf("if(!isCurrentSyncOwner(authUser,syncOwnerEpoch))return;")<recorder.indexOf("localStorage.setItem("));
+  assert.ok(!recorder.includes(".from(")&&!recorder.includes(".insert(")&&!recorder.includes(".update(")&&!recorder.includes(".delete("));
+  assert.ok(html.includes('id="syncQueueReviewHistory"')&&html.includes("سجل المراجعات السابقة"));
+  assert.ok(readme.includes("سجل تاريخي محلي لمراجعات المراجع اليتيمة"));
+});
+
 await check("Sync repair decisions use a central append-only admin audit table with RLS", () => {
   for (const expected of [
     'from("admin_sync_repair_decisions")',
